@@ -10,7 +10,11 @@ declare global {
 
 function create() {
   const raw = process.env.DATABASE_URL;
-  if (!raw) throw new Error("DATABASE_URL não configurado");
+  // postgres.js só conecta na 1ª consulta; sem URL (ex.: build) cria cliente inerte que falha ao consultar.
+  if (!raw) {
+    if (process.env.NEXT_PHASE !== "phase-production-build") console.error("[db] DATABASE_URL não configurado");
+    return postgres("postgres://unconfigured@127.0.0.1:1/unconfigured", { max: 1, connect_timeout: 2 });
+  }
   // postgres.js repassa parâmetros desconhecidos ao servidor; channel_binding (Neon) não é aceito assim
   const url = raw.replace(/([?&])channel_binding=[^&]*&?/, "$1").replace(/[?&]$/, "");
   const local = /@(localhost|127\.0\.0\.1|postgres|db)(:|\/)/.test(url);
