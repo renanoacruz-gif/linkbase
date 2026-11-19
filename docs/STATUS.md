@@ -33,7 +33,7 @@
 | Item | O que fazer |
 |---|---|
 | Base inicial de 196 referências | A lista não veio anexada. Importar → Base inicial |
-| Acesso pelo celular fora da rede | Publicar com HTTPS (Cloudflare Tunnel, Tailscale ou Vercel+Supabase) |
+| Acesso pelo celular fora da rede | Publicar com HTTPS (Cloudflare Tunnel, Tailscale ou Netlify+Neon) |
 | IA (resumos ricos, assistente redigido, busca semântica) | Configurações → IA → provedor + modelo + embeddings |
 | GitHub sem limite apertado | `GITHUB_TOKEN` |
 | Notificações push | Chaves VAPID |

@@ -876,7 +876,7 @@ on("POST", "cron", async (ctx) => {
   const given = ctx.req.headers.get("authorization")?.replace(/^Bearer /, "") || qs(ctx.url, "secret");
   if (!secret || given !== secret) throw new ApiError(401, "Não autorizado.");
   await scheduleChecks();
-  return json(await processQueue({ budgetMs: 50000, maxJobs: 30 }));
+  return json(await processQueue({ budgetMs: 30000, maxJobs: 20 }));
 }, { public: true });
 routes.push({ ...routes[routes.length - 1], method: "GET" });
 

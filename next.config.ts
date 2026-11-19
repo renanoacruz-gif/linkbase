@@ -8,11 +8,9 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
-  output: process.env.VERCEL ? undefined : "standalone",
+  output: process.env.VERCEL || process.env.NETLIFY ? undefined : "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["postgres", "linkedom", "unpdf", "web-push"],
-  // migrações SQL acompanham a função da API (executadas automaticamente na primeira requisição)
-  outputFileTracingIncludes: { "/api/[...path]": ["./db/migrations/**/*"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -28,12 +28,16 @@ Primeiro acesso cria a conta principal; novos cadastros ficam fechados (`ALLOW_S
 
 Para usar no iPhone/Android fora de casa, publique com HTTPS: **Cloudflare Tunnel** (`cloudflared tunnel --url http://localhost:3000`, domínio próprio) ou **Tailscale** (`tailscale serve 3000`). PWA exige HTTPS.
 
-### B) Nuvem gratuita: Vercel + Supabase
+### B) Nuvem gratuita: Netlify + Neon (produção atual)
 
-1. Supabase → novo projeto → copie a *connection string* (modo **Session**, porta 5432).
-2. Local: `DATABASE_URL=... npm run migrate`.
-3. Vercel → importar repositório → variáveis: `DATABASE_URL`, `APP_SECRET`, `CRON_SECRET`, `INPROCESS_WORKER=false`, `AUTO_MIGRATE=false`.
-4. `vercel.json` agenda `/api/cron` a cada 6 h (verificação de links). O processamento de novos links é disparado pelo próprio app.
+1. Neon → projeto em `aws-us-east-2` (mesma região padrão das funções Netlify, `cmh`) → *connection string* **pooled** (`-pooler`).
+2. Netlify → importar repositório (`netlify.toml` já define build, Node 22 e funções).
+3. Variáveis: `DATABASE_URL`, `APP_SECRET`, `CRON_SECRET`, `OWNER_EMAIL`, `ALLOW_SIGNUP=false`, `INPROCESS_WORKER=false`, `DB_POOL_MAX=3`.
+4. Migrações rodam sozinhas na primeira requisição (SQL embutido no build; `AUTO_MIGRATE=false` desliga).
+5. `netlify/functions/cron.mjs` chama `/api/cron` a cada 6 h (fila + verificação de links). Novos links são processados pelo próprio app.
+6. Plano Free: 300 créditos/mês; cada deploy de produção consome 15 → evite pushes desnecessários na `main`.
+
+Vercel (`vercel.json`) e Supabase também funcionam com as mesmas variáveis.
 
 ### C) Desenvolvimento
 

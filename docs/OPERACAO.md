@@ -6,7 +6,7 @@
 git pull && docker compose up -d --build     # migrações rodam sozinhas (AUTO_MIGRATE)
 ```
 
-Vercel: `npm run migrate` com a `DATABASE_URL` de produção antes do deploy. Usuários veem “Nova versão disponível → Atualizar”.
+Serverless (Netlify/Vercel): migrações aplicadas automaticamente na primeira requisição após o deploy. Usuários veem “Nova versão disponível → Atualizar”.
 
 ## Backup e restauração
 
@@ -23,7 +23,7 @@ O JSON não inclui chaves de API nem binários de arquivos enviados.
 ## Rotinas automáticas
 
 - Worker em processo (Docker): fila a cada 4 s; verificação de links a cada hora conforme o intervalo configurado (padrão 30 dias).
-- Serverless: `/api/cron` (Vercel Cron ou `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://SEU_DOMINIO/api/cron`).
+- Serverless: `/api/cron` (Netlify Scheduled Function, Vercel Cron ou `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://SEU_DOMINIO/api/cron`).
 
 ## Saúde
 
