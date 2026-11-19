@@ -217,10 +217,54 @@ export function parseMarkdown(text: string): Parsed {
 }
 
 // Base inicial / listas estruturadas: uma referência por linha, com ou sem URL.
+// Lista em cartões: título numa linha, "Guia" ou domínio na seguinte; datas ("19 de novembro") como cabeçalhos.
+const BARE_DOMAIN = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
+const GUIDE_LINE = /^guias?$/i;
+const DAY_HEADER = /^\d{1,2} de [a-zç]+(?: de \d{4})?$/i;
+
+function parseCardList(lines: string[]): Parsed | null {
+  const isMark = (l?: string) => !!l && (GUIDE_LINE.test(l) || BARE_DOMAIN.test(l));
+  const marks = lines.filter((l) => isMark(l)).length;
+  if (marks < 5 || marks < lines.length * 0.25) return null;
+  // ano do período declarado ("... de nov de 2026"); datas futuras recuam um ano
+  const years = [...fold(lines.join(" ")).matchAll(/\bde (20\d{2})\b/g)].map((m) => +m[1]);
+  const year = years.length ? Math.max(...years) : new Date().getFullYear();
+  const entries: Entry[] = [];
+  const skipped: string[] = [];
+  let day: Date | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (DAY_HEADER.test(l)) {
+      day = parseDate(/\d{4}/.test(l) ? l : `${l} de ${year}`);
+      if (day && day.getTime() > Date.now() + 86_400_000) day.setUTCFullYear(day.getUTCFullYear() - 1);
+      continue;
+    }
+    const next = lines[i + 1];
+    if (!isMark(l) && isMark(next) && !DAY_HEADER.test(next)) {
+      const guide = GUIDE_LINE.test(next);
+      entries.push({
+        title: l.slice(0, 300),
+        domain: guide ? null : next.toLowerCase(),
+        added_at: day,
+        type_hint: guide ? "guia" : typeHint(l) || (/^github\.com$/i.test(next) ? "github" : null),
+        is_private: guide,
+        context: guide ? "Guia preparado por você; o endereço não veio na lista." : null,
+      });
+      i++;
+      continue;
+    }
+    if (/^\d+\s+links?$/i.test(l) || /^\d+$/.test(l)) continue; // contadores do resumo e dos dias
+    skipped.push(l.slice(0, 120));
+  }
+  return { entries, lines: lines.length, skipped, format: "lista" };
+}
+
 export function parseBaseLines(text: string): Parsed {
   const entries: Entry[] = [];
   const skipped: string[] = [];
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const cards = parseCardList(lines);
+  if (cards) return cards;
   let section: string | null = null;
   for (const raw of lines) {
     if (/^#{1,6}\s/.test(raw) || (/^[A-ZÀ-Ú0-9 ()\-–:]{6,}$/.test(raw) && !DOMAIN_RE.test(raw))) {
