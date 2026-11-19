@@ -1,0 +1,53 @@
+# Testes
+
+## Ponta a ponta (Playwright)
+
+Build de produção + PostgreSQL real + servidor de fixtures (páginas, PDF, API do GitHub simulada, IA compatível com OpenAI simulada).
+
+```bash
+createdb linkbase_test
+node tests/fixtures/server.mjs &                      # porta 4010
+DATABASE_URL=postgres://…/linkbase_test LB_UNSAFE_ALLOW_PRIVATE_NETWORK=true \
+  GITHUB_API_BASE=http://127.0.0.1:4010/gh npm run build && npx next start -p 3000 &
+npm run test:e2e                                      # CHROME_PATH=… se necessário
+```
+
+`LB_UNSAFE_ALLOW_PRIVATE_NETWORK=true` só existe para o leitor alcançar as fixtures locais.
+
+| # | Fluxo |
+|---|---|
+| 1 | Primeiro acesso, conta principal, cadastro fechado depois |
+| 2 | Cadastro individual + análise em segundo plano |
+| 3 | Lote de 14 links colados (mensagem do WhatsApp) com duplicado |
+| 4 | Base inicial: auditoria, diferença declarada, pendentes sem URL |
+| 5 | Arquivos: WhatsApp exportado, favoritos HTML, CSV |
+| 6 | GitHub, PDF, redirecionamento, 404, 401, 429 diferenciados |
+| 7 | Relação guia → repositório oficial; duplicidade por redirecionamento; mesclagem |
+| 8 | Identificação: candidatos (domínio, biblioteca, GitHub) e validação |
+| 9 | Busca contextual explicada, intenção “Docker”, Ctrl+K |
+| 10 | Lista/grade/tabela, filtros, edição em lote |
+| 11 | IA: provedor, teste de conexão, análise sob demanda, saída validada, histórico, embeddings, busca semântica, uso |
+| 12 | Assistente com citações (com e sem IA) |
+| 13 | Coleções e projetos na mesma base; sugestão → aceite → prompt de implementação |
+| 14 | Prompts com versões |
+| 15 | Persistência após recarregar; exportação JSON/CSV/HTML/MD; restauração |
+| 16 | PWA: manifest, service worker, biblioteca offline, link salvo offline e enviado ao reconectar |
+| 17 | Salvo no “iPhone” (contexto móvel) → encontrado no computador; página de compartilhamento |
+| 18 | 6 resoluções × 9 telas: sem rolagem horizontal, navegação adequada, screenshots |
+
+Resultado da última execução: **18/18 aprovados**.
+
+## Segurança (manual, servidor sem a variável de teste)
+
+| Verificação | Resultado |
+|---|---|
+| 127.0.0.1, localhost, 10/8, 172.16/12, 192.168/16, 169.254.169.254, 198.18/15, 224/4, 0.0.0.0, IP decimal | Bloqueados |
+| Nome DNS que resolve para 127.0.0.1 | Bloqueado na resolução |
+| `javascript:`, `file:`, credenciais na URL, portas não padrão | Rejeitados |
+| Origem estrangeira em POST | 403 |
+| Sem sessão | 401 |
+| Força bruta no login | 429 após o limite |
+| Chave de API | Cifrada no banco, nunca retornada |
+| Segundo usuário acessando item de outro | 404; lote afeta 0; exportação vazia |
+
+Falha encontrada e corrigida durante os testes: comparação de faixas IPv4 com operação bit a bit com sinal deixava 169.254.x, 172.16.x e 192.168.x passarem.

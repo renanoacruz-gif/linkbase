@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.local
+test-results
+playwright-report
+tests/screenshots
+*.tsbuildinfo
+next-env.d.ts
+public/sw.js
+tests/.auth.json
+scratch

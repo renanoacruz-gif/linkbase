@@ -1,0 +1,57 @@
+# Uso
+
+## Navegação
+
+| Dispositivo | Navegação |
+|---|---|
+| Computador | Menu lateral recolhível (⌘/Ctrl+\\), barra superior com pesquisa (⌘/Ctrl+K) e **Adicionar** |
+| Tablet | Trilho de ícones (expande ao tocar no botão de menu); Biblioteca em lista + ficha a partir de 900 px |
+| Celular | Barra inferior: Início · Biblioteca · Buscar · Projetos · Assistente. Botão **+** para adicionar. Entrada, Coleções, Prompts, Mapa e Importar ficam no topo da Biblioteca; Configurações no ícone de engrenagem |
+
+Atalhos: `⌘/Ctrl+K` pesquisar · `N` adicionar · `/` pesquisar · `G` + `H/B/E/P/C/A/M/S` navegar · `?` ajuda.
+
+## Adicionar
+
+- **Botão Adicionar / +**: cole 1 link, dezenas de links ou mensagens inteiras do WhatsApp. Duplicados são detectados e o contexto é anexado ao registro existente.
+- **Nota**: aba “Nota” (sem endereço).
+- **Arquivo**: PDFs/documentos (texto extraído, privados por padrão); HTML de favoritos, CSV, JSON, Markdown, TXT.
+- **Arrastar e soltar** em qualquer tela (arquivos ou links).
+- **Celular**: Android com app instalado → Compartilhar → LinkBase. iPhone → atalho “Abrir URL” (Configurações → Integrações) ou colar no +.
+- **Navegador do computador**: botão “Salvar no LinkBase” (Configurações → Integrações) arrastado para a barra de favoritos.
+- **Sem internet**: o link fica no dispositivo e é enviado ao reconectar.
+
+## Importar a base inicial (196 referências)
+
+Importar → **Base inicial** → cole a lista (uma por linha, tabela Markdown, CSV ou JSON) → informe o total declarado (196) → Importar.
+
+A auditoria mostra declarados × reconhecidos × novos × com endereço × a identificar × duplicados, linhas ignoradas e o progresso da análise. Linhas sem URL viram **pendentes de identificação** — abra a ficha → “Localizar possíveis endereços” (domínio informado, itens da biblioteca, busca no GitHub) → confirme “É este” ou digite o endereço.
+
+## Ficha
+
+Resumo, o que faz, para que serve, como usar, categorias, tags, preço, open source, plataformas, instalação, requisitos, datas, status do link, origem da análise (regras ou IA), limitações declaradas, dados do GitHub (licença, estrelas, manutenção, release, dependências), análise específica do tipo, minhas anotações, decisão, prioridade, privacidade, projetos, coleções, relacionadas, histórico de análises e conteúdo lido.
+
+Campos editados manualmente nunca são sobrescritos por novas análises.
+
+## Biblioteca
+
+Lista compacta (com ficha ao lado em telas largas), grade visual e tabela detalhada. Filtros combinados (categoria, tipo, preço, plataforma, instalação, minha relação, status do link, registro, favoritos, período). Seleção múltipla: status, tags, categorias, coleção, projeto, favoritar, reanalisar, verificar links, excluir.
+
+## Pesquisa
+
+Perguntas em linguagem natural (“Quais ferramentas gratuitas substituem aplicativos pagos?”). O LinkBase identifica filtros implícitos (gratuito, Docker, Windows, repositórios), expande sinônimos, cita projetos mencionados e explica cada resultado. Com embeddings configurados, soma similaridade semântica.
+
+## Assistente
+
+Responde com base nos registros, cita `[#número]` com acesso direto às fichas e separa “Da sua biblioteca” de “Fora da biblioteca”. Sem IA, monta respostas por busca local (planos de estudo, skills não utilizadas, itens instaláveis).
+
+## Projetos
+
+DuoMente, EditalFlash, Analisador de Carteira, Central de Pendências, RoadTrip Companion, MecânicoJusto, Aplicativo de Finanças Pessoais e VanPaga são criados no primeiro acesso. Preencha descrição, stack e palavras-chave para melhorar as sugestões. Cada sugestão traz o motivo; aceite, rejeite ou defina a finalidade (design, frontend, backend, banco, IA, integrações, segurança, performance, marketing, monetização, deploy, documentação). **Gerar prompt de implementação** combina as referências selecionadas.
+
+## Caixa de entrada
+
+Em análise · Identificar · Duplicidades (mesclar / manter e vincular / não é duplicata) · Sugestões (projetos e conexões) · Revisar (mudanças detectadas, indisponíveis, falhas) · Conflitos de sincronização.
+
+## Mapa de conhecimento
+
+Grafo navegável com relações reais entre referências, categorias e projetos. Arrastar, zoom (roda/pinça), destacar por texto, clicar para abrir.

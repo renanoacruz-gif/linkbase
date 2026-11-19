@@ -1,0 +1,181 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Icon } from "./icons";
+import { CATEGORY_BY_SLUG, LINK_STATUS, ANALYSIS_STATUS } from "@/lib/taxonomy";
+
+export function Dialog({ title, onClose, children, footer, wide, label }: { title?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const el = ref.current;
+    el?.querySelector<HTMLElement>("[autofocus], input, textarea, select, button:not([data-close])")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab" && el) {
+        const f = [...el.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input, textarea, select, [tabindex]:not([tabindex='-1'])")];
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      prev?.focus?.();
+    };
+  }, [onClose]);
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} className={`dialog${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={label || (typeof title === "string" ? title : undefined)}>
+        <div className="grabber" />
+        {title && (
+          <header>
+            <h2>{title}</h2>
+            <span className="spacer" />
+            <button className="btn ghost icon sm" data-close onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>
+          </header>
+        )}
+        <div className="body">{children}</div>
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} className="toggle" onClick={() => onChange(!checked)} />;
+}
+
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: ReactNode; icon?: string; title?: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} title={o.title} onClick={() => onChange(o.value)}>
+          {o.icon && <Icon name={o.icon} />}
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Empty({ title, children, action, center }: { title: string; children?: ReactNode; action?: ReactNode; center?: boolean }) {
+  return (
+    <div className={`empty${center ? " center" : ""}`}>
+      <b>{title}</b>
+      {children && <div>{children}</div>}
+      {action}
+    </div>
+  );
+}
+
+export function Favicon({ item, size = 18 }: { item: Record<string, unknown>; size?: number }) {
+  const [err, setErr] = useState(false);
+  const meta = (item.meta || {}) as { favicon?: string };
+  const src = meta.favicon;
+  const letter = String(item.title || item.domain || "•").trim().charAt(0).toUpperCase();
+  if (!src || err) return <span aria-hidden>{letter}</span>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setErr(true)} />;
+}
+
+export function callNo(item: Record<string, unknown>) {
+  const cat = CATEGORY_BY_SLUG[((item.categories as string[]) || [])[0]];
+  return `${cat?.code || "LB"}·${String(item.seq ?? "").padStart(4, "0")}`;
+}
+
+export function StatusSeal({ item }: { item: Record<string, unknown> }) {
+  const a = item.analysis_status as string;
+  const l = item.link_status as string;
+  if (item.completeness === "incompleto") return <span className="seal warn" title="Sem endereço completo">Identificar</span>;
+  if (a === "pendente" || a === "processando") return <span className="seal lime"><span className="statusdot run" />{ANALYSIS_STATUS[a]}</span>;
+  if (a === "erro") return <span className="seal bad">Falhou</span>;
+  if (["removido", "privado", "bloqueado", "indisponivel_temporario", "invalido"].includes(l)) return <span className={`seal ${l === "indisponivel_temporario" ? "warn" : "bad"}`}>{LINK_STATUS[l]}</span>;
+  if (l === "arquivado") return <span className="seal warn">Arquivado</span>;
+  return null;
+}
+
+// Markdown mínimo e seguro (sem HTML bruto): títulos, listas, negrito, itálico, links http(s) e citações [#n].
+export function Markdown({ text, onCite }: { text: string; onCite?: (seq: number) => void }) {
+  const inline = (s: string, key: string): ReactNode[] => {
+    const out: ReactNode[] = [];
+    const re = /\*\*([^*]+)\*\*|_([^_]+)_|`([^`]+)`|\[#(\d+)\]|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g;
+    let last = 0, m: RegExpExecArray | null, i = 0;
+    while ((m = re.exec(s))) {
+      if (m.index > last) out.push(s.slice(last, m.index));
+      const k = `${key}-${i++}`;
+      if (m[1]) out.push(<b key={k}>{m[1]}</b>);
+      else if (m[2]) out.push(<em key={k}>{m[2]}</em>);
+      else if (m[3]) out.push(<code key={k}>{m[3]}</code>);
+      else if (m[4]) out.push(<button key={k} className="cite" onClick={() => onCite?.(Number(m![4]))}>#{m[4]}</button>);
+      else if (m[5]) out.push(<a key={k} className="link" href={m[6]} target="_blank" rel="noopener noreferrer">{m[5]}</a>);
+      else if (m[7]) out.push(<a key={k} className="link" href={m[7]} target="_blank" rel="noopener noreferrer">{m[7]}</a>);
+      last = re.lastIndex;
+    }
+    if (last < s.length) out.push(s.slice(last));
+    return out;
+  };
+  const blocks: ReactNode[] = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+  const flush = () => {
+    if (!list) return;
+    const L = list;
+    blocks.push(L.ordered ? <ol key={blocks.length}>{L.items.map((t, i) => <li key={i}>{inline(t, `o${blocks.length}${i}`)}</li>)}</ol> : <ul key={blocks.length}>{L.items.map((t, i) => <li key={i}>{inline(t, `u${blocks.length}${i}`)}</li>)}</ul>);
+    list = null;
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    const li = line.match(/^\s*[-*•]\s+(.*)/), ol = line.match(/^\s*\d+[.)]\s+(.*)/);
+    if (li || ol) {
+      const ordered = !!ol;
+      if (!list || list.ordered !== ordered) { flush(); list = { ordered, items: [] }; }
+      list.items.push((li || ol)![1]);
+      continue;
+    }
+    flush();
+    if (!line.trim()) continue;
+    const h = line.match(/^#{1,4}\s+(.*)/);
+    if (h) blocks.push(<h3 key={blocks.length}>{inline(h[1], `h${blocks.length}`)}</h3>);
+    else if (line.startsWith("> ")) blocks.push(<blockquote key={blocks.length}>{inline(line.slice(2), `q${blocks.length}`)}</blockquote>);
+    else blocks.push(<p key={blocks.length}>{inline(line, `p${blocks.length}`)}</p>);
+  }
+  flush();
+  return <div className="prose">{blocks}</div>;
+}
+
+export function TagEditor({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+  const [text, setText] = useState("");
+  const add = () => {
+    const t = text.trim().toLowerCase();
+    if (t && !value.includes(t)) onChange([...value, t]);
+    setText("");
+  };
+  return (
+    <div className="chips" style={{ alignItems: "center" }}>
+      {value.map((t) => (
+        <button type="button" key={t} className="chip on" onClick={() => onChange(value.filter((x) => x !== t))} aria-label={`Remover ${t}`}>
+          {t} <span className="x">×</span>
+        </button>
+      ))}
+      <input className="input" style={{ width: 160, minHeight: 30, padding: "4px 10px" }} value={text} placeholder={placeholder || "Adicionar tag"} onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }} onBlur={add} />
+    </div>
+  );
+}
+
+export function fmtDate(d: unknown, opts: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", year: "numeric" }) {
+  if (!d) return "—";
+  const x = new Date(String(d));
+  return isNaN(+x) ? "—" : x.toLocaleDateString("pt-BR", opts);
+}
+
+export function ItemLink({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
+  return <Link href={`/ficha?id=${id}`} className={className}>{children}</Link>;
+}
+
+export function confirmAction(msg: string) {
+  return typeof window !== "undefined" ? window.confirm(msg) : false;
+}

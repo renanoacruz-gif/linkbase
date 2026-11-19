@@ -1,0 +1,4 @@
+19/11/2026 10:12 - Renan: olha essa ferramenta http://127.0.0.1:4010/whatsapp-api muito boa
+19/11/2026 10:13 - Thamyres: Legal! e esse curso
+http://127.0.0.1:4010/curso
+[19/11/2026, 10:15:01] Renan: https://github.com/anthropics/claude-cookbooks

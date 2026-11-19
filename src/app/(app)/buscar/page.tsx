@@ -1,0 +1,74 @@
+"use client";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { api, localSearch, OfflineError } from "@/client/api";
+import { ItemRow, SkeletonList, type Item } from "@/components/ItemViews";
+import { Icon } from "@/components/icons";
+import { Empty } from "@/components/ui";
+import { CATEGORIES, CONTENT_TYPES, PRICING, PLATFORMS } from "@/lib/taxonomy";
+
+const EXAMPLES = ["Quais ferramentas gratuitas substituem aplicativos pagos?", "Quais skills ajudam a melhorar o design de sites?", "Como integrar WhatsApp a um SaaS?", "Quais projetos posso instalar com Docker?", "Quais ferramentas posso utilizar no DuoMente?", "O que já salvei sobre APIs gratuitas?"];
+
+function Inner() {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const q0 = sp.get("q") || "";
+  const [q, setQ] = useState(q0);
+  const [f, setF] = useState<{ cat?: string; type?: string; pricing?: string; platform?: string }>({});
+  const [res, setRes] = useState<{ results: Item[]; intent: { hints: string[]; terms: string[] }; semantic: boolean } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => setQ(q0), [q0]);
+  useEffect(() => {
+    if (!q0.trim()) { setRes(null); return; }
+    setLoading(true);
+    const p = new URLSearchParams({ q: q0, limit: "40", ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) as Record<string, string> });
+    api<typeof res>(`search?${p}`).then((r) => { setRes(r); setOffline(false); })
+      .catch(async (e) => { if (e instanceof OfflineError) { setRes({ results: (await localSearch(q0)) as Item[], intent: { hints: [], terms: [] }, semantic: false }); setOffline(true); } })
+      .finally(() => setLoading(false));
+  }, [q0, f]);
+  const sel = (k: keyof typeof f, entries: [string, string][], label: string) => (
+    <select className="select" style={{ width: "auto", minHeight: 32, fontSize: 13 }} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value || undefined })} aria-label={label}>
+      <option value="">{label}</option>{entries.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  );
+  return (
+    <div className="content">
+      <form role="search" className="hero-search" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); router.replace(`/buscar?q=${encodeURIComponent(q)}`); }}>
+        <Icon name="search" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise pelo nome, finalidade ou faça uma pergunta" aria-label="Pesquisar" enterKeyHint="search" />
+        {q && <button type="button" className="btn ghost icon sm" aria-label="Limpar" onClick={() => { setQ(""); router.replace("/buscar"); }}><Icon name="x" /></button>}
+      </form>
+      <div className="chips scroll" style={{ margin: "12px 0 18px" }}>
+        {sel("cat", CATEGORIES.map((c) => [c.slug, c.label]), "Categoria")}
+        {sel("type", Object.entries(CONTENT_TYPES), "Tipo")}
+        {sel("pricing", Object.entries(PRICING), "Preço")}
+        {sel("platform", PLATFORMS.map((p) => [p, p]), "Plataforma")}
+      </div>
+      {!q0 ? (
+        <section>
+          <h3>Experimente perguntar</h3>
+          <div className="list">{EXAMPLES.map((e) => <Link key={e} href={`/buscar?q=${encodeURIComponent(e)}`} className="mini"><Icon name="search" size={15} /> <span className="t">{e}</span></Link>)}</div>
+        </section>
+      ) : loading && !res ? <SkeletonList /> : res && res.results.length ? (
+        <>
+          <p className="label" style={{ marginTop: 0 }}>{res.results.length} resultado(s) por relevância{res.intent.hints.length ? ` · entendi: ${res.intent.hints.join(", ")}` : ""}{res.semantic ? " · com busca semântica" : " · busca textual"}{offline ? " · offline" : ""} · <Link className="link" href={`/assistente?q=${encodeURIComponent(q0)}`}>perguntar ao assistente</Link></p>
+          <div className="list">
+            {res.results.map((i) => (
+              <div key={i.id}>
+                <ItemRow item={i} showReasons />
+                {i.snippet ? <div className="muted" style={{ fontSize: 12.5, padding: "0 8px 10px 58px", marginTop: -6 }}>{String(i.snippet).replace(/«|»/g, "")}</div> : null}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Empty title={`Nada encontrado para “${q0}”.`}>Tente palavras da finalidade (ex.: “segundo monitor”, “gratuito”, “docker”) ou <Link className="link" href={`/assistente?q=${encodeURIComponent(q0)}`}>pergunte ao assistente</Link>.</Empty>
+      )}
+    </div>
+  );
+}
+export default function Page() {
+  return <Suspense><Inner /></Suspense>;
+}

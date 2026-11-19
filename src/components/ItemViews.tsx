@@ -1,0 +1,114 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { Icon, TYPE_ICON } from "./icons";
+import { Favicon, StatusSeal, callNo, fmtDate } from "./ui";
+import { CATEGORY_BY_SLUG, CONTENT_TYPES, PERSONAL_STATUS, PRICING } from "@/lib/taxonomy";
+import { hostLabel } from "@/lib/text";
+
+export type Item = Record<string, unknown> & { id: string; seq: number; title: string | null; url: string | null; reasons?: string[]; snippet?: string | null };
+
+function subtitle(i: Item) {
+  return (i.what_it_does as string) || (i.summary as string) || (i.notes as string) || hostLabel(i.domain as string) || (i.completeness === "incompleto" ? "Endereço pendente de identificação" : "");
+}
+
+export function ItemRow({ item, selected, onSelect, current, onOpen, checked, onCheck, showReasons }: {
+  item: Item; selected?: boolean; current?: boolean; onSelect?: () => void; onOpen?: () => void; checked?: boolean; onCheck?: (v: boolean) => void; showReasons?: boolean;
+}) {
+  const router = useRouter();
+  const open = onOpen || (() => router.push(`/ficha?id=${item.id}`));
+  return (
+    <div className="irow" role="link" tabIndex={0} aria-current={current || selected ? true : undefined} onClick={(e) => ((e.metaKey || e.ctrlKey) && onCheck ? onCheck(!checked) : onSelect ? onSelect() : open())}
+      onKeyDown={(e) => { if (e.key === "Enter") (onSelect || open)(); if (e.key === " " && onCheck) { e.preventDefault(); onCheck(!checked); } }} data-id={item.id}>
+      {onCheck && <input type="checkbox" className="check sel" checked={!!checked} onClick={(e) => e.stopPropagation()} onChange={(e) => onCheck(e.target.checked)} aria-label={`Selecionar ${item.title || item.url}`} />}
+      <span className="fav"><Favicon item={item} /></span>
+      <span style={{ minWidth: 0 }}>
+        <span className="t" style={{ display: "block" }}>{item.favorite ? <Icon name="star" size={13} className="warn" label="Favorito" /> : null} {item.title || item.url || "(sem título)"}</span>
+        <span className="s" style={{ display: "block" }}>
+          {showReasons && item.reasons?.length ? <span className="soft">{item.reasons.slice(0, 2).join(" · ")}</span> : subtitle(item)}
+        </span>
+      </span>
+      <span className="meta">
+        <StatusSeal item={item} />
+        <span className="seal" title={CONTENT_TYPES[item.content_type as string]}>{(CONTENT_TYPES[item.content_type as string] || "Link").split(" ")[0]}</span>
+        <span className="callno d-only">{callNo(item)}</span>
+      </span>
+    </div>
+  );
+}
+
+export function ItemTile({ item }: { item: Item }) {
+  const router = useRouter();
+  const img = (item.meta as { image?: string })?.image;
+  return (
+    <article className="tile" onClick={() => router.push(`/ficha?id=${item.id}`)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && router.push(`/ficha?id=${item.id}`)} aria-label={item.title || item.url || "Referência"}>
+      {img ? <div className="img" style={{ backgroundImage: `url("${String(img).replace(/"/g, "")}")` }} /> : null}
+      <div className="row-gap" style={{ gap: 8 }}>
+        <span className="fav" style={{ width: 22, height: 22, display: "grid", placeItems: "center" }}><Favicon item={item} size={16} /></span>
+        <span className="callno">{callNo(item)}</span>
+        <span className="spacer" />
+        {item.favorite ? <Icon name="star" size={14} className="warn" label="Favorito" /> : null}
+      </div>
+      <div className="t clamp2">{item.title || item.url || "(sem título)"}</div>
+      <div className="s clamp2">{subtitle(item)}</div>
+      <footer>
+        <StatusSeal item={item} />
+        <span className="seal"><Icon name={TYPE_ICON[item.content_type as string] || "link"} size={11} /> {(CONTENT_TYPES[item.content_type as string] || "Link").split(" ")[0]}</span>
+        {item.pricing && item.pricing !== "desconhecido" ? <span className="seal">{PRICING[item.pricing as string]?.split(" ")[0]}</span> : null}
+      </footer>
+    </article>
+  );
+}
+
+export function ItemTable({ items, sort, onSort, checked, onCheck }: { items: Item[]; sort?: string; onSort?: (s: string) => void; checked?: Set<string>; onCheck?: (id: string, v: boolean) => void }) {
+  const router = useRouter();
+  const th = (key: string, label: string) => (
+    <th onClick={() => onSort?.(key)} aria-sort={sort === key ? "descending" : undefined} scope="col">{label}{sort === key ? " ↓" : ""}</th>
+  );
+  return (
+    <div className="table-wrap">
+      <table className="t">
+        <thead>
+          <tr>
+            {onCheck && <th style={{ width: 34 }}><span className="sr">Selecionar</span></th>}
+            <th style={{ width: 90 }}>Nº</th>
+            {th("title", "Título")}
+            <th>Tipo</th>
+            <th>Categorias</th>
+            <th>Preço</th>
+            <th>Plataformas</th>
+            <th>Meu status</th>
+            {th("recent", "Inclusão")}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((i) => (
+            <tr key={i.id} onClick={() => router.push(`/ficha?id=${i.id}`)}>
+              {onCheck && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="check" checked={checked?.has(i.id)} onChange={(e) => onCheck(i.id, e.target.checked)} aria-label={`Selecionar ${i.title}`} /></td>}
+              <td><span className="callno">{callNo(i)}</span></td>
+              <td><b style={{ fontWeight: 500 }}>{i.title || i.url}</b><div className="muted ellipsis" style={{ fontSize: 12.5, maxWidth: 360 }}>{hostLabel(i.domain as string)}</div></td>
+              <td>{CONTENT_TYPES[i.content_type as string] || "—"}</td>
+              <td>{((i.categories as string[]) || []).map((c) => CATEGORY_BY_SLUG[c]?.label || c).join(", ") || "—"}</td>
+              <td>{PRICING[i.pricing as string] || "—"}</td>
+              <td>{((i.platforms as string[]) || []).join(", ") || "—"}</td>
+              <td>{PERSONAL_STATUS[i.personal_status as string]}</td>
+              <td className="num">{fmtDate(i.added_at)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function SkeletonList({ n = 6 }: { n?: number }) {
+  return (
+    <div className="list" aria-busy="true">
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="irow" style={{ cursor: "default" }}>
+          <span className="fav" />
+          <span><div className="skeleton" style={{ width: `${50 + ((i * 13) % 40)}%` }} /><div className="skeleton" style={{ width: "70%", marginTop: 8, height: 10 }} /></span>
+        </div>
+      ))}
+    </div>
+  );
+}

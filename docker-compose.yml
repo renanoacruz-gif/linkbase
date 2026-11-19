@@ -1,0 +1,38 @@
+# Uso: copie .env.example para .env, ajuste APP_SECRET e rode `docker compose up -d`.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: linkbase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-linkbase}
+      POSTGRES_DB: linkbase
+    volumes:
+      - linkbase-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linkbase"]
+      interval: 5s
+      retries: 10
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://linkbase:${POSTGRES_PASSWORD:-linkbase}@db:5432/linkbase
+      INPROCESS_WORKER: "true"
+    ports:
+      - "${LINKBASE_PORT:-3000}:3000"
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-linkbase}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c", "while true; do pg_dump -h db -U linkbase linkbase | gzip > /backups/linkbase-$$(date +%F).sql.gz; find /backups -name '*.sql.gz' -mtime +14 -delete; sleep 86400; done"]
+volumes:
+  linkbase-db:

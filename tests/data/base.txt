@@ -1,0 +1,11 @@
+## Guias e materiais explicativos (4)
+- Guia: como usar o Claude Cookbooks — 24/10/2026 — guia
+- Prompt engineering avançado — 25/10/2026
+- Como usar o Raycast no Windows — raycast.com — 26/10/2026
+- Claude Cookbooks — 27/10/2026
+## Referências externas (3)
+| Título | Data | Domínio | URL |
+|---|---|---|---|
+| Spacedesk | 27/10/2026 | 127.0.0.1 | http://127.0.0.1:4010/tool |
+| Karakeep | 28/10/2026 | github.com | https://github.com/karakeep-app/karakeep |
+| Linkwarden | 29/10/2026 | linkwarden.app | |
