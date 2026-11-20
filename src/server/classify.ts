@@ -34,9 +34,11 @@ export type RuleOutput = {
   install: string[];
 };
 
+// Casa no início de palavra ("remoto" não casa "moto"); "=termo" ou termos de até 3 letras exigem a palavra inteira.
 const has = (hay: string, needle: string) => {
-  if (needle.length <= 3) return new RegExp(`(^|[^a-z0-9])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(hay);
-  return hay.includes(needle);
+  const whole = needle.startsWith("=");
+  const n = (whole ? needle.slice(1) : needle).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${n}${whole || needle.length <= 3 ? "([^a-z0-9]|$)" : ""}`).test(hay);
 };
 
 const DOMAIN_TYPES: [RegExp, string][] = [
@@ -54,7 +56,7 @@ const DOMAIN_TYPES: [RegExp, string][] = [
 
 const TECH_TAGS = [
   "react", "next.js", "nextjs", "typescript", "javascript", "python", "node", "docker", "supabase", "postgres", "sqlite", "tailwind", "shadcn", "figma",
-  "openai", "claude", "anthropic", "gemini", "ollama", "llm", "rag", "mcp", "whatsapp", "n8n", "zapier", "notion", "obsidian", "expo", "react native",
+  "openai", "claude", "anthropic", "gemini", "ollama", "llm", "rag", "mcp", "whatsapp", "n8n", "zapier", "notion", "obsidian", "=expo", "react native",
   "flutter", "swift", "ios", "android", "pwa", "api", "cli", "vscode", "cursor", "lovable", "bolt", "v0", "vercel", "cloudflare", "stripe", "seo",
   "three.js", "framer motion", "gsap", "vite", "svelte", "vue", "rust", "go", "kubernetes", "self-hosted", "open source", "pdf", "ocr", "automacao",
 ];
@@ -141,7 +143,7 @@ export function classify(inp: RuleInput): RuleOutput {
     const f = fold(t).trim();
     if (f && f.length <= 30) tagSet.add(f);
   }
-  for (const t of TECH_TAGS) if (has(head, t) || (tagSet.size < 6 && has(hay.slice(0, 4000), t))) tagSet.add(t);
+  for (const t of TECH_TAGS) if (has(head, t) || (tagSet.size < 6 && has(hay.slice(0, 4000), t))) tagSet.add(t.replace(/^=/, ""));
   if (tagSet.size < 3) {
     const freq = new Map<string, number>();
     for (const tk of tokens(head)) if (tk.length > 3 && !/^\d+$/.test(tk)) freq.set(tk, (freq.get(tk) || 0) + 1);

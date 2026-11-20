@@ -330,7 +330,8 @@ async function checkItem(userId: string, itemId: string) {
       if (res.ok && res.contentType.includes("html")) {
         const ex = extractHtml(decodeBody(res), res.finalUrl);
         const h = createHash("sha256").update(ex.text).digest("hex").slice(0, 32);
-        if (looksLikeLoginWall(ex.text, ex.title)) status = "privado";
+        // Página que já era privada e continua sem texto legível (ex.: só JavaScript) segue privada.
+        if (looksLikeLoginWall(ex.text, ex.title) || (item.link_status === "privado" && ex.text.trim().length < 200)) status = "privado";
         else if (item.content_hash && h !== item.content_hash) {
           changed = true;
           changes.push("Conteúdo da página mudou desde a última análise.");

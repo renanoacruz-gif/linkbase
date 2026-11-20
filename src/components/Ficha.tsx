@@ -11,6 +11,8 @@ import { idb } from "@/client/idb";
 import { CATEGORIES, CATEGORY_BY_SLUG, CONTENT_TYPES, PRICING, OPEN_SOURCE, PLATFORMS, INSTALL_METHODS, PERSONAL_STATUS, LINK_STATUS, RELATION_TYPES, PURPOSES, ANALYSIS_STATUS, label } from "@/lib/taxonomy";
 import { hostLabel } from "@/lib/text";
 
+const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página" };
+
 type Rec = Record<string, unknown>;
 type Detail = { item: Rec; relations: Rec[]; projects: Rec[]; collections: Rec[]; history: Rec[]; prompts: Rec[] };
 
@@ -131,7 +133,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
         {show(it.requirements) && <><dt>Requisitos</dt><dd>{it.requirements as string}</dd></>}
         <dt>Data de inclusão</dt><dd className="num">{fmtDate(it.added_at, { day: "2-digit", month: "long", year: "numeric" })}{it.source ? <span className="muted"> · via {String(it.source).replace("_", " ")}</span> : null}</dd>
         <dt>Última verificação</dt><dd className="num">{fmtDate(it.last_checked_at)} · {label(LINK_STATUS, it.link_status as string)}{it.final_url ? <span className="muted"> → {hostLabel(String(it.final_url).replace(/^https?:\/\//, ""))}</span> : null}</dd>
-        <dt>Análise</dt><dd>{label(ANALYSIS_STATUS, it.analysis_status as string)}{it.analysis_source ? <span className="muted"> · {String(it.analysis_source).startsWith("ia") ? `IA (${String(it.analysis_source).slice(3)})` : "regras locais, sem IA"}</span> : null}{it.analysis_error ? <span className="bad"> · {it.analysis_error as string}</span> : null}</dd>
+        <dt>Análise</dt><dd>{label(ANALYSIS_STATUS, it.analysis_status as string)}{it.analysis_source ? <span className="muted"> · {String(it.analysis_source).startsWith("ia") ? `IA (${String(it.analysis_source).slice(3)})` : ANALYSIS_SOURCE[String(it.analysis_source)] || "regras locais, sem IA"}</span> : null}{it.analysis_error ? <span className="bad"> · {it.analysis_error as string}</span> : null}</dd>
       </dl>
 
       {gh && (
