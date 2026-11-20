@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { safeFetch, decodeBody, linkStatusFrom, type FetchResult } from "./fetcher";
-import { extractHtml, extractPdf } from "./extract";
+import { extractHtml, extractPdf, looksLikeLoginWall } from "./extract";
 import { readRepo, RateLimited, type RepoInfo } from "./github";
 import { classify, ruleSummary } from "./classify";
 import { chat, embed, parseJsonLoose, ANALYSIS_SYSTEM, analysisUserPrompt, BudgetExceeded, providers } from "./ai";
@@ -170,8 +170,18 @@ async function analyzeItem(userId: string, itemId: string) {
           meta = { ...meta, image: ex.image, favicon: ex.favicon, siteName: ex.siteName, lang: ex.lang, author: ex.author, published: ex.published, canonical: ex.canonical };
           Object.assign(facts, { description: ex.description, siteName: ex.siteName, jsonLd: jsonLdTypes, software });
           if (res.truncated) limitations.push("Página muito grande: apenas o início foi lido.");
+          if (looksLikeLoginWall(ex.text, ex.title)) {
+            linkStatus = "privado";
+            limitations.push("A página exige login. O LinkBase não contorna autenticação e não leu o conteúdo.");
+            text = "";
+            description = null;
+            installHints = [];
+          } else if (!ex.text.trim()) {
+            limitations.push("A página não tem texto legível sem executar JavaScript (ou exige login); resumo não gerado.");
+          }
         } else if (res.contentType.includes("json") || res.contentType.startsWith("text/")) {
           text = decodeBody(res).slice(0, 60000);
+          if (/markdown|\.md($|\?)/i.test(res.contentType + " " + res.finalUrl)) title = title || text.match(/^#\s+(.+)$/m)?.[1]?.trim() || null;
         } else {
           limitations.push(`Tipo de conteúdo não interpretado (${res.contentType.split(";")[0]}).`);
         }
@@ -320,7 +330,8 @@ async function checkItem(userId: string, itemId: string) {
       if (res.ok && res.contentType.includes("html")) {
         const ex = extractHtml(decodeBody(res), res.finalUrl);
         const h = createHash("sha256").update(ex.text).digest("hex").slice(0, 32);
-        if (item.content_hash && h !== item.content_hash) {
+        if (looksLikeLoginWall(ex.text, ex.title)) status = "privado";
+        else if (item.content_hash && h !== item.content_hash) {
           changed = true;
           changes.push("Conteúdo da página mudou desde a última análise.");
         }

@@ -40,6 +40,14 @@ function abs(href: string | null | undefined, base: string) {
 
 const INSTALL_RE = /^(?:\$\s*)?((?:npx|npm (?:i|install)|pnpm (?:add|dlx)|yarn (?:add|dlx)|bunx?|pip3? install|pipx install|uv (?:tool )?(?:add|install|pip install)|brew install|docker (?:run|compose up|pull)|docker-compose up|cargo install|go install|winget install|choco install|scoop install|curl [^|]+\|\s*(?:ba)?sh|git clone|claude (?:mcp add|plugin)|\/plugin install)[^\n]{0,160})/gim;
 
+// Tela de login servida no lugar do conteúdo (não é contornada; o item fica como "privado").
+export function looksLikeLoginWall(text: string, title?: string | null): boolean {
+  const t = `${title || ""} ${text || ""}`.replace(/\s+/g, " ").trim();
+  if (t.length > 1500) return false;
+  const strong = /\b(sign|log) in to (continue|view|access|open|see)\b|\bsign in with your\b|\byou (need|must) to (sign|log) in\b|\blogin required\b|\bare private to\b|fa[cç]a login para|entre (com sua conta )?para (continuar|acessar|ver)|acesso restrito/i;
+  return strong.test(t) || (t.length <= 160 && /\b(sign in|log in|entrar|login)\b/i.test(t));
+}
+
 export function installHintsFrom(text: string): string[] {
   const out = new Set<string>();
   for (const m of text.matchAll(INSTALL_RE)) {
