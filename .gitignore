@@ -12,3 +12,4 @@ tests/.auth.json
 scratch
 src/server/migrations.gen.ts
 public/downloads
+store/*.zip

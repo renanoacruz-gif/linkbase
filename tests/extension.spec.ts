@@ -1,6 +1,6 @@
 import { test, expect, chromium, type BrowserContext, type Page, type Worker } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXT_ID } from "../src/lib/extension";
@@ -55,6 +55,7 @@ test("chave fixa gera o ID esperado e a página /extensao conecta a extensão", 
   expect(new URL(sw.url()).host).toBe(EXT_ID);
   await app.goto(`${APP}/extensao`);
   await expect(app.getByText(/Extensão instalada \(versão 1\.1\.1\), ainda não conectada/)).toBeVisible();
+  await expect(app.getByText(/Há uma versão nova/)).toHaveCount(0); // versão do app = versão do manifest
   await app.getByRole("button", { name: "Conectar extensão" }).click();
   await expect(app.getByText(`Conectada como ${USER.email}.`)).toBeVisible();
   await expect(app.locator(".mini", { hasText: "Chrome" })).toHaveCount(1);
@@ -240,4 +241,21 @@ test("painel lateral busca na biblioteca e desconectar revoga o acesso", async (
   await panel.getByLabel("Buscar na biblioteca").fill("homelab");
   await expect(panel.getByText("Extensão desconectada.")).toBeVisible();
   expect(await sw.evaluate(async () => (await chrome.storage.local.get("token")).token)).toBeUndefined();
+});
+
+test("pacote da loja: manifest sem 'key', sem código remoto e com tudo o que o manifest cita", async () => {
+  execFileSync("node", ["scripts/build-extension.mjs", "--store"], { cwd: join(__dirname, "..") });
+  const ver = JSON.parse(readFileSync(join(__dirname, "..", "extension", "manifest.json"), "utf8")).version;
+  const zip = join(__dirname, "..", "store", `linkbase-extensao-loja-${ver}.zip`);
+  const dir = mkdtempSync(join(tmpdir(), "lb-store-"));
+  execFileSync("unzip", ["-q", zip, "-d", dir]);
+  const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  expect(m.key).toBeUndefined();
+  expect(m.version).toBe(ver);
+  expect(m.description.length).toBeLessThanOrEqual(132);
+  for (const f of [m.background.service_worker, m.action.default_popup, m.side_panel.default_path, m.options_ui.page, ...Object.values<string>(m.icons)]) expect(existsSync(join(dir, f)), f).toBe(true);
+  for (const f of ["background.js", "lib.js", "popup.js", "sidepanel.js", "options.js", "extract.js"]) {
+    const src = readFileSync(join(dir, f), "utf8");
+    expect(/\beval\(|new Function\(|importScripts\(/.test(src), `${f}: código remoto`).toBe(false);
+  }
 });

@@ -3,22 +3,29 @@ import { useCallback, useEffect, useState } from "react";
 import { api, toast } from "@/client/api";
 import { Icon } from "@/components/icons";
 import { ExtensionTokens } from "@/components/ExtensionTokens";
-import { EXT_ID, EXT_VERSION, EXT_ZIP } from "@/lib/extension";
+import { EXT_IDS, EXT_STORE_URL, EXT_VERSION, EXT_ZIP } from "@/lib/extension";
 
 type Ping = { ok: boolean; version: string; connected: boolean; email: string | null };
 type ChromeRuntime = { sendMessage: (id: string, msg: unknown, cb: (r: unknown) => void) => void; lastError?: { message: string } };
 
 const runtime = () => (globalThis as unknown as { chrome?: { runtime?: ChromeRuntime } }).chrome?.runtime;
-function ask<T>(msg: unknown): Promise<T | null> {
-  return new Promise((ok) => {
+const askOne = <T,>(id: string, msg: unknown): Promise<T | null> =>
+  new Promise((ok) => {
     const rt = runtime();
     if (!rt?.sendMessage) return ok(null);
     try {
-      rt.sendMessage(EXT_ID, msg, (r) => ok(rt.lastError ? null : (r as T)));
+      rt.sendMessage(id, msg, (r) => ok(rt.lastError ? null : (r as T)));
     } catch {
       ok(null);
     }
   });
+// Instalada pela loja ou em modo desenvolvedor, o ID é diferente: tenta cada um.
+async function ask<T>(msg: unknown): Promise<T | null> {
+  for (const id of EXT_IDS) {
+    const r = await askOne<T>(id, msg);
+    if (r) return r;
+  }
+  return null;
 }
 const browserLabel = () => {
   const ua = navigator.userAgent;
@@ -111,8 +118,18 @@ export default function ExtensionPage() {
       <ol className="steps">
         <li className={installed ? "done" : ""}>
           <div className="steps-h"><span className="steps-n">1</span><b>Baixe a extensão</b></div>
-          <p className="muted">Arquivo de 60 KB. Descompacte numa pasta que não vai apagar (ex.: Documentos/LinkBase).</p>
-          <a className="btn primary sm" href={`${EXT_ZIP}?v=${EXT_VERSION}`} download><Icon name="download" /> Baixar extensão {EXT_VERSION}</a>
+          {EXT_STORE_URL ? (
+            <>
+              <p className="muted">Instale pela Chrome Web Store: atualiza sozinha e dispensa o modo desenvolvedor. Depois, vá ao passo 3.</p>
+              <a className="btn primary sm" href={EXT_STORE_URL} target="_blank" rel="noopener noreferrer"><Icon name="download" /> Instalar na Chrome Web Store</a>
+              <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>Prefere instalar manualmente? <a href={`${EXT_ZIP}?v=${EXT_VERSION}`} download>Baixar o arquivo {EXT_VERSION}</a> e siga o passo 2.</p>
+            </>
+          ) : (
+            <>
+              <p className="muted">Arquivo de 60 KB. Descompacte numa pasta que não vai apagar (ex.: Documentos/LinkBase).</p>
+              <a className="btn primary sm" href={`${EXT_ZIP}?v=${EXT_VERSION}`} download><Icon name="download" /> Baixar extensão {EXT_VERSION}</a>
+            </>
+          )}
         </li>
         <li className={installed ? "done" : ""}>
           <div className="steps-h"><span className="steps-n">2</span><b>Instale no {browser}</b></div>

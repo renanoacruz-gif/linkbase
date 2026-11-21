@@ -8,6 +8,8 @@ import { join, relative } from "node:path";
 const SRC = "extension";
 const args = process.argv.slice(2);
 const testOrigin = args.includes("--test") ? args[args.indexOf("--test") + 1] : null;
+// --store: pacote para a Chrome Web Store (manifest sem "key": a loja atribui o ID e rejeita o campo). Saída: store/linkbase-extensao-loja-<versão>.zip
+const store = args.includes("--store");
 
 // Códigos de categoria do app (número de chamada igual ao da ficha).
 const codes = Object.fromEntries([...readFileSync("src/lib/taxonomy.ts", "utf8").matchAll(/\{ slug: "([^"]+)", label: "[^"]*", code: "([A-Z]+)"/g)].map((m) => [m[1], m[2]]));
@@ -47,6 +49,12 @@ const crc32 = (buf) => {
   return (c ^ -1) >>> 0;
 };
 
+function storeManifest() {
+  const m = JSON.parse(readFileSync(join(SRC, "manifest.json"), "utf8"));
+  delete m.key;
+  return Buffer.from(JSON.stringify(m, null, 2));
+}
+
 // Data fixa: o mesmo código gera o mesmo zip.
 const DOS_TIME = 0, DOS_DATE = ((2026 - 1980) << 9) | (11 << 5) | 21;
 const local = [], central = [];
@@ -54,7 +62,7 @@ let offset = 0;
 for (const f of files) {
   // Arquivos na raiz: "Extrair tudo" do Windows já cria a pasta linkbase-extensao com o manifest dentro.
   const name = Buffer.from(relative(SRC, f).split("\\").join("/"));
-  const raw = readFileSync(f);
+  const raw = store && f === join(SRC, "manifest.json") ? storeManifest() : readFileSync(f);
   const data = deflateRawSync(raw, { level: 9 });
   const crc = crc32(raw);
   const h = Buffer.alloc(30);
@@ -73,7 +81,14 @@ const cd = Buffer.concat(central);
 const end = Buffer.alloc(22);
 end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
 end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
-mkdirSync("public/downloads", { recursive: true });
 const zip = Buffer.concat([...local, cd, end]);
-writeFileSync("public/downloads/linkbase-extensao.zip", zip);
-console.log("extensão", files.length, "arquivos,", Math.round(zip.length / 1024), "KB");
+if (store) {
+  const v = JSON.parse(readFileSync(join(SRC, "manifest.json"), "utf8")).version;
+  mkdirSync("store", { recursive: true });
+  writeFileSync(`store/linkbase-extensao-loja-${v}.zip`, zip);
+  console.log("pacote da loja", v, files.length, "arquivos,", Math.round(zip.length / 1024), "KB");
+} else {
+  mkdirSync("public/downloads", { recursive: true });
+  writeFileSync("public/downloads/linkbase-extensao.zip", zip);
+  console.log("extensão", files.length, "arquivos,", Math.round(zip.length / 1024), "KB");
+}
