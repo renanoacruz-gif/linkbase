@@ -8,7 +8,7 @@ import { Icon } from "@/components/icons";
 import { Empty } from "@/components/ui";
 import { CATEGORIES, CONTENT_TYPES, PRICING, PLATFORMS } from "@/lib/taxonomy";
 
-const EXAMPLES = ["Quais ferramentas gratuitas substituem aplicativos pagos?", "Quais skills ajudam a melhorar o design de sites?", "Como integrar WhatsApp a um SaaS?", "Quais projetos posso instalar com Docker?", "Quais ferramentas posso utilizar no DuoMente?", "O que já salvei sobre APIs gratuitas?"];
+const EXAMPLES = ["Quais ferramentas gratuitas substituem aplicativos pagos?", "Quais skills ajudam a melhorar o design de sites?", "Como integrar WhatsApp a um SaaS?", "Quais projetos posso instalar com Docker?", "Quais ferramentas posso utilizar no meu projeto?", "O que já salvei sobre APIs gratuitas?"];
 
 function Inner() {
   const sp = useSearchParams();

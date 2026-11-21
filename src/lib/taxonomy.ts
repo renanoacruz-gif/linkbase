@@ -145,17 +145,6 @@ export const COLLECTION_IDEAS = [
 ];
 
 // Projetos citados pelo usuário no briefing; descrições apenas quando informadas por ele.
-export const INITIAL_PROJECTS: { name: string; description?: string; keywords?: string[] }[] = [
-  { name: "DuoMente", description: "App mobile para casais.", keywords: ["expo", "react native", "supabase", "mobile", "casal", "relacionamento"] },
-  { name: "EditalFlash", description: "Micro-SaaS de análise de editais de licitação com IA.", keywords: ["saas", "ia", "pdf", "licitacao", "edital"] },
-  { name: "Analisador de Carteira", description: "Análise e gestão da carteira de clientes.", keywords: ["dashboard", "crm", "carteira", "dados"] },
-  { name: "Central de Pendências" },
-  { name: "RoadTrip Companion", description: "App para usar durante viagens rodoviárias.", keywords: ["viagem", "mapa", "rota", "mobile", "pwa"] },
-  { name: "MecânicoJusto", keywords: ["mecanica", "veiculos", "oficina"] },
-  { name: "Aplicativo de Finanças Pessoais", description: "Prumo — finanças pessoais e do casal.", keywords: ["financas", "orcamento", "casal", "pwa"] },
-  { name: "VanPaga" },
-];
-
 export function label(map: Record<string, string>, key?: string | null) {
   return (key && map[key]) || key || "";
 }

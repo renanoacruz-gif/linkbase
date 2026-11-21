@@ -51,6 +51,13 @@ test("primeiro acesso cria a conta principal e mostra a biblioteca vazia", async
   await page.getByLabel("E-mail").fill(USER.email);
   await page.getByLabel("Senha").fill(USER.password);
   await page.getByRole("button", { name: "Criar conta" }).click();
+  // conta nova cai no guia "Como usar", sem projetos nem dados prévios
+  await expect(page.getByRole("heading", { name: "Como usar o LinkBase" })).toBeVisible();
+  await expect(page.getByText("Tudo o que você salva é só seu.")).toBeVisible();
+  expect((await (await page.request.get("/api/projects")).json()).projects).toHaveLength(0);
+  await page.goto("/projetos");
+  await expect(page.getByText("Você ainda não tem projetos.")).toBeVisible();
+  await page.goto("/");
   await expect(page.getByText("Sua biblioteca está vazia.")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "00-inicio-vazio.png") });
   storage = join(SHOTS, "..", ".auth.json");
@@ -262,6 +269,8 @@ test("coleções e projetos compartilham a mesma base", async () => {
   await page.getByRole("link", { name: /Ferramentas para instalar/ }).click();
   await expect(page.locator(".irow", { hasText: "Evolution API" })).toBeVisible();
   // Projetos: sugestão explicada → aceitar → prompt de implementação
+  const created = await page.request.post("/api/projects", { data: { name: "DuoMente", description: "App mobile para casais.", keywords: ["expo", "react native", "supabase", "mobile", "casal", "relacionamento"] }, headers: { origin: "http://127.0.0.1:3000" } });
+  expect(created.status()).toBe(201);
   await page.goto("/projetos");
   await page.getByRole("link", { name: /DuoMente/ }).click();
   const sug = page.locator(".panel .rel", { hasText: "React Native" });

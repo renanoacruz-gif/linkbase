@@ -15,7 +15,7 @@ import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
 import { fold, normalizeUrl } from "@/lib/text";
-import { INITIAL_PROJECTS, PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
+import { PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
 
 export type Ctx = { req: Request; url: URL; params: Record<string, string>; user: User; defer: (fn: () => Promise<unknown>) => void };
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -74,7 +74,6 @@ on("POST", "auth/register", async (ctx) => {
   if (exists) throw new ApiError(409, "Já existe uma conta com este e-mail.");
   const [u] = await sql`insert into users (email, name, password_hash) values (${email}, ${v.str(b.name, 100)}, ${await hashPassword(pw)}) returning id, email, name`;
   await saveSettings(u.id, {});
-  if (b.seedProjects !== false) for (const p of INITIAL_PROJECTS) await sql`insert into projects (user_id, name, description, keywords) values (${u.id}, ${p.name}, ${p.description || null}, ${p.keywords || []})`;
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 201, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
@@ -521,14 +520,6 @@ on("POST", "projects", async (ctx) => {
                         ${v.oneOf(b.status, PROJECT_STATUS) || "ativo"}, ${v.arr(b.stack, 30)}, ${v.arr(b.keywords, 40).map(fold)}) returning *`;
   await suggestForProject(ctx.user.id, p.id);
   return json({ project: p }, 201);
-});
-on("POST", "projects/seed", async (ctx) => {
-  let created = 0;
-  for (const p of INITIAL_PROJECTS) {
-    const [e] = await sql`select 1 from projects where user_id = ${ctx.user.id} and lower(name) = lower(${p.name}) and deleted_at is null`;
-    if (!e) { await sql`insert into projects (user_id, name, description, keywords) values (${ctx.user.id}, ${p.name}, ${p.description || null}, ${p.keywords || []})`; created++; }
-  }
-  return json({ created });
 });
 on("GET", "projects/:id", async (ctx) => {
   const id = v.uuid(ctx.params.id);

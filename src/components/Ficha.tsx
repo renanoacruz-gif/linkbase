@@ -406,7 +406,7 @@ function Notes({ item, onSave }: { item: Rec; onSave: (f: Rec) => void }) {
     <div className="stack">
       <textarea className="textarea" value={notes} placeholder="Observações, onde usei, o que aprendi…" aria-label="Minhas anotações" onChange={(e) => { setNotes(e.target.value); queue({ notes: e.target.value }); }} />
       <div className="form-grid">
-        <label className="field"><span>Decisão registrada</span><input className="input" value={decision} placeholder="Ex.: adotar no DuoMente; descartar por custo" onChange={(e) => { setDecision(e.target.value); queue({ decision: e.target.value }); }} /></label>
+        <label className="field"><span>Decisão registrada</span><input className="input" value={decision} placeholder="Ex.: adotar no projeto; descartar por custo" onChange={(e) => { setDecision(e.target.value); queue({ decision: e.target.value }); }} /></label>
         <label className="field"><span>Prioridade</span>
           <select className="select" value={String(item.priority || 0)} onChange={(e) => onSave({ priority: Number(e.target.value) })}>
             <option value="0">Sem prioridade</option><option value="1">Baixa</option><option value="2">Média</option><option value="3">Alta</option>

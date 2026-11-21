@@ -11,7 +11,7 @@ type Report = { format: string; lines: number; recognized: number; created: numb
 type Batch = { id: string; source: string; label: string; declared_total: number | null; report: Report; created_at: string };
 
 const MODES = [
-  { value: "base_inicial", label: "Base inicial", hint: "Lista com títulos, datas, tipos, domínios e endereços (um por linha, tabela Markdown, CSV ou JSON). Linhas sem endereço viram pendentes de identificação." },
+  { value: "base_inicial", label: "Lista de referências", hint: "Lista com títulos, datas, tipos, domínios e endereços (um por linha, tabela Markdown, CSV ou JSON). Linhas sem endereço viram pendentes de identificação. O total declarado é opcional e serve para auditar a importação." },
   { value: "whatsapp", label: "WhatsApp", hint: "Arquivo .txt exportado de uma conversa (Mais → Exportar conversa → Sem mídia). Cada link guarda a data e a mensagem original." },
   { value: "favoritos", label: "Favoritos", hint: "Arquivo HTML exportado do Chrome, Edge, Firefox ou Safari. As pastas viram tags." },
   { value: "arquivo", label: "CSV · JSON · MD · TXT", hint: "Colunas reconhecidas: título, url, data, tipo, domínio, notas, tags (em português ou inglês)." },
@@ -20,10 +20,10 @@ const MODES = [
 
 function Inner() {
   const sp = useSearchParams();
-  const [mode, setMode] = useState<string>(sp.get("tipo") || "base_inicial");
+  const [mode, setMode] = useState<string>(sp.get("tipo") || "favoritos");
   const [text, setText] = useState("");
-  const [declared, setDeclared] = useState("196");
-  const [label, setLabel] = useState("Base inicial (23/10 a 19/11/2026)");
+  const [declared, setDeclared] = useState("");
+  const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ batchId: string; report: Report } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -33,7 +33,7 @@ function Inner() {
   const runText = async () => {
     setBusy(true);
     try {
-      const r = await api<{ batchId: string; report: Report }>("import", { body: { text, format: mode === "arquivo" ? null : mode === "base_inicial" ? "base_inicial" : mode, declared_total: mode === "base_inicial" ? declared : null, label: mode === "base_inicial" ? label : null, declared_breakdown: mode === "base_inicial" ? { guias: 113, externas: 83 } : null } });
+      const r = await api<{ batchId: string; report: Report }>("import", { body: { text, format: mode === "arquivo" ? null : mode === "base_inicial" ? "base_inicial" : mode, declared_total: mode === "base_inicial" ? declared : null, label: mode === "base_inicial" ? label : null } });
       setResult(r);
       setText("");
       bus.emit("jobs");
@@ -67,7 +67,7 @@ function Inner() {
       <p className="muted" style={{ marginTop: 0 }}>{m.hint}</p>
       {mode === "base_inicial" && (
         <div className="form-grid" style={{ marginBottom: 14 }}>
-          <label className="field"><span>Total declarado</span><input className="input num" inputMode="numeric" value={declared} onChange={(e) => setDeclared(e.target.value.replace(/\D/g, ""))} /><span className="hint">Declarado: 113 guias e materiais + 83 referências externas = 196.</span></label>
+          <label className="field"><span>Total declarado</span><input className="input num" inputMode="numeric" value={declared} onChange={(e) => setDeclared(e.target.value.replace(/\D/g, ""))} /><span className="hint">Opcional. Informe quantas referências a lista deveria ter para o LinkBase conferir com o reconhecido.</span></label>
           <label className="field"><span>Identificação da importação</span><input className="input" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         </div>
       )}

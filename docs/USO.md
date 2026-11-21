@@ -1,5 +1,9 @@
 # Uso
 
+## Primeiro acesso
+
+Contas novas começam 100% vazias (sem projetos, itens ou exemplos) e abrem na tela **Como usar** (`/comece`), que explica o funcionamento, as formas de salvar e onde aplicar. Cada conta enxerga somente os próprios dados.
+
 ## Navegação
 
 | Dispositivo | Navegação |
@@ -20,9 +24,9 @@ Atalhos: `⌘/Ctrl+K` pesquisar · `N` adicionar · `/` pesquisar · `G` + `H/B/
 - **Navegador do computador**: botão “Salvar no LinkBase” (Configurações → Integrações) arrastado para a barra de favoritos.
 - **Sem internet**: o link fica no dispositivo e é enviado ao reconectar.
 
-## Importar a base inicial (196 referências)
+## Importar uma lista de referências
 
-Importar → **Base inicial** → cole a lista (uma por linha, tabela Markdown, CSV ou JSON) → informe o total declarado (196) → Importar.
+Importar → **Lista de referências** → cole a lista (uma por linha, tabela Markdown, CSV ou JSON) → informe o total declarado (opcional, para auditoria) → Importar.
 
 A auditoria mostra declarados × reconhecidos × novos × com endereço × a identificar × duplicados, linhas ignoradas e o progresso da análise. Linhas sem URL viram **pendentes de identificação** — abra a ficha → “Localizar possíveis endereços” (domínio informado, itens da biblioteca, busca no GitHub) → confirme “É este” ou digite o endereço.
 
@@ -46,7 +50,7 @@ Responde com base nos registros, cita `[#número]` com acesso direto às fichas 
 
 ## Projetos
 
-DuoMente, EditalFlash, Analisador de Carteira, Central de Pendências, RoadTrip Companion, MecânicoJusto, Aplicativo de Finanças Pessoais e VanPaga são criados no primeiro acesso. Preencha descrição, stack e palavras-chave para melhorar as sugestões. Cada sugestão traz o motivo; aceite, rejeite ou defina a finalidade (design, frontend, backend, banco, IA, integrações, segurança, performance, marketing, monetização, deploy, documentação). **Gerar prompt de implementação** combina as referências selecionadas.
+Contas novas começam sem projetos: crie o primeiro em **Projetos → Novo projeto**. Preencha descrição, stack e palavras-chave para melhorar as sugestões. Cada sugestão traz o motivo; aceite, rejeite ou defina a finalidade (design, frontend, backend, banco, IA, integrações, segurança, performance, marketing, monetização, deploy, documentação). **Gerar prompt de implementação** combina as referências selecionadas.
 
 ## Caixa de entrada
 

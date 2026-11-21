@@ -25,7 +25,7 @@ const TABS = [
   { href: "/projetos", label: "Projetos", icon: "project" },
   { href: "/assistente", label: "Assistente", icon: "assistant" },
 ];
-const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador" };
+const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/comece": "Como usar" };
 
 // ---------- Confirmação acessível ----------
 type ConfirmReq = { msg: string; detail?: string; confirm?: string; danger?: boolean; resolve: (v: boolean) => void };
@@ -165,6 +165,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-foot nav">
+          <Link href="/comece" aria-current={active("/comece") ? "page" : undefined} title="Como usar"><Icon name="info" /><span className="txt">Como usar</span></Link>
           <Link href="/importar" aria-current={active("/importar") ? "page" : undefined} title="Importar"><Icon name="upload" /><span className="txt">Importar</span></Link>
           <Link href="/configuracoes" aria-current={active("/configuracoes") ? "page" : undefined} title="Configurações"><Icon name="settings" /><span className="txt">Configurações</span></Link>
         </div>
@@ -312,6 +313,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
     ...(q.trim() ? [{ label: `Ver todos os resultados para “${q}”`, icon: "search", run: () => router.push(`/buscar?q=${encodeURIComponent(q)}`) }, { label: `Perguntar ao assistente: “${q}”`, icon: "assistant", run: () => router.push(`/assistente?q=${encodeURIComponent(q)}`) }] : []),
     ...NAV.map((n) => ({ label: `Ir para ${n.label}`, icon: n.icon, run: () => router.push(n.href) })),
     { label: "Importar arquivo", icon: "upload", run: () => router.push("/importar") },
+    { label: "Como usar o LinkBase", icon: "info", run: () => router.push("/comece") },
     { label: "Configurações", icon: "settings", run: () => router.push("/configuracoes") },
   ].filter((c) => !q.trim() || isUrl || c.label.toLowerCase().includes(q.toLowerCase()) || c.label.startsWith("Ver todos") || c.label.startsWith("Perguntar"));
   const options = [...hits.map((h) => ({ kind: "item" as const, h })), ...commands.map((c) => ({ kind: "cmd" as const, c }))];

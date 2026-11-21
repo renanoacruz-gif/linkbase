@@ -25,7 +25,7 @@ function LoginInner() {
     setErr(null);
     try {
       await api(mode === "login" ? "auth/login" : "auth/register", { body: f });
-      location.href = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+      location.href = mode === "register" ? "/comece" : next.startsWith("/") && !next.startsWith("//") ? next : "/";
     } catch (e) {
       setErr((e as Error).message);
     } finally {

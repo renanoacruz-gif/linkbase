@@ -418,3 +418,25 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .ext-item b { display: block; font-weight: 500; font-size: 14px } .ext-item span { font-size: 13px; color: var(--muted) }
 .ext-keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; align-items: center }
 .notice kbd, .ext-keys kbd { margin-left: 0 }
+
+/* Guia "Como usar" */
+.guide { max-width: 1100px }
+.guide .g-h { font: 600 20px/1.2 var(--f-head); margin: 34px 0 14px; letter-spacing: -.01em }
+.guide .privacy { display: flex; gap: 14px; align-items: flex-start; border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)); background: var(--accent-soft) }
+.guide .privacy svg { color: var(--hl); flex: 0 0 auto; margin-top: 2px }
+.guide .privacy p { margin: 4px 0 0; color: var(--ink-2); max-width: 78ch }
+.guide .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px }
+.guide .step, .guide .g-card { position: relative; display: grid; align-content: start; gap: 8px; padding: 18px; border: 1px solid var(--hair); border-radius: var(--r-m); background: var(--surface); transition: border-color .15s, transform .15s }
+.guide .step:hover, .guide .g-card:hover { border-color: var(--hair-3); transform: translateY(-1px) }
+.guide .step svg, .guide .g-card svg { color: var(--hl) }
+.guide .step .n { position: absolute; top: 14px; right: 16px; font: 600 22px/1 var(--f-brand); color: var(--hair-3) }
+.guide .step p, .guide .g-card p { margin: 0; color: var(--muted); font-size: 14px }
+.guide .g-card .btn { justify-self: start; margin-top: 4px }
+.guide .g-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px }
+.guide .g-card.plain { background: transparent }
+.guide .g-list { display: grid }
+.guide .g-row { display: flex; gap: 12px; align-items: baseline; padding: 11px 2px; border-bottom: 1px solid var(--hair-2) }
+.guide .g-row svg { color: var(--hl); flex: 0 0 auto; transform: translateY(3px) }
+.guide .g-row .muted { color: var(--muted) }
+.guide kbd { margin-left: 0 }
+@media (prefers-reduced-motion: reduce) { .guide .step, .guide .g-card { transition: none } }

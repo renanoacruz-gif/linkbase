@@ -23,7 +23,9 @@ function List() {
         <div className="actions"><button className="btn primary" onClick={() => setEdit({ status: "ativo", stack: [], keywords: [] })}><Icon name="plus" /> Novo projeto</button></div>
       </div>
       {loading && !data ? <SkeletonList n={5} /> : ps.length === 0 ? (
-        <Empty title="Nenhum projeto cadastrado." action={<button className="btn" onClick={async () => { const r = await api<{ created: number }>("projects/seed", { method: "POST" }); toast(`${r.created} projeto(s) cadastrado(s).`); reload(); }}>Cadastrar DuoMente, EditalFlash e demais projetos iniciais</button>} />
+        <Empty title="Você ainda não tem projetos." action={<button className="btn primary" onClick={() => setEdit({ status: "ativo", stack: [], keywords: [] })}><Icon name="plus" /> Criar meu primeiro projeto</button>}>
+          Um projeto é qualquer coisa que você está construindo, estudando ou decidindo. Cadastre nome, descrição e palavras-chave: o LinkBase passa a sugerir, com o motivo, quais referências da sua biblioteca ajudam nele. <Link href="/comece#projetos">Saiba como funciona</Link>.
+        </Empty>
       ) : (
         <div className="list">
           {ps.map((p) => (

@@ -67,11 +67,12 @@ export default function HomePage() {
           <Empty title="Sua biblioteca está vazia." action={
             <div className="row-gap">
               <button className="btn primary" onClick={() => openAdd()}><Icon name="plus" /> Adicionar links</button>
-              <Link className="btn" href="/importar?tipo=base_inicial"><Icon name="upload" /> Importar base inicial</Link>
+              <Link className="btn" href="/comece"><Icon name="info" /> Como usar</Link>
+              <Link className="btn" href="/importar"><Icon name="upload" /> Importar favoritos ou lista</Link>
               <Link className="btn ghost" href="/configuracoes#ia">Configurar IA (opcional)</Link>
             </div>
           }>
-            Cole links ou mensagens do WhatsApp, importe favoritos do navegador ou sua lista de referências. O LinkBase lê cada conteúdo, resume, classifica e relaciona — funciona sem IA e fica melhor com ela.
+            Comece salvando um link. O LinkBase lê cada conteúdo, resume, classifica e relaciona — funciona sem IA e fica melhor com ela. Tudo o que você guardar é visível só para a sua conta.
           </Empty>
         </section>
       ) : data ? (
