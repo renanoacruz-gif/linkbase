@@ -61,3 +61,8 @@ BASE_URL=http://127.0.0.1:3000 npx playwright test tests/assistant-api.spec.ts
 | Segundo usuário acessando item de outro | 404; lote afeta 0; exportação vazia |
 
 Falha encontrada e corrigida durante os testes: comparação de faixas IPv4 com operação bit a bit com sinal deixava 169.254.x, 172.16.x e 192.168.x passarem.
+
+
+## Convites e redefinição de senha (`tests/access.spec.ts`)
+
+Requer banco novo e `ALLOW_SIGNUP=false`: cadastro sem convite recusado; convite de uso único, reservado a um e-mail, revogável; conta convidada nasce vazia e não administra; redefinição por link de uso único que encerra as sessões antigas; “esqueci minha senha” sem provedor de e-mail responde igual para contas existentes e inexistentes.

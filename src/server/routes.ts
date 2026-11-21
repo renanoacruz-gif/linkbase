@@ -1,5 +1,6 @@
 import { sql, ensureMigrated } from "./db";
 import { ApiError, json, readJson, v } from "./http";
+import { newToken, sha, isAdmin, requireAdmin, emailEnabled, sendEmail } from "./access";
 import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, parseScopes, TOKEN_SCOPES, SESSION_COOKIE, type User, type TokenScope } from "./auth";
 import { applyAnalysis, createWithAnalysis, readAnalysis, addImage, listImages, updateImage, readImage, removeImage, parseAnalysis, parseSubmitted, parseImageMeta, LIMITS as ANALYSIS_LIMITS } from "./analysis";
 import { capture, lookup, undoCapture } from "./capture";
@@ -55,14 +56,16 @@ on("GET", "health", async () => {
 
 on("GET", "auth/status", async (ctx) => {
   const [{ n }] = await sql`select count(*)::int as n from users`;
-  return json({ hasUsers: n > 0, allowSignup: n === 0 || process.env.ALLOW_SIGNUP === "true", user: ctx.user || null });
+  return json({ hasUsers: n > 0, allowSignup: n === 0 || process.env.ALLOW_SIGNUP === "true", emailReset: emailEnabled(), user: ctx.user || null });
 }, { public: true });
 
 on("POST", "auth/register", async (ctx) => {
   await rateLimit("register:" + ip(ctx.req), 5, 3600);
   const b = await readJson(ctx.req);
   const [{ n }] = await sql`select count(*)::int as n from users`;
-  if (n > 0 && process.env.ALLOW_SIGNUP !== "true") throw new ApiError(403, "Cadastro fechado. Peça acesso ao administrador.");
+  const inviteTok = v.str(b.invite, 200);
+  const closed = n > 0 && process.env.ALLOW_SIGNUP !== "true";
+  if (closed && !inviteTok) throw new ApiError(403, "Cadastro fechado. Peça um convite ao administrador.");
   const email = v.req(b.email, 200, "E-mail").toLowerCase();
   // Com OWNER_EMAIL definido, somente esse e-mail cria a conta principal (protege a instância recém-publicada)
   const owners = (process.env.OWNER_EMAIL || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
@@ -72,11 +75,99 @@ on("POST", "auth/register", async (ctx) => {
   if (pw.length < 10) throw new ApiError(400, "Use uma senha com pelo menos 10 caracteres.");
   const [exists] = await sql`select 1 from users where email = ${email}`;
   if (exists) throw new ApiError(409, "Já existe uma conta com este e-mail.");
+  let inviteId: string | null = null;
+  if (closed) {
+    const [inv] = await sql`select email from invites where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now()`;
+    if (!inv) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
+    if (inv.email && inv.email.toLowerCase() !== email) throw new ApiError(403, "Este convite foi emitido para outro e-mail.");
+    // uso único, mesmo com cadastros simultâneos
+    const [claimed] = await sql`update invites set used_at = now() where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now() returning id`;
+    if (!claimed) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
+    inviteId = claimed.id;
+  }
   const [u] = await sql`insert into users (email, name, password_hash) values (${email}, ${v.str(b.name, 100)}, ${await hashPassword(pw)}) returning id, email, name`;
+  if (inviteId) await sql`update invites set used_by = ${u.id} where id = ${inviteId}`;
   await saveSettings(u.id, {});
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 201, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
+
+// Validação do convite para pré-preencher o cadastro (não revela nada além do e-mail reservado).
+on("POST", "auth/invite", async (ctx) => {
+  await rateLimit("invite-check:" + ip(ctx.req), 30, 3600);
+  const t = v.str((await readJson(ctx.req)).invite, 200) || "";
+  const [inv] = t ? await sql`select email from invites where token_hash = ${sha(t.slice(0, 200))} and used_at is null and revoked_at is null and expires_at > now()` : [];
+  return json({ valid: !!inv, email: inv?.email || null });
+}, { public: true });
+
+// Esqueci a senha: só envia e-mail se o provedor estiver configurado; a resposta é sempre a mesma.
+on("POST", "auth/forgot", async (ctx) => {
+  await rateLimit("forgot:" + ip(ctx.req), 5, 3600);
+  const b = await readJson(ctx.req);
+  const email = v.req(b.email, 200, "E-mail").toLowerCase();
+  await rateLimit("forgot-email:" + email, 3, 3600);
+  if (!emailEnabled()) return json({ ok: true, emailEnabled: false });
+  const [u] = await sql`select id from users where email = ${email}`;
+  if (u) {
+    const token = newToken();
+    await sql`insert into password_resets (user_id, token_hash, expires_at) values (${u.id}, ${sha(token)}, now() + interval '1 hour')`;
+    const link = `${process.env.APP_URL || ctx.url.origin}/login?redefinir=${token}`;
+    try {
+      await sendEmail(email, "Redefinir sua senha do LinkBase", `<p>Use o link abaixo para criar uma nova senha. Ele vale por 1 hora e só funciona uma vez.</p><p><a href="${link}">${link}</a></p><p>Se você não pediu, ignore este e-mail.</p>`);
+    } catch { /* resposta idêntica para não revelar contas */ }
+  }
+  return json({ ok: true, emailEnabled: true });
+}, { public: true });
+
+on("POST", "auth/reset", async (ctx) => {
+  await rateLimit("reset:" + ip(ctx.req), 10, 3600);
+  const b = await readJson(ctx.req);
+  const pw = v.req(b.password, 200, "Senha");
+  if (pw.length < 10) throw new ApiError(400, "Use uma senha com pelo menos 10 caracteres.");
+  const [r] = await sql`update password_resets set used_at = now() where token_hash = ${sha(v.req(b.token, 200, "Link"))} and used_at is null and expires_at > now() returning user_id`;
+  if (!r) throw new ApiError(400, "Link inválido, expirado ou já usado. Peça um novo.");
+  await sql`update users set password_hash = ${await hashPassword(pw)} where id = ${r.user_id}`;
+  await sql`delete from sessions where user_id = ${r.user_id}`;
+  const token = await createSession(r.user_id, ctx.req.headers.get("user-agent"));
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
+}, { public: true });
+
+// ---------------- Administração (convites e usuários) ----------------
+
+on("GET", "admin/overview", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const [invites, users] = await Promise.all([
+    sql`select i.id, i.email, i.created_at, i.expires_at, i.used_at, i.revoked_at, u.email as used_by_email from invites i left join users u on u.id = i.used_by order by i.created_at desc limit 100`,
+    sql`select u.id, u.email, u.name, u.created_at, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
+  ]);
+  return json({ invites, users, emailReset: emailEnabled() });
+});
+on("POST", "admin/invites", async (ctx) => {
+  await requireAdmin(ctx.user);
+  await rateLimit("invite-create:" + ctx.user.id, 30, 3600);
+  const b = await readJson(ctx.req);
+  const email = v.str(b.email, 200)?.toLowerCase() || null;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "E-mail inválido.");
+  const days = Math.min(30, Math.max(1, Math.floor(Number(b.days)) || 7));
+  const token = newToken();
+  const [row] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${email}, ${ctx.user.id}, now() + ${days + " days"}::interval) returning id, email, expires_at`;
+  return json({ invite: row, token }, 201);
+});
+on("POST", "admin/invites/:id/revoke", async (ctx) => {
+  await requireAdmin(ctx.user);
+  await sql`update invites set revoked_at = now() where id = ${v.uuid(ctx.params.id)} and used_at is null and revoked_at is null`;
+  return json({ ok: true });
+});
+on("POST", "admin/users/:id/reset", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const id = v.uuid(ctx.params.id);
+  const [u] = await sql`select id from users where id = ${id}`;
+  if (!u) throw new ApiError(404, "Usuário não encontrado.");
+  await rateLimit("reset-create:" + ctx.user.id, 30, 3600);
+  const token = newToken();
+  await sql`insert into password_resets (user_id, token_hash, created_by, expires_at) values (${id}, ${sha(token)}, ${ctx.user.id}, now() + interval '24 hours')`;
+  return json({ token, expires_in_hours: 24 }, 201);
+});
 
 on("POST", "auth/login", async (ctx) => {
   const b = await readJson(ctx.req);
@@ -94,7 +185,7 @@ on("POST", "auth/logout", async (ctx) => {
   return json({ ok: true }, 200, { "set-cookie": clearCookie });
 }, { public: true });
 
-on("GET", "auth/me", async (ctx) => json({ user: ctx.user }));
+on("GET", "auth/me", async (ctx) => json({ user: ctx.user, admin: await isAdmin(ctx.user) }));
 
 on("POST", "auth/password", async (ctx) => {
   const b = await readJson(ctx.req);

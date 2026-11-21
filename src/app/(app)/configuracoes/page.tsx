@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
 import { ExtensionTokens, AssistantTokenMaker } from "@/components/ExtensionTokens";
+import { Admin } from "@/components/Admin";
 import Link from "next/link";
 
 type Settings = {
@@ -19,10 +20,11 @@ type Settings = {
 type Provider = { id: string; kind: string; label: string | null; base_url: string | null; model: string | null; embed_model: string | null; enabled: boolean; has_key: boolean; priority: number };
 
 const KINDS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic (Claude)", gemini: "Google Gemini", groq: "Groq", ollama: "Ollama (local)", compatible: "API compatível com OpenAI" };
-const SECTIONS = [["aparencia", "Aparência"], ["processamento", "Processamento"], ["ia", "Inteligência artificial"], ["integracoes", "Integrações e celular"], ["dados", "Importação, exportação e backup"], ["privacidade", "Privacidade"], ["notificacoes", "Notificações"], ["conta", "Conta"], ["sobre", "Sincronização e sobre"]];
+const SECTIONS = [["aparencia", "Aparência"], ["processamento", "Processamento"], ["ia", "Inteligência artificial"], ["integracoes", "Integrações e celular"], ["dados", "Importação, exportação e backup"], ["privacidade", "Privacidade"], ["notificacoes", "Notificações"], ["conta", "Conta"], ["acesso", "Convites e usuários"], ["sobre", "Sincronização e sobre"]];
 
 export default function SettingsPage() {
   const [tk, setTk] = useState(0);
+  const { data: who } = useApi<{ admin: boolean }>("auth/me");
   const { data, setData } = useApi<{ settings: Settings; push: { enabled: boolean; publicKey: string | null }; github: { token: boolean } }>("settings");
   const s = data?.settings;
   const save = async (patch: Record<string, unknown>) => {
@@ -41,7 +43,7 @@ export default function SettingsPage() {
   return (
     <div className="content">
       <div className="page-head"><div><h1>Configurações</h1></div></div>
-      <nav className="chips scroll" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.map(([id, l]) => <a key={id} className="chip" href={`#${id}`}>{l}</a>)}</nav>
+      <nav className="chips scroll" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`}>{l}</a>)}</nav>
       <div className="stack-l">
         <Section id="aparencia" title="Aparência">
           <div className="setting"><div className="txt"><b>Tema</b><span>Escuro é o padrão do LinkBase. O claro mantém a mesma identidade.</span></div>
@@ -92,6 +94,7 @@ export default function SettingsPage() {
 
         <Section id="notificacoes" title="Notificações"><Push enabled={!!data?.push.enabled} publicKey={data?.push.publicKey || null} on={s.notifications.pushOnBatchDone} set={(v) => save({ notifications: { pushOnBatchDone: v } })} /></Section>
         <Section id="conta" title="Conta"><Account /></Section>
+        {who?.admin && <Section id="acesso" title="Convites e usuários"><Admin /></Section>}
         <Section id="sobre" title="Sincronização e sobre"><SyncInfo /></Section>
       </div>
     </div>

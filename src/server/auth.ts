@@ -21,7 +21,7 @@ export async function verifyPassword(pw: string, stored: string) {
   return ref.length === key.length && timingSafeEqual(ref, key);
 }
 
-const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export async function createSession(userId: string, ua: string | null) {
   const token = randomBytes(32).toString("base64url");
