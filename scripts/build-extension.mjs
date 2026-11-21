@@ -52,7 +52,8 @@ const DOS_TIME = 0, DOS_DATE = ((2026 - 1980) << 9) | (11 << 5) | 21;
 const local = [], central = [];
 let offset = 0;
 for (const f of files) {
-  const name = Buffer.from("linkbase-extensao/" + relative(SRC, f).split("\\").join("/"));
+  // Arquivos na raiz: "Extrair tudo" do Windows já cria a pasta linkbase-extensao com o manifest dentro.
+  const name = Buffer.from(relative(SRC, f).split("\\").join("/"));
   const raw = readFileSync(f);
   const data = deflateRawSync(raw, { level: 9 });
   const crc = crc32(raw);

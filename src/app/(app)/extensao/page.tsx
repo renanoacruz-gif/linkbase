@@ -119,7 +119,7 @@ export default function ExtensionPage() {
           <ol className="substeps">
             <li>Abra <code>{extPage}</code> numa aba nova <button className="btn sm ghost" onClick={() => copy(extPage, "Endereço copiado. Cole numa aba nova.")}><Icon name="copy" /> Copiar</button></li>
             <li>Ative <b>Modo do desenvolvedor</b> (canto {browser === "Edge" ? "esquerdo" : "superior direito"}).</li>
-            <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <code>linkbase-extensao</code>.</li>
+            <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <code>linkbase-extensao</code> que tem o arquivo <code>manifest.json</code> dentro.</li>
             <li>Fixe o ícone do LinkBase na barra (ícone de quebra-cabeça → alfinete).</li>
           </ol>
           <p className="muted" style={{ fontSize: 13 }}>Sem custo e sem loja: o navegador pode exibir um aviso sobre extensões em modo desenvolvedor. É esperado.</p>
