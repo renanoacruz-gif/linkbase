@@ -8,6 +8,8 @@ Contas novas começam 100% vazias (sem projetos, itens ou exemplos) e abrem na t
 
 - **Administrador** (e-mail em `OWNER_EMAIL`): Configurações → **Convites e usuários**. Gere um convite (e-mail opcional, validade de 1, 7 ou 30 dias), copie o link ou envie pelo WhatsApp. O link aparece uma única vez e vale para um único cadastro.
 - **Esqueceu a senha?** Na tela de entrada, “Esqueci minha senha”. Com e-mail configurado (`RESEND_API_KEY` + `EMAIL_FROM`) a pessoa recebe um link de 1 hora. Sem e-mail, o administrador gera o link em **Usuários → Nova senha** (vale 24 horas, uso único, encerra as sessões antigas).
+- **Excluir conta:** Configurações → Conta → Excluir conta (senha + digitar EXCLUIR). Apaga em definitivo a biblioteca, arquivos, projetos, coleções, prompts, chaves e tokens; a conta do administrador não pode ser excluída por aqui. Exporte antes, em “Importação, exportação e backup”.
+- **Termos e Privacidade:** página pública em `/privacidade`, ligada ao login, ao cadastro e a Configurações → Privacidade.
 - O administrador vê só quem tem conta e quantos itens cada um guardou, nunca o conteúdo das bibliotecas.
 
 ## Navegação

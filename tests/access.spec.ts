@@ -83,3 +83,27 @@ test("4. 'esqueci minha senha' sem provedor de e-mail não revela contas", async
   const b = await (await client()).post("/api/auth/forgot", { data: { email: "nao-existe@exemplo.com" } });
   expect(await a.json()).toEqual(await b.json());
 });
+
+test("5. exclusão de conta: exige senha e confirmação, bloqueia o administrador e apaga tudo", async () => {
+  const guest = await client();
+  expect((await guest.post("/api/auth/login", { data: { email: "convidada@exemplo.com", password: "nova-senha-4567" } })).ok()).toBeTruthy();
+  expect((await guest.post("/api/items", { data: { kind: "note", text: "Nota da conta que será excluída" } })).status()).toBe(201);
+  expect((await guest.post("/api/projects", { data: { name: "Projeto temporário" } })).status()).toBe(201);
+  expect((await guest.post("/api/auth/delete-account", { data: { password: "nova-senha-4567", confirm: "" } })).status()).toBe(400);
+  expect((await guest.post("/api/auth/delete-account", { data: { password: "errada-123456", confirm: "EXCLUIR" } })).status()).toBe(401);
+  expect((await admin.post("/api/auth/delete-account", { data: { password: ADMIN.password, confirm: "EXCLUIR" } })).status()).toBe(403);
+  const del = await guest.post("/api/auth/delete-account", { data: { password: "nova-senha-4567", confirm: "EXCLUIR" } });
+  expect(del.ok(), await del.text()).toBeTruthy();
+  expect((await guest.get("/api/auth/me")).status()).toBe(401);
+  expect((await (await client()).post("/api/auth/login", { data: { email: "convidada@exemplo.com", password: "nova-senha-4567" } })).status()).toBe(401);
+  // o administrador segue com a própria conta e o convite usado permanece no histórico
+  expect((await admin.get("/api/auth/me")).ok()).toBeTruthy();
+  const ov = await (await admin.get("/api/admin/overview")).json();
+  expect(ov.users.map((u: { email: string }) => u.email)).not.toContain("convidada@exemplo.com");
+});
+
+test("6. página de termos e privacidade é pública", async () => {
+  const r = await (await client()).get("/privacidade", { maxRedirects: 0 });
+  expect(r.status()).toBe(200);
+  expect(await r.text()).toContain("Política de Privacidade");
+});

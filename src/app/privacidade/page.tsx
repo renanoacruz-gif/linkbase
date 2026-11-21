@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Logo } from "@/components/icons";
+
+export const metadata: Metadata = { title: "Termos e Privacidade — LinkBase" };
+
+const H = ({ id, children }: { id?: string; children: React.ReactNode }) => <h2 id={id} style={{ font: "600 22px/1.2 var(--f-head)", margin: "36px 0 10px", scrollMarginTop: 24 }}>{children}</h2>;
+const H3 = ({ children }: { children: React.ReactNode }) => <h3 style={{ font: "600 16px/1.3 var(--f-head)", margin: "22px 0 6px" }}>{children}</h3>;
+const P = ({ children }: { children: React.ReactNode }) => <p style={{ margin: "0 0 10px", color: "var(--ink-2)", maxWidth: "72ch" }}>{children}</p>;
+const UL = ({ children }: { children: React.ReactNode }) => <ul style={{ margin: "0 0 10px", paddingLeft: 20, color: "var(--ink-2)", maxWidth: "72ch", display: "grid", gap: 4 }}>{children}</ul>;
+
+export default function PrivacyPage() {
+  return (
+    <div className="content" style={{ maxWidth: 860, paddingTop: 36 }}>
+      <Link href="/" className="brand" aria-label="LinkBase — voltar" style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 24 }}>
+        <Logo size={28} /> <b style={{ font: "600 18px var(--f-head)" }}>LinkBase</b>
+      </Link>
+      <h1 style={{ font: "600 clamp(28px,3.4vw,40px)/1.05 var(--f-head)", margin: 0 }}>Termos de Uso e Política de Privacidade</h1>
+      <p className="muted" style={{ margin: "8px 0 0" }}>Versão de 21/11/2026. Este texto descreve como o LinkBase funciona tecnicamente e não substitui orientação jurídica.</p>
+      <nav className="chips" style={{ margin: "18px 0 0" }} aria-label="Seções"><a className="chip" href="#termos">Termos de Uso</a><a className="chip" href="#privacidade">Política de Privacidade</a><a className="chip" href="#direitos">Seus direitos</a></nav>
+
+      <H id="termos">Termos de Uso</H>
+      <P>O LinkBase é uma biblioteca pessoal para guardar, organizar e reencontrar links, notas, documentos, prompts e referências. O acesso é por convite do administrador da instalação.</P>
+      <UL>
+        <li><b>Sua conta é pessoal.</b> Guarde sua senha e não compartilhe seu acesso. Links de convite e de redefinição de senha são de uso único e dão acesso: envie-os somente à pessoa certa.</li>
+        <li><b>O conteúdo é seu.</b> Você é responsável pelo que salva e deve ter o direito de guardar e usar esse material. Não use o LinkBase para armazenar conteúdo ilegal ou que viole direitos de terceiros.</li>
+        <li><b>Respeito aos sites.</b> O LinkBase lê páginas públicas para resumi-las e não contorna login, bloqueios anti-robô ou páginas privadas. Comandos e scripts encontrados nas páginas nunca são executados.</li>
+        <li><b>Uso do serviço.</b> Não tente acessar dados de outras contas, sobrecarregar o servidor ou burlar os limites de uso. O administrador pode suspender contas que façam isso.</li>
+        <li><b>Disponibilidade.</b> O serviço é oferecido como está, em infraestrutura de plano gratuito, sem garantia de disponibilidade contínua. Exporte seus dados periodicamente em Configurações → Importação, exportação e backup.</li>
+        <li><b>Resumos e classificações</b> são gerados automaticamente (por regras e, se você ativar, por IA) e podem conter erros. Confira a fonte original antes de decidir com base neles.</li>
+        <li><b>Encerramento.</b> Você pode excluir sua conta a qualquer momento em Configurações → Conta.</li>
+      </UL>
+
+      <H id="privacidade">Política de Privacidade</H>
+      <H3>Quais dados guardamos</H3>
+      <UL>
+        <li><b>Cadastro:</b> e-mail, nome (opcional) e a senha, guardada apenas como hash (nunca em texto).</li>
+        <li><b>Sua biblioteca:</b> endereços salvos, títulos, resumos, texto lido das páginas, notas, tags, projetos, coleções, prompts, histórico de alterações e as conversas com o assistente.</li>
+        <li><b>Arquivos</b> que você enviar (PDFs e documentos) e o texto extraído deles. Ficam privados por padrão.</li>
+        <li><b>Capturas pela extensão do navegador</b>, somente quando você aciona o salvamento: texto legível da página, dados estruturados, trecho selecionado, imagens, vídeos, código e, se você permitir, uma captura de tela. A extensão não envia valores de formulários, campos ocultos, tokens nem scripts, e respeita sua lista de domínios excluídos.</li>
+        <li><b>Configurações</b>, incluindo chaves de provedores de IA que você cadastrar (guardadas cifradas) e registros de uso de IA.</li>
+        <li><b>Técnicos:</b> sessões de login (com o navegador usado e a data de acesso), tokens da extensão (apenas o hash) e contadores temporários de limite de uso, que podem incluir o endereço IP.</li>
+      </UL>
+      <H3>Para que usamos</H3>
+      <P>Apenas para operar o LinkBase: autenticar você, ler e organizar o que você salva, pesquisar, sincronizar entre dispositivos, proteger o serviço contra abuso e, se você ativar, usar IA. Não vendemos dados, não fazemos publicidade e não criamos perfis comerciais.</P>
+      <H3>Quem enxerga seus dados</H3>
+      <UL>
+        <li>Cada conta enxerga apenas a própria biblioteca. Nada é público nem compartilhado entre contas.</li>
+        <li>O administrador vê, no painel, quem tem conta, a data de cadastro e quantos itens cada pessoa guardou, mas não o conteúdo das bibliotecas pelo painel. Por operar o banco de dados e a hospedagem, o administrador tem, tecnicamente, acesso à infraestrutura onde os dados ficam.</li>
+      </UL>
+      <H3>Serviços externos envolvidos</H3>
+      <UL>
+        <li><b>Hospedagem e banco de dados:</b> Netlify (aplicação) e Neon (banco de dados PostgreSQL, região Ohio, EUA). Seus dados são, portanto, armazenados e tratados fora do Brasil.</li>
+        <li><b>Páginas que você salva:</b> o servidor acessa o endereço informado para ler a página e, em repositórios do GitHub, consulta a API pública do GitHub. O site salvo recebe a requisição do servidor.</li>
+        <li><b>Ícones dos sites:</b> seu navegador carrega o ícone de cada site salvo diretamente do site de origem, sem enviar a página de origem (referrer).</li>
+        <li><b>Fontes de texto:</b> o navegador carrega fontes do Google Fonts ao abrir o LinkBase.</li>
+        <li><b>Provedores de IA (opcional):</b> só se você ativar e cadastrar a sua chave. Nesse caso, trechos do conteúdo podem ser enviados ao provedor escolhido. Conteúdo marcado como privado não é enviado a provedores externos, a menos que você permita expressamente em Configurações → Privacidade.</li>
+        <li><b>E-mail (opcional):</b> se o administrador ativar o envio de e-mails, o endereço informado em “Esqueci minha senha” é usado para enviar o link de redefinição pelo provedor de e-mail configurado.</li>
+      </UL>
+      <H3>Cookies e armazenamento no dispositivo</H3>
+      <P>Usamos um cookie de sessão necessário ao login. Para funcionar offline, o LinkBase guarda cópias da sua biblioteca no armazenamento do navegador e no cache do aplicativo. Não usamos cookies de publicidade nem de rastreamento.</P>
+      <H3>Segurança</H3>
+      <P>Senhas são guardadas com hash e sal; chaves de IA, cifradas; os tokens de convite, de redefinição e da extensão são guardados apenas como hash; as conexões usam HTTPS; há limites de tentativas de login e de uso. Nenhum sistema é totalmente imune a falhas: avise o administrador se notar algo estranho.</P>
+      <H3>Por quanto tempo guardamos</H3>
+      <P>Enquanto sua conta existir. Itens excluídos ficam na Lixeira até você removê-los. Ao excluir a conta, a biblioteca e os dados associados são apagados do banco de dados na hora; cópias de segurança mantidas pelos provedores de hospedagem podem persistir por um curto período até serem renovadas.</P>
+
+      <H id="direitos">Seus direitos</H>
+      <P>Nos termos da Lei Geral de Proteção de Dados (LGPD), você pode a qualquer momento:</P>
+      <UL>
+        <li><b>Acessar e levar seus dados:</b> Configurações → Importação, exportação e backup (JSON, CSV, HTML ou Markdown).</li>
+        <li><b>Corrigir:</b> editar suas fichas, anotações e seus dados de conta.</li>
+        <li><b>Excluir:</b> apagar itens individualmente ou toda a conta em Configurações → Conta → Excluir conta.</li>
+        <li><b>Revogar permissões:</b> desligar a IA, remover chaves, revogar a extensão e encerrar sessões.</li>
+        <li><b>Tirar dúvidas ou fazer pedidos</b> ao administrador que enviou o seu convite.</li>
+      </UL>
+      <P>Esta política pode ser atualizada; a data da versão fica no topo desta página.</P>
+      <p style={{ marginTop: 28 }}><Link className="btn" href="/">Voltar ao LinkBase</Link></p>
+    </div>
+  );
+}

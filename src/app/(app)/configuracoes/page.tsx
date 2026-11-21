@@ -89,7 +89,7 @@ export default function SettingsPage() {
         <Section id="privacidade" title="Privacidade">
           <Row title="Documentos enviados são privados por padrão" sub="Conteúdo privado não vai para provedores externos de IA, só para modelos locais (Ollama)." on={s.privacy.privateByDefaultForFiles} set={(v) => save({ privacy: { privateByDefaultForFiles: v } })} />
           <Row title="Permitir enviar conteúdo privado a IA externa" sub="Mantenha desligado, salvo necessidade explícita." on={s.ai.allowPrivateToExternal} set={async (v) => { if (!v || (await confirmDialog("Permitir envio de conteúdo privado a provedores externos?", { detail: "Documentos e notas marcados como privados poderão ser enviados ao provedor configurado.", confirm: "Permitir" }))) save({ ai: { allowPrivateToExternal: v } }); }} />
-          <p className="label">Comandos, scripts e instaladores encontrados nos links nunca são executados. Páginas privadas e bloqueios de acesso não são contornados.</p>
+          <p className="label">Comandos, scripts e instaladores encontrados nos links nunca são executados. Páginas privadas e bloqueios de acesso não são contornados. <Link href="/privacidade">Termos e Política de Privacidade</Link>.</p>
         </Section>
 
         <Section id="notificacoes" title="Notificações"><Push enabled={!!data?.push.enabled} publicKey={data?.push.publicKey || null} on={s.notifications.pushOnBatchDone} set={(v) => save({ notifications: { pushOnBatchDone: v } })} /></Section>
@@ -250,6 +250,38 @@ function Account() {
       <div className="setting" style={{ display: "block" }}><div className="txt"><b>Dispositivos conectados</b></div>
         {sess?.sessions.map((x) => <div key={x.id} className="mini"><Icon name="device" size={15} /><span className="ellipsis" style={{ flex: 1 }}>{x.user_agent?.replace(/\(.*?\)/, "").slice(0, 70) || "Dispositivo"}</span><span className="muted num" style={{ fontSize: 12.5 }}>{fmtDate(x.last_seen_at, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>)}
         <button className="btn sm" style={{ marginTop: 10 }} onClick={async () => { await api("auth/logout-others", { method: "POST" }); reload(); toast("Outras sessões encerradas."); }}>Encerrar as outras sessões</button></div>
+      <DeleteAccount />
+    </>
+  );
+}
+
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ password: "", confirm: "" });
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      await api("auth/delete-account", { body: f });
+      for (const st of ["items", "collections", "projects", "prompts", "outbox", "meta"] as const) await idb.clear(st);
+      if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
+      location.href = "/login";
+    } catch (e) { toast((e as Error).message, { error: true }); setBusy(false); }
+  };
+  return (
+    <>
+      <div className="setting"><div className="txt"><b>Excluir minha conta</b><span>Apaga de forma definitiva sua biblioteca, anotações, arquivos, projetos, coleções, prompts, chaves de IA e conexões. Antes, exporte seus dados em “Importação, exportação e backup”.</span></div>
+        <button className="btn sm danger" onClick={() => setOpen(true)}><Icon name="trash" /> Excluir conta</button></div>
+      {open && (
+        <Dialog title="Excluir a conta definitivamente?" onClose={() => setOpen(false)}
+          footer={<><button className="btn" onClick={() => setOpen(false)}>Cancelar</button><button className="btn danger" disabled={busy || !f.password || f.confirm !== "EXCLUIR"} onClick={run}>{busy ? <span className="spinner" /> : <Icon name="trash" />} Excluir tudo</button></>}>
+          <div className="stack">
+            <p className="muted" style={{ margin: 0 }}>Esta ação não pode ser desfeita. Tudo o que você guardou no LinkBase será apagado do servidor e deste dispositivo.</p>
+            <label className="field"><span>Sua senha</span><input className="input" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+            <label className="field"><span>Digite EXCLUIR para confirmar</span><input className="input" autoComplete="off" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></label>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

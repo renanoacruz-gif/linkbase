@@ -82,11 +82,13 @@ function LoginInner() {
         <button className="btn primary block" style={{ minHeight: 44 }} disabled={busy || (mode === "register" && status?.hasUsers && !canRegister && !inviteOk)}>{busy ? <span className="spinner" /> : null}{mode === "login" ? "Entrar" : mode === "forgot" ? "Enviar link" : mode === "reset" ? "Salvar nova senha" : "Criar conta"}</button>
         {mode === "login" && <button type="button" className="btn ghost" onClick={() => go("forgot")}>Esqueci minha senha</button>}
         {(mode === "forgot" || (mode === "reset" && !resetToken)) && <button type="button" className="btn ghost" onClick={() => go("login")}>Voltar para entrar</button>}
+        {mode === "register" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Ao criar a conta, você concorda com os <a href="/privacidade#termos">Termos de Uso</a> e a <a href="/privacidade#privacidade">Política de Privacidade</a>.</p>}
         {canRegister && (mode === "login" || mode === "register") && (
           <button type="button" className="btn ghost" onClick={() => go(mode === "login" ? "register" : "login")}>{mode === "login" ? "Criar uma conta" : "Já tenho conta"}</button>
         )}
         {mode === "login" && status?.hasUsers && !canRegister && <p className="muted" style={{ margin: 0, fontSize: 13 }}>O cadastro é por convite. Peça um link ao administrador.</p>}
         {mode === "register" && inviteOk && !canRegister && <button type="button" className="btn ghost" onClick={() => go("login")}>Já tenho conta</button>}
+        <p className="muted" style={{ margin: 0, fontSize: 12.5 }}><a href="/privacidade">Termos e Privacidade</a></p>
       </form>
     </div>
   );

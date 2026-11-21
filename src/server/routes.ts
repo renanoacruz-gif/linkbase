@@ -198,6 +198,18 @@ on("POST", "auth/password", async (ctx) => {
   return json({ ok: true });
 });
 
+// Exclusão da própria conta: apaga em cascata biblioteca, arquivos, projetos, coleções, prompts, chaves e tokens.
+on("POST", "auth/delete-account", async (ctx) => {
+  await rateLimit("delete-account:" + ctx.user.id, 5, 3600);
+  const b = await readJson(ctx.req);
+  if (b.confirm !== "EXCLUIR") throw new ApiError(400, "Digite EXCLUIR para confirmar.");
+  if (await isAdmin(ctx.user)) throw new ApiError(403, "A conta do administrador não pode ser excluída por aqui.");
+  const [u] = await sql`select password_hash from users where id = ${ctx.user.id}`;
+  if (!(await verifyPassword(v.req(b.password, 200, "Senha"), u.password_hash))) throw new ApiError(401, "Senha incorreta.");
+  await sql`delete from users where id = ${ctx.user.id}`;
+  return json({ ok: true }, 200, { "set-cookie": clearCookie });
+});
+
 on("GET", "auth/sessions", async (ctx) => json({ sessions: await sql`select left(id, 8) as id, user_agent, created_at, last_seen_at from sessions where user_id = ${ctx.user.id} order by last_seen_at desc` }));
 on("POST", "auth/logout-others", async (ctx) => {
   await sql`delete from sessions where user_id = ${ctx.user.id} and id <> encode(sha256(convert_to(${cookie(ctx.req, SESSION_COOKIE) || ""}, 'UTF8')), 'hex')`;
