@@ -7,7 +7,7 @@ import { confirmDialog } from "@/components/Shell";
 
 type Overview = {
   invites: { id: string; email: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null; used_by_email: string | null }[];
-  users: { id: string; email: string; name: string | null; created_at: string; items: number; plan: "gratis" | "pro" | "fundador" }[];
+  users: { id: string; email: string; name: string | null; created_at: string; items: number; plan: "gratis" | "pro" | "fundador"; email_verified_at: string | null }[];
   emailReset: boolean;
 };
 
@@ -90,6 +90,7 @@ export function Admin() {
           <div key={u.id} className="mini">
             <Icon name="user" size={15} />
             <span className="ellipsis" style={{ flex: 1 }}>{u.name ? `${u.name} · ` : ""}{u.email}</span>
+            {!u.email_verified_at && <span className="tag" title="Ainda não confirmou o e-mail; é removida após 7 dias">não verificado</span>}
             <span className="muted num" style={{ fontSize: 12.5 }}>{u.items} item(ns)</span>
             <select className="select" aria-label={`Plano de ${u.email}`} style={{ width: "auto" }} value={u.plan} onChange={(e) => setPlan(u, e.target.value)}><option value="gratis">Grátis</option><option value="pro">Pro</option><option value="fundador">Fundador</option></select>
             <button className="btn sm ghost" onClick={() => reset(u)}>Nova senha</button>

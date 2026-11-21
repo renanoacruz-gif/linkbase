@@ -27,6 +27,7 @@ const PAGES = {
 };
 function json(res, code, data, headers = {}) { res.writeHead(code, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(data)); }
 const vec = (t) => { const v = new Array(64).fill(0); for (const w of String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter((x) => x.length > 2)) { const h = createHash("md5").update(w).digest(); v[h[0] % 64] += 1; v[h[1] % 64] += 0.5; } return v; };
+const OUTBOX = [];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const p = url.pathname;
@@ -50,6 +51,9 @@ const server = http.createServer(async (req, res) => {
   if (p === "/embed") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(`<!doctype html><html><body><p>${long("Aula incorporada de outro domínio sobre redes VLAN no homelab.")}</p></body></html>`); }
   if (p === "/img/foto.svg") { res.writeHead(200, { "content-type": "image/svg+xml" }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#135C3A"/></svg>'); }
   if (PAGES[p]) { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(PAGES[p]()); }
+  // Resend simulado: guarda os e-mails enviados para os testes lerem o link de confirmação.
+  if (p === "/resend/emails" && req.method === "POST") { try { OUTBOX.push(JSON.parse(body)); } catch { /* ignora */ } return json(res, 200, { id: "sim" }); }
+  if (p === "/resend/outbox") return json(res, 200, OUTBOX);
   if (p === "/favicon.ico") { res.writeHead(200, { "content-type": "image/x-icon" }); return res.end(Buffer.alloc(16)); }
   if (p === "/redirect") { res.writeHead(301, { location: "/tool" }); return res.end(); }
   if (p === "/moved") { res.writeHead(301, { location: "/docs" }); return res.end(); }

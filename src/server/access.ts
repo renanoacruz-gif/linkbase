@@ -20,10 +20,12 @@ export async function requireAdmin(u: User) {
 }
 
 export const emailEnabled = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+// Cadastro aberto + e-mail configurado: conta nova só entra depois de confirmar o e-mail.
+export const signupNeedsVerification = () => process.env.ALLOW_SIGNUP === "true" && emailEnabled();
 
 // E-mail opcional (Resend). Sem RESEND_API_KEY/EMAIL_FROM, a redefinição é feita por link gerado pelo administrador.
 export async function sendEmail(to: string, subject: string, html: string) {
-  const r = await fetch("https://api.resend.com/emails", {
+  const r = await fetch(`${process.env.RESEND_API_BASE || "https://api.resend.com"}/emails`, {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
     body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], subject, html }),

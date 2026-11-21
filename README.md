@@ -24,7 +24,7 @@ cp .env.example .env          # defina APP_SECRET (64 caracteres aleatórios)
 docker compose up -d --build  # app em http://localhost:3000 + Postgres + backup diário em ./backups
 ```
 
-Primeiro acesso cria a conta principal (administrador). Novos cadastros só entram por **convite** gerado em Configurações → Convites e usuários (`ALLOW_SIGNUP=false`). Sem provedor de e-mail, a redefinição de senha é feita por link gerado pelo administrador.
+Primeiro acesso cria a conta principal (administrador). Novos cadastros só entram por **convite** gerado em Configurações → Convites e usuários (`ALLOW_SIGNUP=false`); para produto público, `ALLOW_SIGNUP=true` + e-mail configurado liga o cadastro aberto com confirmação de e-mail. Sem provedor de e-mail, a redefinição de senha é feita por link gerado pelo administrador.
 
 Para usar no iPhone/Android fora de casa, publique com HTTPS: **Cloudflare Tunnel** (`cloudflared tunnel --url http://localhost:3000`, domínio próprio) ou **Tailscale** (`tailscale serve 3000`). PWA exige HTTPS.
 
@@ -53,9 +53,9 @@ npm run dev
 |---|---|---|
 | `DATABASE_URL` | sim | Postgres |
 | `APP_SECRET` | sim | Cifra chaves de API (AES-256-GCM). Não troque depois de salvar chaves |
-| `ALLOW_SIGNUP` | não | `true` libera cadastro aberto (sem convite) |
+| `ALLOW_SIGNUP` | não | `true` libera cadastro aberto (sem convite). Com `RESEND_API_KEY` + `EMAIL_FROM`, a conta nova só entra depois de confirmar o e-mail; sem e-mail configurado, entra direto (use só em instância privada) |
 | `OWNER_EMAIL` | recomendado | Administrador(es) (e-mails separados por vírgula). Sem ele, o admin é a primeira conta |
-| `RESEND_API_KEY`, `EMAIL_FROM` | não | Ativam o e-mail “Esqueci minha senha” (Resend, plano gratuito). Opcional: `APP_URL` para o endereço do link |
+| `RESEND_API_KEY`, `EMAIL_FROM` | não | Ativam os e-mails “Esqueci minha senha” e “Confirme seu e-mail” (Resend, plano gratuito). Opcional: `APP_URL` para o endereço do link e `RESEND_API_BASE` (só testes) |
 | `GITHUB_TOKEN` | não | 5.000 req/h na API do GitHub (sem token: 60) |
 | `CRON_SECRET` | serverless | Protege `/api/cron` |
 | `INPROCESS_WORKER` | não | `true` em Docker/servidor; `false` em serverless |

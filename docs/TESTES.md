@@ -53,6 +53,12 @@ Requer banco novo, `ALLOW_SIGNUP=false` e `FREE_MAX_ITEMS=5` e `FREE_RICH_QUOTA=
 
 6 fluxos: limites e permissões por plano (`GET /api/plan`), token de captura livre × permissão `analise` só no Pro (402), várias abas de uma vez só no Pro, captura pela extensão no Grátis: completa só dentro da cota mensal, depois salva só o link (sem `details.capture`), limite de itens em criação/lote/importação/restauração com 402 `LIMITE_PLANO` (duplicado e leitura continuam), liberação do Pro pelo administrador e rebaixamento/expiração sem apagar nada. A suíte `assistant-api` promove a 2ª conta a Pro para poder criar token `analise`.
 
+## Cadastro aberto com verificação de e-mail (`tests/signup.spec.ts`)
+
+Requer banco novo, o servidor de fixtures no ar (porta 4010, guarda os e-mails enviados em `/resend/outbox`) e `ALLOW_SIGNUP=true RESEND_API_KEY=teste EMAIL_FROM="LinkBase <no-reply@exemplo.com>" RESEND_API_BASE=http://127.0.0.1:4010/resend`.
+
+10 fluxos: status anuncia a verificação; cadastro não abre sessão e o login responde 403 `EMAIL_NAO_VERIFICADO`; link confirma, abre a sessão e vale uma vez; conta nova nasce Grátis e sem admin; e-mail já usado → 409, e conta pendente só recebe novo link sem trocar a senha; reenvio responde igual para e-mail existente e inexistente; campo isca de robô não cria conta; redefinir senha por e-mail também confirma; admin vê “não verificado”; tela “Confirme seu e-mail” e link de confirmação. Sem e-mail configurado, o cadastro aberto segue entrando direto (coberto pela suíte `assistant-api`).
+
 ## Segurança (manual, servidor sem a variável de teste)
 
 | Verificação | Resultado |

@@ -12,7 +12,8 @@ function LoginInner() {
   const next = sp.get("next") || "/";
   const invite = sp.get("convite") || "";
   const resetToken = sp.get("redefinir") || "";
-  const [status, setStatus] = useState<{ hasUsers: boolean; allowSignup: boolean; emailReset: boolean } | null>(null);
+  const verifyToken = sp.get("verificar") || "";
+  const [status, setStatus] = useState<{ hasUsers: boolean; allowSignup: boolean; emailReset: boolean; emailVerification?: boolean } | null>(null);
   const [mode, setMode] = useState<Mode>(resetToken ? "reset" : "login");
   const [inviteOk, setInviteOk] = useState<boolean | null>(invite ? null : false);
   const [lockedEmail, setLockedEmail] = useState(false);
@@ -20,7 +21,13 @@ function LoginInner() {
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string | null>(null); // e-mail aguardando confirmação
+  const [hp, setHp] = useState(""); // isca anti-robô (campo oculto)
   useEffect(() => {
+    if (verifyToken) {
+      api("auth/verify", { body: { token: verifyToken } }).then(() => { location.href = "/comece"; }).catch((e) => setErr((e as Error).message));
+      return;
+    }
     api<{ hasUsers: boolean; allowSignup: boolean; emailReset: boolean; user: unknown }>("auth/status").then((s) => {
       setStatus(s);
       if (s.user && !resetToken) router.replace(next.startsWith("/") ? next : "/");
@@ -50,8 +57,24 @@ function LoginInner() {
         location.href = "/";
         return;
       }
-      await api(mode === "login" ? "auth/login" : "auth/register", { body: mode === "register" && invite ? { ...f, invite } : f });
+      if (mode === "register") {
+        const r = await api<{ pending_verification?: boolean; email_sent?: boolean }>("auth/register", { body: { ...f, ...(invite ? { invite } : {}), website: hp } });
+        if (r.pending_verification) { setPending(f.email); return; }
+      } else await api("auth/login", { body: f });
       location.href = mode === "register" ? "/comece" : next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    } catch (e) {
+      setErr((e as Error).message);
+      if ((e as { data?: { codigo?: string } }).data?.codigo === "EMAIL_NAO_VERIFICADO") setPending(f.email);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const resend = async () => {
+    setBusy(true);
+    try {
+      await api("auth/resend-verification", { body: { email: pending } });
+      setInfo("Se houver uma conta aguardando confirmação, enviamos um novo link.");
+      setErr(null);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -60,6 +83,22 @@ function LoginInner() {
   };
   const title = mode === "login" ? "Entrar" : mode === "forgot" ? "Esqueci minha senha" : mode === "reset" ? "Criar nova senha" : status?.hasUsers ? "Criar conta" : "Primeiro acesso";
   const canRegister = !!status?.allowSignup && status.hasUsers;
+  if (verifyToken || pending) {
+    return (
+      <div className="auth">
+        <div className="art island"><Logo size={44} /><h1 style={{ marginTop: 28 }}>LinkBase</h1><p>Meu conhecimento, organizado.</p></div>
+        <form onSubmit={(e) => e.preventDefault()} aria-labelledby="auth-title">
+          <h2 id="auth-title" style={{ fontSize: 26 }}>{verifyToken ? "Confirmando e-mail" : "Confirme seu e-mail"}</h2>
+          {verifyToken ? (err ? null : <p className="muted" style={{ margin: 0 }}><span className="spinner" /> Validando o link…</p>)
+            : <p className="muted" style={{ margin: 0 }}>Enviamos um link de confirmação para <strong>{pending}</strong>. Ele vale por 24 horas. Confira também o spam.</p>}
+          {err && <div className="notice bad" role="alert">{err}</div>}
+          {info && <div className="notice" role="status">{info}</div>}
+          {pending && <button type="button" className="btn primary block" style={{ minHeight: 44 }} disabled={busy} onClick={resend}>{busy ? <span className="spinner" /> : null}Reenviar link</button>}
+          <button type="button" className="btn ghost" onClick={() => { setPending(null); setErr(null); setInfo(null); if (verifyToken) location.href = "/login"; }}>Voltar para entrar</button>
+        </form>
+      </div>
+    );
+  }
   return (
     <div className="auth">
       <div className="art island">
@@ -69,9 +108,10 @@ function LoginInner() {
       </div>
       <form onSubmit={submit} aria-labelledby="auth-title">
         <h2 id="auth-title" style={{ fontSize: 26 }}>{title}</h2>
-        {mode === "register" && !status?.hasUsers && <p className="muted" style={{ margin: 0 }}>Crie a conta principal. Depois disso, novos cadastros só entram por convite.</p>}
+        {mode === "register" && !status?.hasUsers && <p className="muted" style={{ margin: 0 }}>Crie a conta principal. Depois disso, novos cadastros só entram por convite, a menos que o cadastro aberto seja ativado.</p>}
         {mode === "register" && status?.hasUsers && inviteOk && <p className="muted" style={{ margin: 0 }}>Você foi convidado. Sua biblioteca será só sua e começa vazia.</p>}
         {mode === "forgot" && <p className="muted" style={{ margin: 0 }}>Informe o e-mail da conta.</p>}
+        {mode === "register" && <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} name="website" />}
         {mode === "register" && <label className="field"><span>Nome</span><input className="input" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>}
         {mode !== "reset" && <label className="field"><span>E-mail</span><input className="input" type="email" required autoComplete="email" inputMode="email" readOnly={lockedEmail} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>}
         {mode !== "forgot" && <label className="field"><span>{mode === "reset" ? "Nova senha" : "Senha"}</span><input className="input" type="password" required minLength={mode === "login" ? 1 : 10} autoComplete={mode === "login" ? "current-password" : "new-password"} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
@@ -86,6 +126,7 @@ function LoginInner() {
         {canRegister && (mode === "login" || mode === "register") && (
           <button type="button" className="btn ghost" onClick={() => go(mode === "login" ? "register" : "login")}>{mode === "login" ? "Criar uma conta" : "Já tenho conta"}</button>
         )}
+        {mode === "register" && status?.hasUsers && status.emailVerification && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Você receberá um link para confirmar o e-mail antes de entrar.</p>}
         {mode === "login" && status?.hasUsers && !canRegister && <p className="muted" style={{ margin: 0, fontSize: 13 }}>O cadastro é por convite. Peça um link ao administrador.</p>}
         {mode === "register" && inviteOk && !canRegister && <button type="button" className="btn ghost" onClick={() => go("login")}>Já tenho conta</button>}
         <p className="muted" style={{ margin: 0, fontSize: 12.5 }}><a href="/privacidade">Termos e Privacidade</a></p>
