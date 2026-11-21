@@ -43,7 +43,7 @@ export default function SettingsPage() {
   return (
     <div className="content">
       <div className="page-head"><div><h1>Configurações</h1></div></div>
-      <nav className="chips scroll" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`}>{l}</a>)}</nav>
+      <nav className="chips settings-nav" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`}>{l}</a>)}</nav>
       <div className="stack-l">
         <Section id="aparencia" title="Aparência">
           <div className="setting"><div className="txt"><b>Tema</b><span>Escuro é o padrão do LinkBase. O claro mantém a mesma identidade.</span></div>
@@ -133,7 +133,7 @@ function Providers({ prices, onPrice }: { prices: Record<string, { input: number
   };
   return (
     <div style={{ marginTop: 18 }}>
-      <div className="section-head"><h3 style={{ margin: 0 }}>Provedores</h3><span className="label">em ordem de prioridade; o próximo é usado se o anterior falhar</span><button className="btn sm more" onClick={() => setForm({ kind: "anthropic" })}><Icon name="plus" /> Adicionar</button></div>
+      <div className="section-head" style={{ flexWrap: "wrap", rowGap: 2 }}><h3 style={{ margin: 0 }}>Provedores</h3><button className="btn sm more" onClick={() => setForm({ kind: "anthropic" })}><Icon name="plus" /> Adicionar</button><span className="label" style={{ flexBasis: "100%" }}>Em ordem de prioridade; o próximo é usado se o anterior falhar.</span></div>
       {!data?.providers.length && <p className="muted">Nenhum provedor configurado.</p>}
       {data?.providers.map((p) => (
         <div key={p.id} className="setting" style={{ flexWrap: "wrap" }}>

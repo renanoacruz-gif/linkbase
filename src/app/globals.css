@@ -142,6 +142,11 @@ h3 { font: 600 14px/1.3 var(--f-head); margin: 0 0 6px; color: var(--ink-2) }
 .chip .x { opacity: .6 }
 .chips { display: flex; gap: 6px; flex-wrap: wrap }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px } .chips.scroll::-webkit-scrollbar { display: none }
+/* Itens não encolhem na rolagem horizontal (Safari/iOS espremia os chips e sobrepunha os textos). */
+.chips.scroll > * { flex: none }
+@media (max-width: 760px) { .chips.scroll { padding-right: 28px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent) } }
+.settings-nav { gap: 8px }
+@media (pointer: coarse) { .settings-nav .chip { min-height: 36px; padding: 6px 13px } }
 .tag { font: 12px var(--f-label); color: var(--muted) } .tag::before { content: "#"; opacity: .6 }
 .seg { flex: none; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--hair) }
 .seg button { flex: none; white-space: nowrap; border: 0; background: none; padding: 5px 12px; border-radius: 7px; font: 13px var(--f-label); color: var(--muted); cursor: pointer; min-height: 30px; display: inline-flex; align-items: center; gap: 6px }
@@ -153,7 +158,7 @@ h3 { font: 600 14px/1.3 var(--f-head); margin: 0 0 6px; color: var(--ink-2) }
 .toggle[aria-checked=true]::after { transform: translateX(18px); background: var(--lime) }
 .setting { display: flex; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--hair-2) }
 .setting:last-child { border-bottom: 0 }
-.setting .txt { flex: 1 } .setting .txt b { display: block; font-weight: 500; font-size: 14.5px } .setting .txt span { font-size: 13px; color: var(--muted) }
+.setting { flex-wrap: wrap } .setting .txt { flex: 1 1 220px; min-width: 0 } .setting .txt b { display: block; font-weight: 500; font-size: 14.5px } .setting .txt span { font-size: 13px; color: var(--muted) }
 
 /* ================= Superfícies ================= */
 .panel { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-m); padding: 18px 20px }
