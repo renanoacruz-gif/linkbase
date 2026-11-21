@@ -75,7 +75,7 @@ export async function saveText(text: string, extra: { kind?: "note"; collection_
   const client_id = crypto.randomUUID();
   if (navigator.onLine) {
     try {
-      const r = await api<{ created: unknown[]; duplicates: { existingSeq: number }[]; invalid: string[] }>("items", { body: { text, client_id, ...extra } });
+      const r = await api<{ created: unknown[]; duplicates: { existingSeq: number }[]; invalid: string[]; blocked?: string[] }>("items", { body: { text, client_id, ...extra } });
       bus.emit("jobs");
       changed();
       return { queued: false, ...r };
@@ -84,7 +84,7 @@ export async function saveText(text: string, extra: { kind?: "note"; collection_
     }
   }
   await enqueueOp({ op: "create", text, kind: extra.kind, client_id });
-  return { queued: true, created: [], duplicates: [], invalid: [] };
+  return { queued: true, created: [], duplicates: [], invalid: [], blocked: [] as string[] };
 }
 
 export async function patchOffline(id: string, fields: Record<string, unknown>, base_version?: number) {

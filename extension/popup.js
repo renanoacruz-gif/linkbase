@@ -68,7 +68,7 @@ async function saveUrlOnly() {
 
 function errorView(e) {
   if (e instanceof ApiError && e.status === 401) return connectView();
-  show(state("warn", "bad", "Não foi possível salvar", e.message, h("button", { class: "btn", onclick: () => formView() }, "Tentar de novo")));
+  show(state("warn", "bad", e instanceof ApiError && e.status === 402 ? "Limite do plano" : "Não foi possível salvar", e.message, h("button", { class: "btn", onclick: () => formView() }, "Tentar de novo")));
 }
 
 async function formView() {
@@ -79,6 +79,10 @@ async function formView() {
     lists().catch(() => null),
   ]);
   if (look === "auth") return connectView();
+  if (look && look.rich_capture === false) {
+    return show(state("link", "", "Plano Grátis: salva o endereço", "O LinkBase lê a página pelo servidor. Leitura pelo navegador, print e destaques são do plano Pro.",
+      h("button", { class: "btn primary", onclick: () => saveUrlOnly() }, look.saved ? "Já salvo · abrir de novo" : "Salvar endereço")), footer());
+  }
   if (!ex) {
     return show(state("link", "", "Esta página não pode ser lida aqui", "Visualizador de PDF, loja de extensões ou página protegida pelo navegador. Salve o endereço: o LinkBase tenta ler pelo servidor.",
       h("button", { class: "btn primary", onclick: () => saveUrlOnly() }, "Salvar endereço")), footer());

@@ -1,6 +1,7 @@
 // Exportação (JSON completo, CSV, favoritos HTML, Markdown) e restauração de backup.
 import { sql } from "./db";
 import { ApiError } from "./http";
+import { entitlementsOf } from "./plans";
 import { CATEGORY_BY_SLUG, CONTENT_TYPES, PERSONAL_STATUS, PRICING } from "@/lib/taxonomy";
 
 const ITEM_FIELDS = `id, seq, client_id, kind, url, url_normalized, domain, title, summary, what_it_does, use_cases, how_to_use, content_type, categories, subcategory, tags,
@@ -65,9 +66,10 @@ export async function buildExport(userId: string, format: string) {
 type Backup = Record<string, unknown[]> & { format?: string; settings?: unknown };
 
 export async function restoreBackup(userId: string, data: Backup, mode: "merge" | "replace") {
+  const ent = await entitlementsOf(userId);
   if (!data || data.format !== "linkbase-backup" || !Array.isArray(data.items)) throw new ApiError(400, "Arquivo não é um backup do LinkBase.");
   const idMap = new Map<string, string>();
-  const report = { mode, items: 0, skipped: 0, collections: 0, projects: 0, prompts: 0, relations: 0 };
+  const report = { mode, items: 0, skipped: 0, collections: 0, projects: 0, prompts: 0, relations: 0, blocked: 0 };
   const itemIds: string[] = [];
   await sql.begin(async (tx) => {
     if (mode === "replace") {
@@ -81,6 +83,7 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
     let max = seqRow[0].max as number;
     const alive = await tx`select id, url_normalized from items where user_id = ${userId} and deleted_at is null`;
     const existing = new Map(alive.filter((r) => r.url_normalized).map((r) => [r.url_normalized, r.id]));
+    let slots = ent.max_items == null ? Infinity : Math.max(0, ent.max_items - alive.length);
     const aliveIds = new Set(alive.map((r) => r.id as string));
     for (const raw of data.items as Record<string, unknown>[]) {
       const norm = raw.url_normalized as string | null;
@@ -94,6 +97,11 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
         report.skipped++;
         continue;
       }
+      if (slots <= 0) {
+        report.blocked++;
+        continue;
+      }
+      slots -= 1;
       max += 1;
       const row = {
         user_id: userId, seq: max, kind: raw.kind || "link", url: raw.url ?? null, url_normalized: norm ?? null, domain: raw.domain ?? null, title: raw.title ?? null,

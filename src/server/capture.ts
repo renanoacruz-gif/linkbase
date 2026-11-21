@@ -3,6 +3,7 @@ import { sql } from "./db";
 import { ApiError, v } from "./http";
 import { createEntries, snapshot, writeSearchDoc } from "./items";
 import { analyzeItem } from "./pipeline";
+import { assertStorage, entitlementsOf } from "./plans";
 import { normalizeUrl, domainOf, truncate } from "@/lib/text";
 
 type Rec = Record<string, unknown>;
@@ -67,6 +68,10 @@ export async function lookup(userId: string, rawUrl: string) {
 export async function capture(userId: string, b: Rec) {
   const url = httpUrl(b.url);
   if (!url || !normalizeUrl(url)) throw new ApiError(400, "Endereço da página inválido.");
+  // Plano Grátis salva o link normalmente; leitura da página, prints e destaques são do Pro (o servidor lê a URL sozinho).
+  const ent = await entitlementsOf(userId);
+  const rich = ent.rich_capture;
+  if (!rich) for (const k of ["html", "readable", "selection", "screenshot", "jsonld", "images", "videos", "code", "frames"]) delete b[k];
   const html = typeof b.html === "string" ? b.html.slice(0, 2_500_000) : null;
   const rd = (b.readable && typeof b.readable === "object" ? b.readable : {}) as Rec;
   const readable = { title: str(rd.title, 300), text: str(rd.text, 200_000), excerpt: str(rd.excerpt, 600) };
@@ -82,6 +87,7 @@ export async function capture(userId: string, b: Rec) {
   if (m) {
     shotBuf = Buffer.from(m[2], "base64");
     if (shotBuf.length > 700_000) throw new ApiError(413, "Print grande demais.");
+    await assertStorage(userId, ent, shotBuf.length);
   }
 
   const norm = normalizeUrl(url)!;
@@ -142,11 +148,11 @@ export async function capture(userId: string, b: Rec) {
   const newTitle = titleEdited || (title && !edited.has("title") && (!it.title || UNREADABLE.includes(it.link_status))) ? title : it.title;
   if (titleEdited) edited.add("title");
   const notes = note ? [it.notes, note].filter(Boolean).join("\n\n") : it.notes;
-  await sql`update items set details = details || ${sql.json({ capture: cap, user_edited: [...edited] } as never)},
+  await sql`update items set details = details || ${sql.json((rich ? { capture: cap, user_edited: [...edited] } : { user_edited: [...edited] }) as never)},
             title = ${newTitle ?? null}, notes = ${notes ?? null}, is_private = is_private or ${b.private === true},
             updated_at = now() where id = ${it.id}`;
 
-  await analyzeItem(userId, it.id, { html, readable, title });
+  await analyzeItem(userId, it.id, rich ? { html, readable, title } : undefined);
 
   // Tags informadas na captura entram depois da análise e ficam marcadas como do usuário.
   if (tags.length) {
@@ -167,7 +173,7 @@ export async function capture(userId: string, b: Rec) {
               on conflict (project_id, item_id) do update set status = 'aceita', updated_at = now()`;
   }
   const [r] = await sql`select id, seq, title, summary, categories, tags, content_type, link_status, analysis_status from items where id = ${it.id}`;
-  return { created, item: { ...r, summary: r.summary ? truncate(r.summary, 220) : null } };
+  return { created, rich, item: { ...r, summary: r.summary ? truncate(r.summary, 220) : null } };
 }
 
 // Desfazer: só para a página criada agora pela extensão (vai para a Lixeira).

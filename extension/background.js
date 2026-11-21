@@ -39,7 +39,7 @@ async function quickCapture(tab, opts = {}) {
       canScript(tab.url) ? extract(tab.id, opts).catch(() => null) : null,
     ]);
     let r;
-    if (!ex) {
+    if (!ex || look?.rich_capture === false) {
       r = await api("capture/batch", { method: "POST", body: { tabs: [{ url: tab.url, title: tab.title }] } });
       return badge(tab.id, "✓", "#C6FF00", "Endereço salvo. O LinkBase lê a página pelo servidor.");
     }

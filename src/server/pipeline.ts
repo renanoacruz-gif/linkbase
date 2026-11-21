@@ -8,6 +8,7 @@ import { classify, ruleSummary } from "./classify";
 import { chat, embed, parseJsonLoose, ANALYSIS_SYSTEM, analysisUserPrompt, BudgetExceeded, providers } from "./ai";
 import { getSettings } from "./settings";
 import { writeSearchDoc, snapshot } from "./items";
+import { entitlementsOf } from "./plans";
 import { computeRelations, suggestProjects } from "./relations";
 import { notifyUser } from "./push";
 import { parseGithubRepo, youtubeId, domainOf, truncate } from "@/lib/text";
@@ -418,7 +419,7 @@ export async function scheduleChecks(limit = 40) {
   const users = await sql`select user_id, data from settings`;
   for (const u of users) {
     const days = Number(u.data?.processing?.checkIntervalDays ?? 30);
-    if (!days) continue;
+    if (!days || !(await entitlementsOf(u.user_id)).auto_checks) continue;
     const ids = (await sql`select id from items where user_id = ${u.user_id} and deleted_at is null and url is not null
                            and coalesce(last_checked_at, added_at) < now() - ${days + " days"}::interval order by last_checked_at nulls first limit ${limit}`).map((r) => r.id);
     await enqueue(u.user_id, ids, "check");

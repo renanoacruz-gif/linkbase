@@ -16,6 +16,7 @@ import { extractPdf } from "./extract";
 import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
+import { PLANS, assertFeature, assertStorage, entitlementsOf, usageOf, type Plan } from "./plans";
 import { fold, normalizeUrl } from "@/lib/text";
 import { PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
 
@@ -139,9 +140,28 @@ on("GET", "admin/overview", async (ctx) => {
   await requireAdmin(ctx.user);
   const [invites, users] = await Promise.all([
     sql`select i.id, i.email, i.created_at, i.expires_at, i.used_at, i.revoked_at, u.email as used_by_email from invites i left join users u on u.id = i.used_by order by i.created_at desc limit 100`,
-    sql`select u.id, u.email, u.name, u.created_at, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
+    sql`select u.id, u.email, u.name, u.created_at, u.plan, u.plan_expires_at, u.plan_source, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
   ]);
   return json({ invites, users, emailReset: emailEnabled() });
+});
+on("PATCH", "admin/users/:id/plan", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const b = await readJson(ctx.req);
+  const plan = b.plan as Plan;
+  if (!PLANS.includes(plan)) throw new ApiError(400, `plan: ${PLANS.join(", ")}.`);
+  let exp: Date | null = null;
+  if (b.expires_at) {
+    exp = new Date(String(b.expires_at));
+    if (Number.isNaN(exp.getTime())) throw new ApiError(400, "expires_at inválido.");
+  }
+  if (plan === "fundador") {
+    const [{ n }] = await sql`select count(*)::int as n from users where plan = 'fundador' and id <> ${v.uuid(ctx.params.id)}`;
+    if (n >= 100) throw new ApiError(409, "As 100 vagas Fundador já foram preenchidas.");
+  }
+  const [u] = await sql`update users set plan = ${plan}, plan_expires_at = ${plan === "pro" ? exp : null}, plan_source = ${plan === "fundador" ? "fundador" : "manual"},
+                        plan_changed_at = now() where id = ${v.uuid(ctx.params.id)} returning id, email, plan, plan_expires_at, plan_source`;
+  if (!u) throw new ApiError(404, "Usuário não encontrado.");
+  return json({ user: u });
 });
 on("POST", "admin/invites", async (ctx) => {
   await requireAdmin(ctx.user);
@@ -187,6 +207,13 @@ on("POST", "auth/logout", async (ctx) => {
 }, { public: true });
 
 on("GET", "auth/me", async (ctx) => json({ user: ctx.user, admin: await isAdmin(ctx.user) }));
+
+// Plano, limites e uso da conta (única leitura que a interface e a extensão precisam).
+on("GET", "plan", async (ctx) => {
+  const [entitlements, usage] = await Promise.all([entitlementsOf(ctx.user.id), usageOf(ctx.user.id)]);
+  const [u] = await sql`select plan, plan_expires_at from users where id = ${ctx.user.id}`;
+  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage });
+});
 
 on("POST", "auth/password", async (ctx) => {
   const b = await readJson(ctx.req);
@@ -433,7 +460,10 @@ on("POST", "items/bulk", async (ctx) => {
 
 async function runImport(ctx: Ctx, parsed: Parsed, source: string, label: string | null, declared: number | null, extra: Record<string, unknown> = {}) {
   const [batch] = await sql`insert into import_batches (user_id, source, label, declared_total) values (${ctx.user.id}, ${source}, ${label}, ${declared}) returning id`;
-  const res = await ingest(ctx, parsed.entries, source, batch.id);
+  const res = await ingest(ctx, parsed.entries, source, batch.id).catch(async (e) => {
+    await sql`delete from import_batches where id = ${batch.id}`;
+    throw e;
+  });
   const byType: Record<string, number> = {};
   for (const e of parsed.entries) byType[e.type_hint || "nao_informado"] = (byType[e.type_hint || "nao_informado"] || 0) + 1;
   const report = {
@@ -443,6 +473,7 @@ async function runImport(ctx: Ctx, parsed: Parsed, source: string, label: string
     created: res.created.length,
     complete: res.created.filter((c) => c.complete).length,
     incomplete: res.created.filter((c) => !c.complete).length,
+    blocked: res.blocked?.length ?? 0,
     duplicates: res.duplicates.length,
     duplicateList: res.duplicates.slice(0, 200),
     invalid: res.invalid,
@@ -507,6 +538,7 @@ on("POST", "upload", async (ctx) => {
   const files = fd.getAll("file").filter((f): f is File => f instanceof File);
   if (!files.length) throw new ApiError(400, "Envie ao menos um arquivo.");
   const s = await getSettings(ctx.user.id);
+  await assertStorage(ctx.user.id, await entitlementsOf(ctx.user.id), files.slice(0, 20).reduce((n, f) => n + f.size, 0));
   const entries: Entry[] = [];
   for (const f of files.slice(0, 20)) {
     if (f.size > 20_000_000) throw new ApiError(413, `${f.name}: acima de 20 MB.`);
@@ -858,7 +890,7 @@ on("POST", "sync/push", async (ctx) => {
         const text = v.str(op.text, 200000) || "";
         const entries: Entry[] = op.kind === "note" ? [{ kind: "note", title: text.split("\n")[0].slice(0, 120), note: text, client_id: v.str(op.client_id, 80) }] : parseFreeText(text).entries.map((e) => ({ ...e, client_id: entriesClientId(op.client_id, e) }));
         const r = await ingest(ctx, entries, "offline");
-        results.push({ client_id: op.client_id, ok: true, created: r.created.length, duplicates: r.duplicates.length });
+        results.push({ client_id: op.client_id, ok: true, created: r.created.length, duplicates: r.duplicates.length, blocked: r.blocked?.length ?? 0 });
       } else if (op.op === "patch") {
         const fields = { ...(op.fields || {}) };
         validateItemPatch(fields);
@@ -869,7 +901,7 @@ on("POST", "sync/push", async (ctx) => {
         results.push({ id: op.id, ok: true });
       } else results.push({ ok: false, error: "Operação desconhecida." });
     } catch (e) {
-      results.push({ id: op.id, client_id: op.client_id, ok: false, conflict: e instanceof ApiError && e.status === 409, error: (e as Error).message });
+      results.push({ id: op.id, client_id: op.client_id, ok: false, conflict: e instanceof ApiError && e.status === 409, limit: e instanceof ApiError && e.status === 402, error: (e as Error).message });
     }
   }
   return json({ results });
@@ -1006,6 +1038,7 @@ routes.push({ ...routes[routes.length - 1], method: "GET" });
 // ---------------- Extensão do navegador ----------------
 
 const tokenView = (t: Record<string, unknown>) => ({ id: t.id, name: t.name, scopes: parseScopes(t.scope as string), created_at: t.created_at, last_used_at: t.last_used_at ?? null });
+const ANALISE_MSG = "A permissão \"analise\" (assistente de IA via API) é do plano Pro.";
 const scopesFrom = (x: unknown): TokenScope[] => {
   if (x === undefined) return ["captura"];
   if (!Array.isArray(x) || !x.length || x.some((k) => !(TOKEN_SCOPES as readonly string[]).includes(k as string))) throw new ApiError(400, `scopes: lista com ${TOKEN_SCOPES.join(" e/ou ")}.`);
@@ -1016,13 +1049,16 @@ on("GET", "ext/tokens", async (ctx) =>
 on("POST", "ext/tokens", async (ctx) => {
   await rateLimit("exttoken:" + ctx.user.id, 10, 3600);
   const b = await readJson(ctx.req);
-  const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador", scopesFrom(b.scopes));
+  const scopes = scopesFrom(b.scopes);
+  if (scopes.includes("analise")) await assertFeature(ctx.user.id, "api_token", ANALISE_MSG);
+  const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador", scopes);
   return json(t, 201);
 });
 // Libera ou retira permissões de um token existente (só pela sessão do dono: o próprio token não se promove).
 on("PATCH", "ext/tokens/:id", async (ctx) => {
   const b = await readJson(ctx.req);
   const scopes = scopesFrom(b.scopes);
+  if (scopes.includes("analise")) await assertFeature(ctx.user.id, "api_token", ANALISE_MSG);
   const [t] = await sql`update api_tokens set scope = ${scopes.join(",")} where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and revoked_at is null returning id, name, scope, created_at, last_used_at`;
   if (!t) throw new ApiError(404, "Token não encontrado.");
   return json({ token: tokenView(t) });
@@ -1032,10 +1068,13 @@ on("DELETE", "ext/tokens/:id", async (ctx) => {
   return json({ ok: true });
 });
 on("GET", "ext/me", async (ctx) => {
-  const [c] = await sql`select count(*)::int as n from items where user_id = ${ctx.user.id} and deleted_at is null`;
-  return json({ user: { email: ctx.user.email, name: ctx.user.name }, items: c.n, scopes: ctx.user.scopes ?? null });
+  const [ent, use] = await Promise.all([entitlementsOf(ctx.user.id), usageOf(ctx.user.id)]);
+  return json({ user: { email: ctx.user.email, name: ctx.user.name }, items: use.items, scopes: ctx.user.scopes ?? null, plan: ent.plan, entitlements: ent });
 }, { token: true, scope: "any" });
-on("GET", "capture/lookup", async (ctx) => json(await lookup(ctx.user.id, v.req(qs(ctx.url, "url"), 2000, "URL"))), { token: true });
+on("GET", "capture/lookup", async (ctx) => {
+  const [r, ent] = await Promise.all([lookup(ctx.user.id, v.req(qs(ctx.url, "url"), 2000, "URL")), entitlementsOf(ctx.user.id)]);
+  return json({ ...r, plan: ent.plan, rich_capture: ent.rich_capture });
+}, { token: true });
 on("POST", "capture", async (ctx) => {
   await rateLimit("capture:" + ctx.user.id, 120, 3600);
   return json(await capture(ctx.user.id, await readJson(ctx.req, 4_500_000)), 201);
@@ -1046,6 +1085,7 @@ on("POST", "capture/batch", async (ctx) => {
   const tabs = Array.isArray(b.tabs) ? (b.tabs as Record<string, unknown>[]).slice(0, 100) : [];
   const entries: Entry[] = tabs.map((t) => ({ url: v.req(t.url, 4000, "URL"), title: v.str(t.title, 300) })).filter((e) => /^https?:\/\//i.test(e.url!));
   if (!entries.length) throw new ApiError(400, "Nenhuma aba com endereço válido.");
+  if (entries.length > 1) await assertFeature(ctx.user.id, "multi_tab", "Salvar várias abas de uma vez é do plano Pro. Salve uma aba por vez no Grátis.");
   return json(await ingest(ctx, entries, "extensao"), 201);
 }, { token: true });
 on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });
@@ -1157,6 +1197,7 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
       if (!r.public && !user) throw new ApiError(401, bearer ? "Extensão desconectada. Conecte de novo em Configurações." : "Sessão expirada. Entre novamente.");
       const need = r.scope || "captura";
       if (bearer && user && need !== "any" && !user.scopes?.includes(need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
+      if (bearer && user && need === "analise") await assertFeature(user.id, "api_token", ANALISE_MSG);
       return await r.handler({ req, url, params, user: user as User, defer });
     }
     throw new ApiError(404, "Rota não encontrada.");

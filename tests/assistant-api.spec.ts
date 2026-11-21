@@ -33,6 +33,9 @@ test.beforeAll(async () => {
   anon = await pwRequest.newContext({ baseURL: APP });
   sessA = await login(A);
   sessB = await login(B);
+  // 'analise' é recurso do plano Pro: a 2ª conta (não-admin) precisa dele para este teste
+  const idB = (await (await sessB.get("/api/auth/me")).json()).user.id;
+  expect((await sessA.patch(`/api/admin/users/${idB}/plan`, { data: { plan: "pro" } })).ok()).toBeTruthy();
   png1 = await sharp({ create: { width: 640, height: 400, channels: 3, background: "#2a6" } }).png().toBuffer();
   png2 = await sharp({ create: { width: 320, height: 200, channels: 3, background: "#a42" } }).png().toBuffer();
   jpg1 = await sharp({ create: { width: 500, height: 300, channels: 3, background: "#36c" } }).jpeg().toBuffer();

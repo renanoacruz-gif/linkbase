@@ -8,6 +8,7 @@ import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
 import { ExtensionTokens, AssistantTokenMaker } from "@/components/ExtensionTokens";
 import { Admin } from "@/components/Admin";
+import { PlanUsage } from "@/components/PlanUsage";
 import Link from "next/link";
 
 type Settings = {
@@ -20,7 +21,7 @@ type Settings = {
 type Provider = { id: string; kind: string; label: string | null; base_url: string | null; model: string | null; embed_model: string | null; enabled: boolean; has_key: boolean; priority: number };
 
 const KINDS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic (Claude)", gemini: "Google Gemini", groq: "Groq", ollama: "Ollama (local)", compatible: "API compatível com OpenAI" };
-const SECTIONS = [["aparencia", "Aparência"], ["processamento", "Processamento"], ["ia", "Inteligência artificial"], ["integracoes", "Integrações e celular"], ["dados", "Importação, exportação e backup"], ["privacidade", "Privacidade"], ["notificacoes", "Notificações"], ["conta", "Conta"], ["acesso", "Convites e usuários"], ["sobre", "Sincronização e sobre"]];
+const SECTIONS = [["aparencia", "Aparência"], ["processamento", "Processamento"], ["ia", "Inteligência artificial"], ["integracoes", "Integrações e celular"], ["dados", "Importação, exportação e backup"], ["privacidade", "Privacidade"], ["notificacoes", "Notificações"], ["plano", "Plano e uso"], ["conta", "Conta"], ["acesso", "Convites e usuários"], ["sobre", "Sincronização e sobre"]];
 
 export default function SettingsPage() {
   const [tk, setTk] = useState(0);
@@ -93,6 +94,7 @@ export default function SettingsPage() {
         </Section>
 
         <Section id="notificacoes" title="Notificações"><Push enabled={!!data?.push.enabled} publicKey={data?.push.publicKey || null} on={s.notifications.pushOnBatchDone} set={(v) => save({ notifications: { pushOnBatchDone: v } })} /></Section>
+        <Section id="plano" title="Plano e uso"><PlanUsage /></Section>
         <Section id="conta" title="Conta"><Account /></Section>
         {who?.admin && <Section id="acesso" title="Convites e usuários"><Admin /></Section>}
         <Section id="sobre" title="Sincronização e sobre"><SyncInfo /></Section>
@@ -201,8 +203,8 @@ function Backup() {
     try {
       const data = JSON.parse(await f.text());
       if (mode === "replace" && !(await confirmDialog("Substituir toda a biblioteca por este backup?", { detail: "Os registros atuais serão movidos para a lixeira (exclusão lógica).", danger: true, confirm: "Substituir" }))) return;
-      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number }>("backup/restore", { body: { data, mode } });
-      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.`);
+      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number }>("backup/restore", { body: { data, mode } });
+      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
       changed();
     } catch (e) { toast((e as Error).message, { error: true }); }
   };

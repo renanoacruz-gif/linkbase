@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { ApiError } from "./http";
+import { entitlementsOf, planLimit } from "./plans";
 import { domainOf, fold, normalizeUrl } from "@/lib/text";
 import { CATEGORY_BY_SLUG, CONTENT_TYPES } from "@/lib/taxonomy";
 
@@ -38,6 +39,7 @@ export type CreateResult = {
   created: { id: string; seq: number; url: string | null; title: string | null; complete: boolean }[];
   duplicates: { input: string; existingId: string; existingSeq: number }[];
   invalid: string[];
+  blocked?: string[];
 };
 
 function toDate(d: Entry["added_at"]) {
@@ -47,12 +49,19 @@ function toDate(d: Entry["added_at"]) {
 }
 
 export async function createEntries(userId: string, entries: Entry[], opts: { source: string; batchId?: string | null }): Promise<CreateResult> {
-  const result: CreateResult = { created: [], duplicates: [], invalid: [] };
+  const result: CreateResult = { created: [], duplicates: [], invalid: [], blocked: [] };
   if (!entries.length) return result;
+  const ent = await entitlementsOf(userId);
+  let limit = 0;
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${"items:" + userId}))`;
     const [{ max }] = await tx`select coalesce(max(seq), 0)::int as max from items where user_id = ${userId}`;
     let seq = max as number;
+    let slots = Infinity;
+    if (ent.max_items != null) {
+      const [{ n }] = await tx`select count(*)::int as n from items where user_id = ${userId} and deleted_at is null`;
+      slots = Math.max(0, ent.max_items - (n as number));
+    }
     const norms = entries.map((e) => (e.url ? normalizeUrl(e.url) : null)).filter(Boolean) as string[];
     const existing = new Map<string, { id: string; seq: number }>();
     if (norms.length) {
@@ -97,6 +106,12 @@ export async function createEntries(userId: string, entries: Entry[], opts: { so
       const kind = e.kind || (e.url ? "link" : e.file_id ? "file" : e.title || e.domain ? "link" : "note");
       const incomplete = kind === "link" && !e.url;
       const domain = e.url ? domainOf(e.url) : e.domain?.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || null;
+      if (slots <= 0) {
+        result.blocked!.push(label);
+        limit = ent.max_items!;
+        continue;
+      }
+      slots -= 1;
       seq += 1;
       const [row] = await tx`
         insert into items (user_id, seq, client_id, kind, url, url_normalized, domain, title, notes, content_type, tags, categories,
@@ -114,6 +129,8 @@ export async function createEntries(userId: string, entries: Entry[], opts: { so
       result.created.push({ id: row.id, seq: row.seq, url: row.url, title: row.title, complete: !incomplete });
     }
   });
+  if (result.blocked!.length && !result.created.length && !result.duplicates.length)
+    throw planLimit("itens", `Limite de ${limit} itens do plano Grátis atingido. Faça upgrade para o Pro para salvar mais.`, limit, limit);
   return result;
 }
 

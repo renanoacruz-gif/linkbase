@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { Seg, fmtDate } from "@/components/ui";
 import { handleFiles } from "@/components/Shell";
 
-type Report = { format: string; lines: number; recognized: number; created: number; complete: number; incomplete: number; duplicates: number; duplicateList: { input: string; existingSeq: number }[]; invalid: string[]; skipped: string[]; declared: number | null; difference: number | null; byDeclaredType: Record<string, number> };
+type Report = { format: string; lines: number; recognized: number; created: number; complete: number; incomplete: number; duplicates: number; blocked?: number; duplicateList: { input: string; existingSeq: number }[]; invalid: string[]; skipped: string[]; declared: number | null; difference: number | null; byDeclaredType: Record<string, number> };
 type Batch = { id: string; source: string; label: string; declared_total: number | null; report: Report; created_at: string };
 
 const MODES = [
@@ -113,12 +113,14 @@ function Audit({ batchId, report: r }: { batchId: string; report: Report }) {
         <div><b>{r.complete}</b>com endereço</div>
         <div><b className={r.incomplete ? "warn" : ""}>{r.incomplete}</b>a identificar</div>
         <div><b>{r.duplicates}</b>duplicados</div>
+        {!!r.blocked && <div><b className="warn">{r.blocked}</b>acima do limite</div>}
       </div>
+      {!!r.blocked && <div className="notice warn" style={{ marginTop: 14 }}><Icon name="warning" /><div>{r.blocked} registro(s) não foram salvos: o plano Grátis comporta 300 itens. Veja Configurações → Plano e uso.</div></div>}
       {r.declared != null && (
         <div className={`notice ${r.difference === 0 ? "" : "warn"}`} style={{ marginTop: 14 }}>
           <Icon name={r.difference === 0 ? "check" : "warning"} />
           <div>{r.difference === 0 ? "A quantidade reconhecida confere com o total declarado." : `Diferença de ${Math.abs(r.difference || 0)} entre o declarado (${r.declared}) e o reconhecido (${r.recognized}). ${(r.difference || 0) > 0 ? "Verifique linhas ignoradas abaixo ou se a lista enviada está completa." : "Há mais linhas reconhecidas que o declarado — confira duplicidades."}`}
-            {r.recognized !== r.created + r.duplicates ? ` ${r.recognized - r.created - r.duplicates} entrada(s) inválida(s).` : ""}
+            {r.recognized !== r.created + r.duplicates + (r.blocked ?? 0) ? ` ${r.recognized - r.created - r.duplicates - (r.blocked ?? 0)} entrada(s) inválida(s).` : ""}
           </div>
         </div>
       )}

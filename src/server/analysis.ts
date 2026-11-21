@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { ApiError, v } from "./http";
 import { createEntries, getOwned, snapshot, writeSearchDoc } from "./items";
+import { assertStorage, entitlementsOf } from "./plans";
 import { fold, normalizeUrl } from "@/lib/text";
 import { CATEGORY_BY_SLUG, CONTENT_TYPES } from "@/lib/taxonomy";
 
@@ -337,6 +338,7 @@ export async function addImage(userId: string, itemId: string, buf: Buffer, meta
   if (buf.length > LIMITS.imageBytes) throw new ApiError(413, `Imagem acima de ${LIMITS.imageBytes / 1_000_000} MB. Reduza a resolução ou use JPEG.`);
   const info = sniffImage(buf);
   const sha = createHash("sha256").update(buf).digest("hex");
+  const ent = await entitlementsOf(userId);
   const out = await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${"img:" + itemId}))`;
     const [dup] = await tx`select id from item_images where item_id = ${itemId} and sha256 = ${sha}`;
@@ -352,6 +354,7 @@ export async function addImage(userId: string, itemId: string, buf: Buffer, meta
     const [{ n, mx }] = await tx`select count(*)::int as n, coalesce(max(position), -1)::int as mx from item_images where item_id = ${itemId}`;
     if (n >= LIMITS.images) throw new ApiError(409, `Limite de ${LIMITS.images} imagens por registro.`);
     const name = `${meta.filename || `imagem-${item.seq}-${n + 1}`}`.replace(/\.(png|jpe?g)$/i, "") + "." + info.ext;
+    await assertStorage(userId, ent, buf.length);
     const [f] = await tx`insert into files (user_id, name, mime, size, data) values (${userId}, ${name}, ${info.mime}, ${buf.length}, ${buf}) returning id`;
     const [row] = await tx`insert into item_images (item_id, user_id, file_id, caption, position, kind, origin, source_url, sha256, width, height)
                            values (${itemId}, ${userId}, ${f.id}, ${meta.caption ?? null}, ${meta.position ?? mx + 1}, ${meta.kind || "outro"}, 'assistente', ${meta.source_url ?? null}, ${sha}, ${info.width}, ${info.height}) returning id`;

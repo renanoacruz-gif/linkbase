@@ -7,7 +7,7 @@ import { confirmDialog } from "@/components/Shell";
 
 type Overview = {
   invites: { id: string; email: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null; used_by_email: string | null }[];
-  users: { id: string; email: string; name: string | null; created_at: string; items: number }[];
+  users: { id: string; email: string; name: string | null; created_at: string; items: number; plan: "gratis" | "pro" | "fundador" }[];
   emailReset: boolean;
 };
 
@@ -44,6 +44,13 @@ export function Admin() {
       reload();
     } catch (e) { toast((e as Error).message, { error: true }); }
     finally { setBusy(false); }
+  };
+  const setPlan = async (u: Overview["users"][number], plan: string) => {
+    try {
+      await api(`admin/users/${u.id}/plan`, { method: "PATCH", body: { plan } });
+      toast(`Plano de ${u.email}: ${plan}.`);
+      reload();
+    } catch (e) { toast((e as Error).message, { error: true }); }
   };
   const reset = async (u: Overview["users"][number]) => {
     if (!(await confirmDialog(`Gerar link de nova senha para ${u.email}?`, { detail: "A pessoa define a senha pelo link, que vale 24 horas e só funciona uma vez. As sessões atuais dela serão encerradas ao usar o link.", confirm: "Gerar link" }))) return;
@@ -84,6 +91,7 @@ export function Admin() {
             <Icon name="user" size={15} />
             <span className="ellipsis" style={{ flex: 1 }}>{u.name ? `${u.name} · ` : ""}{u.email}</span>
             <span className="muted num" style={{ fontSize: 12.5 }}>{u.items} item(ns)</span>
+            <select className="select" aria-label={`Plano de ${u.email}`} style={{ width: "auto" }} value={u.plan} onChange={(e) => setPlan(u, e.target.value)}><option value="gratis">Grátis</option><option value="pro">Pro</option><option value="fundador">Fundador</option></select>
             <button className="btn sm ghost" onClick={() => reset(u)}>Nova senha</button>
           </div>
         ))}

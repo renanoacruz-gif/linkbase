@@ -243,6 +243,7 @@ export async function quickSave(text: string, extra: Parameters<typeof saveText>
       if (r.created.length) parts.push(`${r.created.length} adicionada(s)`);
       if (r.duplicates.length) parts.push(`${r.duplicates.length} já existia(m) (#${r.duplicates.map((d) => d.existingSeq).join(", #")})`);
       if (r.invalid.length) parts.push(`${r.invalid.length} inválida(s)`);
+      if (r.blocked?.length) parts.push(`${r.blocked.length} não salva(s): limite do plano Grátis (Configurações → Plano e uso)`);
       toast(parts.join(" · ") || "Nada para adicionar.");
     }
     return r;
