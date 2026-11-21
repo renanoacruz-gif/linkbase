@@ -16,7 +16,7 @@ import { extractPdf } from "./extract";
 import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
-import { PLANS, assertFeature, assertStorage, entitlementsOf, usageOf, type Plan } from "./plans";
+import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
 import { fold, normalizeUrl } from "@/lib/text";
 import { PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
 
@@ -210,9 +210,9 @@ on("GET", "auth/me", async (ctx) => json({ user: ctx.user, admin: await isAdmin(
 
 // Plano, limites e uso da conta (única leitura que a interface e a extensão precisam).
 on("GET", "plan", async (ctx) => {
-  const [entitlements, usage] = await Promise.all([entitlementsOf(ctx.user.id), usageOf(ctx.user.id)]);
+  const [entitlements, usage, rich_used] = await Promise.all([entitlementsOf(ctx.user.id), usageOf(ctx.user.id), richUsed(ctx.user.id)]);
   const [u] = await sql`select plan, plan_expires_at from users where id = ${ctx.user.id}`;
-  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage });
+  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage: { ...usage, rich_used } });
 });
 
 on("POST", "auth/password", async (ctx) => {
@@ -1073,7 +1073,8 @@ on("GET", "ext/me", async (ctx) => {
 }, { token: true, scope: "any" });
 on("GET", "capture/lookup", async (ctx) => {
   const [r, ent] = await Promise.all([lookup(ctx.user.id, v.req(qs(ctx.url, "url"), 2000, "URL")), entitlementsOf(ctx.user.id)]);
-  return json({ ...r, plan: ent.plan, rich_capture: ent.rich_capture });
+  const left = await richLeft(ctx.user.id, ent);
+  return json({ ...r, plan: ent.plan, rich_capture: left === null || left > 0, rich_left: left });
 }, { token: true });
 on("POST", "capture", async (ctx) => {
   await rateLimit("capture:" + ctx.user.id, 120, 3600);

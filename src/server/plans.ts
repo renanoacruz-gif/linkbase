@@ -16,11 +16,12 @@ export type Entitlements = {
   multi_tab: boolean;
   auto_checks: boolean;
   api_token: boolean;
+  rich_capture_quota: number; // capturas completas por mês no Grátis (0 = nenhuma); irrelevante quando rich_capture é true
 };
 
-const FREE: Omit<Entitlements, "plan" | "unlimited"> = { max_items: Number(process.env.FREE_MAX_ITEMS) || 300, storage_bytes: 100 * MB, rich_capture: false, multi_tab: false, auto_checks: false, api_token: false };
-const PAID: Omit<Entitlements, "plan" | "unlimited"> = { max_items: null, storage_bytes: 5 * 1024 * MB, rich_capture: true, multi_tab: true, auto_checks: true, api_token: true };
-const ADMIN: Omit<Entitlements, "plan" | "unlimited"> = { max_items: null, storage_bytes: null, rich_capture: true, multi_tab: true, auto_checks: true, api_token: true };
+const FREE: Omit<Entitlements, "plan" | "unlimited"> = { max_items: Number(process.env.FREE_MAX_ITEMS) || 300, storage_bytes: 100 * MB, rich_capture: false, multi_tab: false, auto_checks: false, api_token: false, rich_capture_quota: process.env.FREE_RICH_QUOTA !== undefined ? Number(process.env.FREE_RICH_QUOTA) || 0 : 10 };
+const PAID: Omit<Entitlements, "plan" | "unlimited"> = { max_items: null, storage_bytes: 5 * 1024 * MB, rich_capture: true, multi_tab: true, auto_checks: true, api_token: true, rich_capture_quota: 0 };
+const ADMIN: Omit<Entitlements, "plan" | "unlimited"> = { max_items: null, storage_bytes: null, rich_capture: true, multi_tab: true, auto_checks: true, api_token: true, rich_capture_quota: 0 };
 
 // Única fonte de verdade: plano efetivo (expirado = grátis) + admin ilimitado.
 export async function entitlementsOf(userId: string): Promise<Entitlements> {
@@ -53,4 +54,25 @@ export async function assertFeature(userId: string, feature: "rich_capture" | "m
   const ent = await entitlementsOf(userId);
   if (!ent[feature]) throw planLimit(feature, msg);
   return ent;
+}
+
+const period = () => new Date().toISOString().slice(0, 7);
+
+export async function richUsed(userId: string): Promise<number> {
+  const [r] = await sql`select n from usage_counters where user_id = ${userId} and key = 'rich_capture' and period = ${period()}`;
+  return (r?.n as number) ?? 0;
+}
+
+// Quantas capturas completas ainda cabem neste mês; null = ilimitado.
+export async function richLeft(userId: string, ent: Entitlements): Promise<number | null> {
+  if (ent.rich_capture) return null;
+  return Math.max(0, ent.rich_capture_quota - (await richUsed(userId)));
+}
+
+// Consome 1 captura completa do mês de forma atômica; false se a cota acabou.
+export async function consumeRich(userId: string, quota: number): Promise<boolean> {
+  if (quota <= 0) return false;
+  const r = await sql`insert into usage_counters (user_id, key, period, n) values (${userId}, 'rich_capture', ${period()}, 1)
+    on conflict (user_id, key, period) do update set n = usage_counters.n + 1 where usage_counters.n < ${quota} returning n`;
+  return r.length > 0;
 }

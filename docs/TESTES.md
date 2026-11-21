@@ -49,9 +49,9 @@ BASE_URL=http://127.0.0.1:3000 npx playwright test tests/assistant-api.spec.ts
 
 ## Planos e limites (Playwright, `tests/plans.spec.ts`)
 
-Requer banco novo, `ALLOW_SIGNUP=false` e `FREE_MAX_ITEMS=5` (reduz o limite Grátis; o padrão é 300). A conta criada por convite nasce no plano Grátis; o administrador é ilimitado.
+Requer banco novo, `ALLOW_SIGNUP=false` e `FREE_MAX_ITEMS=5` e `FREE_RICH_QUOTA=1` (reduzem os limites Grátis; padrões 300 itens e 10 capturas completas/mês). A conta criada por convite nasce no plano Grátis; o administrador é ilimitado.
 
-6 fluxos: limites e permissões por plano (`GET /api/plan`), token de captura livre × permissão `analise` só no Pro (402), várias abas de uma vez só no Pro, captura pela extensão no Grátis salva só o link (sem `details.capture`), limite de itens em criação/lote/importação/restauração com 402 `LIMITE_PLANO` (duplicado e leitura continuam), liberação do Pro pelo administrador e rebaixamento/expiração sem apagar nada. A suíte `assistant-api` promove a 2ª conta a Pro para poder criar token `analise`.
+6 fluxos: limites e permissões por plano (`GET /api/plan`), token de captura livre × permissão `analise` só no Pro (402), várias abas de uma vez só no Pro, captura pela extensão no Grátis: completa só dentro da cota mensal, depois salva só o link (sem `details.capture`), limite de itens em criação/lote/importação/restauração com 402 `LIMITE_PLANO` (duplicado e leitura continuam), liberação do Pro pelo administrador e rebaixamento/expiração sem apagar nada. A suíte `assistant-api` promove a 2ª conta a Pro para poder criar token `analise`.
 
 ## Segurança (manual, servidor sem a variável de teste)
 

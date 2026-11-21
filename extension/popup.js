@@ -80,7 +80,7 @@ async function formView() {
   ]);
   if (look === "auth") return connectView();
   if (look && look.rich_capture === false) {
-    return show(state("link", "", "Plano Grátis: salva o endereço", "O LinkBase lê a página pelo servidor. Leitura pelo navegador, print e destaques são do plano Pro.",
+    return show(state("link", "", look.rich_left === 0 ? "Capturas completas do mês acabaram" : "Plano Grátis: salva o endereço", "O LinkBase lê a página pelo servidor. Leitura pelo navegador, print e destaques são do plano Pro (o Grátis tem algumas capturas completas por mês).",
       h("button", { class: "btn primary", onclick: () => saveUrlOnly() }, look.saved ? "Já salvo · abrir de novo" : "Salvar endereço")), footer());
   }
   if (!ex) {

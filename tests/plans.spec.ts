@@ -1,6 +1,6 @@
 import { test, expect, request as pwRequest, type APIRequestContext } from "@playwright/test";
 
-// Planos e limites no servidor. Requer banco novo, ALLOW_SIGNUP=false e FREE_MAX_ITEMS=5 (limite Grátis reduzido p/ o teste).
+// Planos e limites no servidor. Requer banco novo, ALLOW_SIGNUP=false e FREE_MAX_ITEMS=5 e FREE_RICH_QUOTA=1 (limites Grátis reduzidos p/ o teste).
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 const ADMIN = { name: "Renan", email: "renan@exemplo.com", password: "senha-forte-123" };
 const GUEST = { name: "Gratis", email: "gratis@exemplo.com", password: "senha-forte-123" };
@@ -52,26 +52,36 @@ test("2. Grátis: token de captura sim; permissão 'analise' é Pro", async () =
   expect(me.entitlements.rich_capture).toBe(false);
 });
 
-test("3. Grátis: várias abas de uma vez é Pro; captura rica salva só o link", async () => {
+test("3. Grátis: várias abas é Pro; captura completa só dentro da cota mensal (FREE_RICH_QUOTA=1)", async () => {
   const two = await ext.post("/api/capture/batch", { headers: bearer(token), data: { tabs: [{ url: "https://example.com/a" }, { url: "https://example.com/b" }] } });
   expect(two.status()).toBe(402);
   expect((await two.json()).data.recurso).toBe("multi_tab");
-  const url = "https://example.com/capturada";
-  const look = await (await ext.get(`/api/capture/lookup?url=${encodeURIComponent(url)}`, { headers: bearer(token) })).json();
-  expect(look.rich_capture).toBe(false);
-  const r = await ext.post("/api/capture", { headers: bearer(token), data: { url, title: "Capturada", html: "<html><body><p>texto longo</p></body></html>", readable: { text: "texto longo", title: "Capturada" }, selection: "trecho", note: "minha nota", tags: ["x"] } });
-  expect(r.status(), await r.text()).toBe(201);
-  const body = await r.json();
-  expect(body.created).toBe(true);
-  expect(body.rich).toBe(false);
-  const it = await (await guest.get(`/api/items?q=capturada&limit=5`)).json();
-  const found = it.items.find((i: { url: string }) => i.url === url);
-  expect(found).toBeTruthy();
-  expect(found.captured).toBeFalsy();
+  const payload = (url: string) => ({ url, title: "Capturada", html: "<html><body><p>texto longo</p></body></html>", readable: { text: "texto longo", title: "Capturada" }, selection: "trecho", note: "minha nota", tags: ["x"] });
+  const url1 = "https://example.com/capturada", url2 = "https://example.com/segunda";
+  const look1 = await (await ext.get(`/api/capture/lookup?url=${encodeURIComponent(url1)}`, { headers: bearer(token) })).json();
+  expect(look1).toMatchObject({ rich_capture: true, rich_left: 1 });
+  const r1 = await ext.post("/api/capture", { headers: bearer(token), data: payload(url1) });
+  expect(r1.status(), await r1.text()).toBe(201);
+  expect((await r1.json()).rich).toBe(true);
+  const items1 = (await (await guest.get("/api/items?q=capturada&limit=5")).json()).items;
+  expect(items1.find((i: { url: string }) => i.url === url1).captured).toBeTruthy();
+  // cota esgotada: segunda captura salva só o link
+  const look2 = await (await ext.get(`/api/capture/lookup?url=${encodeURIComponent(url2)}`, { headers: bearer(token) })).json();
+  expect(look2).toMatchObject({ rich_capture: false, rich_left: 0 });
+  const r2 = await ext.post("/api/capture", { headers: bearer(token), data: payload(url2) });
+  expect(r2.status(), await r2.text()).toBe(201);
+  const b2 = await r2.json();
+  expect([b2.created, b2.rich]).toEqual([true, false]);
+  const items2 = (await (await guest.get("/api/items?q=segunda&limit=5")).json()).items;
+  expect(items2.find((i: { url: string }) => i.url === url2).captured).toBeFalsy();
+  const p = await (await guest.get("/api/plan")).json();
+  expect(p.usage.rich_used).toBe(1);
+  expect(p.entitlements.rich_capture_quota).toBe(1);
 });
 
 test("4. Grátis: limite de itens bloqueia novos (402), mas duplicado e leitura seguem", async () => {
-  for (let i = 1; i < max; i++) expect((await guest.post("/api/items", { data: note(String(i)) })).status()).toBe(201);
+  const have = (await (await guest.get("/api/plan")).json()).usage.items;
+  for (let i = have; i < max; i++) expect((await guest.post("/api/items", { data: note(String(i)) })).status()).toBe(201);
   expect((await (await guest.get("/api/plan")).json()).usage.items).toBe(max);
   const over = await guest.post("/api/items", { data: note("extra") });
   expect(over.status()).toBe(402);

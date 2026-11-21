@@ -40,6 +40,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const online = useOnline();
+  const { data: plan } = useApi<{ entitlements: { max_items: number | null }; usage: { items: number } }>("plan");
   const jobs = useJobs();
   const { data: counts } = useApi<{ inbox: number; total: number }>("counts", { scope: "items" });
   const [rail, setRail] = useState(false);
@@ -173,6 +174,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <div className="main">
         {!online && <div className="offline-bar" role="status">Sem conexão — consultando o que já foi sincronizado. {outbox ? `${outbox} alteração(ões) aguardando envio.` : ""}</div>}
+        {online && plan && plan.entitlements.max_items != null && plan.usage.items >= plan.entitlements.max_items * 0.8 && (
+          <div className="offline-bar" role="status">
+            {plan.usage.items >= plan.entitlements.max_items ? `Limite do plano Grátis atingido (${plan.entitlements.max_items} itens): novos itens não serão salvos.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver plano e uso</Link>
+          </div>
+        )}
         {online && outbox > 0 && <div className="offline-bar" role="status">{outbox} alteração(ões) aguardando envio… <button className="btn sm ghost" onClick={() => flushOutbox()}>Enviar agora</button></div>}
         <header className="toolbar">
           <button className="btn ghost icon d-only" onClick={toggleRail} aria-label="Mostrar ou ocultar menu lateral" title="Menu lateral (⌘/Ctrl+\)"><Icon name="sidebar" /></button>

@@ -3,7 +3,7 @@ import { sql } from "./db";
 import { ApiError, v } from "./http";
 import { createEntries, snapshot, writeSearchDoc } from "./items";
 import { analyzeItem } from "./pipeline";
-import { assertStorage, entitlementsOf } from "./plans";
+import { assertStorage, consumeRich, entitlementsOf, richLeft } from "./plans";
 import { normalizeUrl, domainOf, truncate } from "@/lib/text";
 
 type Rec = Record<string, unknown>;
@@ -70,8 +70,10 @@ export async function capture(userId: string, b: Rec) {
   if (!url || !normalizeUrl(url)) throw new ApiError(400, "Endereço da página inválido.");
   // Plano Grátis salva o link normalmente; leitura da página, prints e destaques são do Pro (o servidor lê a URL sozinho).
   const ent = await entitlementsOf(userId);
-  const rich = ent.rich_capture;
-  if (!rich) for (const k of ["html", "readable", "selection", "screenshot", "jsonld", "images", "videos", "code", "frames"]) delete b[k];
+  // Grátis tem uma cota mensal de capturas completas: mostra o valor do Pro antes do muro. Consumida só depois de o item existir.
+  const left = await richLeft(userId, ent);
+  const wantsRich = left === null || left > 0;
+  if (!wantsRich) for (const k of ["html", "readable", "selection", "screenshot", "jsonld", "images", "videos", "code", "frames"]) delete b[k];
   const html = typeof b.html === "string" ? b.html.slice(0, 2_500_000) : null;
   const rd = (b.readable && typeof b.readable === "object" ? b.readable : {}) as Rec;
   const readable = { title: str(rd.title, 300), text: str(rd.text, 200_000), excerpt: str(rd.excerpt, 600) };
@@ -103,7 +105,10 @@ export async function capture(userId: string, b: Rec) {
     await snapshot(it.id, userId, "captura");
   }
 
-  if (shotBuf && m) {
+  let rich = wantsRich;
+  if (rich && left !== null) rich = !!(html || readable.text || shotBuf) && (await consumeRich(userId, ent.rich_capture_quota));
+
+  if (rich && shotBuf && m) {
     const [f] = await sql`insert into files (user_id, name, mime, size, data) values (${userId}, ${`print-${it.seq}-${Date.now()}.${m[1].split("/")[1]}`}, ${m[1]}, ${shotBuf.length}, ${shotBuf}) returning id`;
     shot = { file_id: f.id, at: new Date().toISOString() };
   }

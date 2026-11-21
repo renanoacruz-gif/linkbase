@@ -5,8 +5,8 @@ import { Icon } from "@/components/icons";
 export type PlanInfo = {
   plan: "gratis" | "pro" | "fundador";
   expires_at: string | null;
-  entitlements: { unlimited: boolean; max_items: number | null; storage_bytes: number | null; rich_capture: boolean; multi_tab: boolean; auto_checks: boolean; api_token: boolean };
-  usage: { items: number; bytes: number };
+  entitlements: { unlimited: boolean; max_items: number | null; storage_bytes: number | null; rich_capture: boolean; rich_capture_quota: number; multi_tab: boolean; auto_checks: boolean; api_token: boolean };
+  usage: { items: number; bytes: number; rich_used: number };
 };
 
 export const PLAN_NAME = { gratis: "Grátis", pro: "Pro", fundador: "Fundador" } as const;
@@ -38,8 +38,9 @@ export function PlanUsage() {
       <div className="setting"><div className="txt"><b>Plano {PLAN_NAME[data.plan]}{e.unlimited ? " · administrador" : ""}</b><span>{data.plan === "gratis" ? "Seus itens continuam seus: se o limite for atingido, você só deixa de adicionar novos." : data.plan === "fundador" ? "Acesso Pro vitalício." : data.expires_at ? `Pro ativo até ${new Date(data.expires_at).toLocaleDateString("pt-BR")}.` : "Pro ativo."}</span></div></div>
       <Meter label="Itens" used={usage.items} max={e.max_items} fmt={(n) => n.toLocaleString("pt-BR")} />
       <Meter label="Armazenamento de arquivos" used={usage.bytes} max={e.storage_bytes} fmt={mb} />
+      {!e.rich_capture && e.rich_capture_quota > 0 && <Meter label="Capturas completas neste mês" used={usage.rich_used} max={e.rich_capture_quota} fmt={(n) => String(n)} />}
       {FEATURES.map(([k, t, d]) => (
-        <div key={k} className="setting"><div className="txt"><b>{t}</b><span>{d}</span></div><span className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon name={e[k] ? "check" : "lock"} size={15} />{e[k] ? "Incluído" : "Pro"}</span></div>
+        <div key={k} className="setting"><div className="txt"><b>{t}</b><span>{k === "rich_capture" && !e.rich_capture && e.rich_capture_quota > 0 ? `${d} No Grátis: ${e.rich_capture_quota} por mês para você conhecer.` : d}</span></div><span className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><Icon name={e[k] ? "check" : "lock"} size={15} />{e[k] ? "Incluído" : k === "rich_capture" && e.rich_capture_quota > 0 ? `${e.rich_capture_quota}/mês` : "Pro"}</span></div>
       ))}
       {data.plan === "gratis" && <div className="notice" style={{ marginTop: 8 }}><Icon name="info" /><div>A assinatura Pro ainda não está aberta para pagamento. Até lá, o administrador pode liberar o plano manualmente.</div></div>}
     </>
