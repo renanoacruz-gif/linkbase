@@ -125,7 +125,8 @@ export async function writeSearchDoc(id: string) {
   const A = fold([i.title, i.domain, d.github?.fullName].filter(Boolean).join(" "));
   const B = fold([...(i.tags || []), ...(i.categories || []).map((c: string) => CATEGORY_BY_SLUG[c]?.label || c), i.subcategory, CONTENT_TYPES[i.content_type] || i.content_type, i.notes, i.decision].filter(Boolean).join(" "));
   const C = fold(
-    [i.summary, i.what_it_does, i.use_cases, i.how_to_use, i.requirements, d.github?.description, d.github?.language, ...(d.github?.topics || []), d.meta_description, JSON.stringify(d.specific || {})]
+    [i.summary, i.what_it_does, i.use_cases, i.how_to_use, i.requirements, d.github?.description, d.github?.language, ...(d.github?.topics || []), d.meta_description, JSON.stringify(d.specific || {}), d.assistant?.what_it_is,
+     ...(d.assistant?.limitations || []), ...(d.assistant?.sources || []).map((x: { title?: string }) => x.title), ...(d.submitted || []).map((x: { text?: string }) => x.text)]
       .filter(Boolean)
       .join(" "),
   );

@@ -11,9 +11,9 @@ import { idb } from "@/client/idb";
 import { CATEGORIES, CATEGORY_BY_SLUG, CONTENT_TYPES, PRICING, OPEN_SOURCE, PLATFORMS, INSTALL_METHODS, PERSONAL_STATUS, LINK_STATUS, RELATION_TYPES, PURPOSES, ANALYSIS_STATUS, label } from "@/lib/taxonomy";
 import { hostLabel } from "@/lib/text";
 
-const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página", navegador: "lido no seu navegador pela extensão" };
+const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página", navegador: "lido no seu navegador pela extensão", assistente: "análise do assistente externo" };
 const NEEDS_BROWSER = ["privado", "bloqueado", "indisponivel_temporario"];
-const SOURCE_LABEL: Record<string, string> = { extensao: "extensão do navegador" };
+const SOURCE_LABEL: Record<string, string> = { extensao: "extensão do navegador", assistente: "assistente externo" };
 const SD_KEY: Record<string, string> = { tipo: "Tipo", nome: "Nome", autor: "Autor", publicado: "Publicado em", atualizado: "Atualizado em", preco: "Preço", disponibilidade: "Disponibilidade", nota: "Avaliação", sistema: "Sistema", categoria: "Categoria", local: "Local", inicio: "Início" };
 const SD_TYPE: Record<string, string> = { Product: "Produto", Article: "Artigo", NewsArticle: "Notícia", BlogPosting: "Post de blog", TechArticle: "Artigo técnico", SoftwareApplication: "Aplicativo", WebApplication: "Aplicativo web", MobileApplication: "Aplicativo móvel", Course: "Curso", Event: "Evento", Recipe: "Receita", VideoObject: "Vídeo", Book: "Livro", Organization: "Organização", Person: "Pessoa", HowTo: "Tutorial", FAQPage: "Perguntas frequentes", Review: "Avaliação", Offer: "Oferta", Place: "Local", LocalBusiness: "Negócio local" };
 const SD_AVAIL: Record<string, string> = { InStock: "Em estoque", OutOfStock: "Esgotado", PreOrder: "Pré-venda", BackOrder: "Sob encomenda", Discontinued: "Fora de linha", OnlineOnly: "Só online", LimitedAvailability: "Estoque limitado", SoldOut: "Esgotado" };
@@ -27,7 +27,9 @@ const sdValue = (k: string, v: unknown) => {
 const show = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== "");
 
 type Rec = Record<string, unknown>;
-type Detail = { item: Rec; relations: Rec[]; projects: Rec[]; collections: Rec[]; history: Rec[]; prompts: Rec[] };
+type Detail = { item: Rec; relations: Rec[]; projects: Rec[]; collections: Rec[]; history: Rec[]; prompts: Rec[]; images?: Rec[] };
+const IMG_KIND: Record<string, string> = { print: "print da página", imagem_da_pagina: "imagem da página", diagrama: "diagrama", outro: "imagem" };
+const IMG_ORIGIN: Record<string, string> = { assistente: "enviada pelo assistente", extensao: "enviada pela extensão", manual: "enviada por você" };
 
 export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
   const router = useRouter();
@@ -35,7 +37,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
     scope: "items",
     offline: async () => {
       const it = await idb.get<Rec>("items", id);
-      return it ? { item: it, relations: [], projects: [], collections: [], history: [], prompts: [] } : undefined;
+      return it ? { item: it, relations: [], projects: [], collections: [], history: [], prompts: [], images: [] } : undefined;
     },
   });
   const [edit, setEdit] = useState(false);
@@ -81,6 +83,9 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
   };
 
   const gh = d.github as Rec | undefined;
+  const asst = ((d.assistant as Rec | undefined) || {}) as Rec;
+  const images = data.images || [];
+  const submitted = (Array.isArray(d.submitted) ? d.submitted : []) as Rec[];
   const spec = (d.specific || {}) as Rec;
   const cats = ((it.categories as string[]) || []).map((c) => CATEGORY_BY_SLUG[c]?.label || c);
   const technical = ["ferramenta", "aplicativo", "github", "skill", "pacote", "extensao", "api", "site"].includes(it.content_type as string);
@@ -132,9 +137,10 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
       {it.summary ? <p className="lead">{it.summary as string}</p> : it.analysis_status === "pendente" || it.analysis_status === "processando" ? <p className="lead muted">Lendo e interpretando o conteúdo…</p> : null}
 
       <dl className="kv" style={{ marginTop: 18 }}>
+        {show(asst.what_it_is) && <><dt>O que é</dt><dd>{asst.what_it_is as string}</dd></>}
         {show(it.what_it_does) && <><dt>O que faz</dt><dd>{it.what_it_does as string}</dd></>}
-        {show(it.use_cases) && <><dt>Para que serve</dt><dd>{it.use_cases as string}</dd></>}
-        {show(it.how_to_use) && <><dt>Como posso utilizar</dt><dd>{it.how_to_use as string}</dd></>}
+        {show(it.use_cases) && <><dt>{asst.what_it_is || it.analysis_source === "assistente" ? "Onde se aplica" : "Para que serve"}</dt><dd>{it.use_cases as string}</dd></>}
+        {show(it.how_to_use) && <><dt>{it.analysis_source === "assistente" ? "Como aplicar" : "Como posso utilizar"}</dt><dd>{it.how_to_use as string}</dd></>}
         {show(d.project_applications) && <><dt>Nos meus projetos</dt><dd>{d.project_applications}</dd></>}
         <dt>Categoria</dt><dd>{cats.join(" · ") || "—"}{it.subcategory ? <span className="muted"> — {it.subcategory as string}</span> : null}</dd>
         {show(it.tags) && <><dt>Tags</dt><dd><span className="chips">{(it.tags as string[]).map((t) => <Link key={t} className="tag" href={`/buscar?q=${encodeURIComponent(t)}`}>{t}</Link>)}</span></dd></>}
@@ -147,6 +153,21 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
         <dt>Última verificação</dt><dd className="num">{fmtDate(it.last_checked_at)} · {label(LINK_STATUS, it.link_status as string)}{it.final_url ? <span className="muted"> → {hostLabel(String(it.final_url).replace(/^https?:\/\//, ""))}</span> : null}</dd>
         <dt>Análise</dt><dd>{label(ANALYSIS_STATUS, it.analysis_status as string)}{it.analysis_source ? <span className="muted"> · {String(it.analysis_source).startsWith("ia") ? `IA (${String(it.analysis_source).slice(3)})` : ANALYSIS_SOURCE[String(it.analysis_source)] || "regras locais, sem IA"}</span> : null}{it.analysis_error ? <span className="bad"> · {it.analysis_error as string}</span> : null}</dd>
       </dl>
+
+      {d.assistant ? <Assistente a={asst} /> : null}
+      {images.length > 0 && <Imagens images={images} itemId={it.id as string} reload={reload} />}
+      {submitted.length > 0 && (
+        <section className="ficha-section">
+          <h2>Enviado com o link</h2>
+          {submitted.map((e, i) => (
+            <div key={i} className="mini" style={{ display: "block" }}>
+              <span className="muted num">{fmtDate(e.at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+              {e.text ? <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>{String(e.text)}</div> : null}
+              {Array.isArray(e.tags) && e.tags.length > 0 ? <span className="chips" style={{ marginTop: 6 }}>{(e.tags as string[]).map((t) => <span key={t} className="tag">{t}</span>)}</span> : null}
+            </div>
+          ))}
+        </section>
+      )}
 
       {gh && (
         <section className="ficha-section">
@@ -252,6 +273,52 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
       {edit && <EditDialog item={it} onClose={() => setEdit(false)} onSave={async (f) => { await patch(f); setEdit(false); }} />}
       {picker && <Picker kind={picker} itemId={it.id as string} onClose={() => { setPicker(null); reload(); }} />}
     </article>
+  );
+}
+
+function Assistente({ a }: { a: Rec }) {
+  const complete = a.status === "completa";
+  const reasons = (a.reasons as string[]) || [], lims = (a.limitations as string[]) || [], srcs = (a.sources as Rec[]) || [];
+  return (
+    <section className="ficha-section">
+      <h2>Análise do assistente</h2>
+      <div className="row-gap" style={{ gap: 8 }}>
+        <span className={`seal ${complete ? "good" : "warn"}`}>{complete ? "Completa" : "Parcial"}</span>
+        <span className="muted" style={{ fontSize: 13 }}>Atualizada em <span className="num">{fmtDate(a.updated_at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span></span>
+      </div>
+      {!complete && reasons.length > 0 && <div className="notice warn" style={{ marginTop: 10 }}><Icon name="warning" /><div><b>O que falta:</b>{reasons.map((r, i) => <div key={i}>{r}</div>)}</div></div>}
+      {lims.length > 0 && <div style={{ marginTop: 12 }}><div className="label">Limitações</div><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{lims.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
+      {srcs.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div className="label">Fontes consultadas</div>
+          {srcs.map((s) => <div key={s.url as string} className="mini" style={{ display: "block" }}><a className="link" href={s.url as string} target="_blank" rel="noopener noreferrer">{(s.title as string) || hostLabel(String(s.url).replace(/^https?:\/\//, ""))}</a>{s.note ? <span className="muted"> — {s.note as string}</span> : null}</div>)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Imagens({ images, itemId, reload }: { images: Rec[]; itemId: string; reload: () => void }) {
+  const remove = async (im: Rec) => {
+    if (!(await confirmDialog("Remover esta imagem?", { detail: "Ela sai desta ficha. O assistente pode enviá-la de novo.", confirm: "Remover", danger: true }))) return;
+    try { await api(`items/${itemId}/images/${im.id}`, { method: "DELETE" }); toast("Imagem removida."); reload(); } catch (e) { toast((e as Error).message, { error: true }); }
+  };
+  return (
+    <section className="ficha-section">
+      <h2>Imagens ({images.length})</h2>
+      <div className="ass-imgs">
+        {images.map((im, i) => (
+          <figure key={im.id as string}>
+            <a href={im.view_url as string} target="_blank" rel="noopener noreferrer"><img src={im.view_url as string} alt={(im.caption as string) || `Imagem ${i + 1} desta referência`} loading="lazy" width={im.width as number} height={im.height as number} /></a>
+            <figcaption>
+              {im.caption ? <div>{im.caption as string}</div> : null}
+              <div className="muted" style={{ fontSize: 12.5 }}>{IMG_KIND[im.kind as string] || "imagem"} · {IMG_ORIGIN[im.origin as string] || String(im.origin)}{im.source_url ? <> · <a className="link" href={im.source_url as string} target="_blank" rel="noopener noreferrer">origem</a></> : null}
+                <button className="btn sm ghost danger" style={{ marginLeft: 6 }} onClick={() => remove(im)} aria-label="Remover imagem"><Icon name="trash" size={13} /></button></div>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
   );
 }
 

@@ -1,6 +1,7 @@
 import { sql, ensureMigrated } from "./db";
 import { ApiError, json, readJson, v } from "./http";
-import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, SESSION_COOKIE, type User } from "./auth";
+import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, parseScopes, TOKEN_SCOPES, SESSION_COOKIE, type User, type TokenScope } from "./auth";
+import { applyAnalysis, createWithAnalysis, readAnalysis, addImage, listImages, updateImage, readImage, removeImage, parseAnalysis, parseSubmitted, parseImageMeta, LIMITS as ANALYSIS_LIMITS } from "./analysis";
 import { capture, lookup, undoCapture } from "./capture";
 import { createEntries, getOwned, patchItem, writeSearchDoc, LIST_COLS, type Entry } from "./items";
 import { enqueue, processQueue, scheduleChecks } from "./pipeline";
@@ -18,10 +19,10 @@ import { INITIAL_PROJECTS, PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TY
 
 export type Ctx = { req: Request; url: URL; params: Record<string, string>; user: User; defer: (fn: () => Promise<unknown>) => void };
 type Handler = (ctx: Ctx) => Promise<Response>;
-type Route = { method: string; parts: string[]; handler: Handler; public?: boolean; token?: boolean };
+type Route = { method: string; parts: string[]; handler: Handler; public?: boolean; token?: boolean; scope?: TokenScope | "any" };
 
 const routes: Route[] = [];
-const on = (method: string, path: string, handler: Handler, opts: { public?: boolean; token?: boolean } = {}) => routes.push({ method, parts: path.split("/"), handler, ...opts });
+const on = (method: string, path: string, handler: Handler, opts: { public?: boolean; token?: boolean; scope?: TokenScope | "any" } = {}) => routes.push({ method, parts: path.split("/"), handler, ...opts });
 
 const qs = (u: URL, k: string) => u.searchParams.get(k);
 const qa = (u: URL, k: string) => (u.searchParams.get(k) || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -187,7 +188,7 @@ on("GET", "items/:id", async (ctx) => {
   const item = await getOwned(ctx.user.id, id);
   const [extra] = await sql`select left(content_text, 2500) as excerpt, length(content_text) as content_len, details->'import_contexts' as import_contexts, details->'capture' as capture,
                             jsonb_array_length(coalesce(details->'links','[]'::jsonb)) as links_count from items where id = ${id}`;
-  const [relations, projects, collections, history, prompts] = await Promise.all([
+  const [relations, projects, collections, history, prompts, images] = await Promise.all([
     sql`select r.id, r.type, r.score, r.reason, r.status, r.source, case when r.a = ${id} then 'out' else 'in' end as dir,
           o.id as other_id, o.seq as other_seq, o.title as other_title, o.url as other_url, o.domain as other_domain, o.content_type as other_type, o.pricing as other_pricing
         from relations r join items o on o.id = case when r.a = ${id} then r.b else r.a end
@@ -196,9 +197,10 @@ on("GET", "items/:id", async (ctx) => {
     sql`select c.id, c.name from collection_items ci join collections c on c.id = ci.collection_id where ci.item_id = ${id} and c.deleted_at is null`,
     sql`select id, reason, created_at, snapshot from item_history where item_id = ${id} order by created_at desc limit 20`,
     sql`select id, title from prompts where item_id = ${id} and deleted_at is null`,
+    listImages(ctx.user.id, id),
   ]);
   const { capture: cap, ...rest } = extra;
-  return json({ item: { ...item, ...rest, details: cap ? { ...(item.details as object), capture: cap } : item.details }, relations, projects, collections, history, prompts });
+  return json({ item: { ...item, ...rest, details: cap ? { ...(item.details as object), capture: cap } : item.details }, relations, projects, collections, history, prompts, images });
 });
 
 on("PATCH", "items/:id", async (ctx) => {
@@ -886,13 +888,27 @@ routes.push({ ...routes[routes.length - 1], method: "GET" });
 
 // ---------------- Extensão do navegador ----------------
 
+const tokenView = (t: Record<string, unknown>) => ({ id: t.id, name: t.name, scopes: parseScopes(t.scope as string), created_at: t.created_at, last_used_at: t.last_used_at ?? null });
+const scopesFrom = (x: unknown): TokenScope[] => {
+  if (x === undefined) return ["captura"];
+  if (!Array.isArray(x) || !x.length || x.some((k) => !(TOKEN_SCOPES as readonly string[]).includes(k as string))) throw new ApiError(400, `scopes: lista com ${TOKEN_SCOPES.join(" e/ou ")}.`);
+  return [...new Set(x as TokenScope[])];
+};
 on("GET", "ext/tokens", async (ctx) =>
-  json({ tokens: await sql`select id, name, created_at, last_used_at from api_tokens where user_id = ${ctx.user.id} and revoked_at is null order by created_at desc` }));
+  json({ tokens: (await sql`select id, name, scope, created_at, last_used_at from api_tokens where user_id = ${ctx.user.id} and revoked_at is null order by created_at desc`).map(tokenView) }));
 on("POST", "ext/tokens", async (ctx) => {
   await rateLimit("exttoken:" + ctx.user.id, 10, 3600);
   const b = await readJson(ctx.req);
-  const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador");
+  const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador", scopesFrom(b.scopes));
   return json(t, 201);
+});
+// Libera ou retira permissões de um token existente (só pela sessão do dono: o próprio token não se promove).
+on("PATCH", "ext/tokens/:id", async (ctx) => {
+  const b = await readJson(ctx.req);
+  const scopes = scopesFrom(b.scopes);
+  const [t] = await sql`update api_tokens set scope = ${scopes.join(",")} where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and revoked_at is null returning id, name, scope, created_at, last_used_at`;
+  if (!t) throw new ApiError(404, "Token não encontrado.");
+  return json({ token: tokenView(t) });
 });
 on("DELETE", "ext/tokens/:id", async (ctx) => {
   await sql`update api_tokens set revoked_at = now() where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and revoked_at is null`;
@@ -900,8 +916,8 @@ on("DELETE", "ext/tokens/:id", async (ctx) => {
 });
 on("GET", "ext/me", async (ctx) => {
   const [c] = await sql`select count(*)::int as n from items where user_id = ${ctx.user.id} and deleted_at is null`;
-  return json({ user: { email: ctx.user.email, name: ctx.user.name }, items: c.n });
-}, { token: true });
+  return json({ user: { email: ctx.user.email, name: ctx.user.name }, items: c.n, scopes: ctx.user.scopes ?? null });
+}, { token: true, scope: "any" });
 on("GET", "capture/lookup", async (ctx) => json(await lookup(ctx.user.id, v.req(qs(ctx.url, "url"), 2000, "URL"))), { token: true });
 on("POST", "capture", async (ctx) => {
   await rateLimit("capture:" + ctx.user.id, 120, 3600);
@@ -916,6 +932,78 @@ on("POST", "capture/batch", async (ctx) => {
   return json(await ingest(ctx, entries, "extensao"), 201);
 }, { token: true });
 on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });
+
+// ---------------- Análise e imagens do assistente (permissão "analise") ----------------
+
+const A = { token: true, scope: "analise" } as const;
+const isDataUrl = /^data:image\/(png|jpeg|jpg);base64,/i;
+
+// Cria o registro já com a análise; se a URL já existir, devolve o ID existente sem criar outro.
+on("POST", "analysis/items", async (ctx) => {
+  await rateLimit("analysis:" + ctx.user.id, 300, 3600);
+  const r = await createWithAnalysis(ctx.user.id, await readJson(ctx.req, 200_000));
+  return json(r.body, r.status);
+}, A);
+
+// Enriquece um registro existente pelo ID (mescla: o que não for enviado não muda).
+on("PATCH", "items/:id/analysis", async (ctx) => {
+  await rateLimit("analysis:" + ctx.user.id, 300, 3600);
+  const b = await readJson(ctx.req, 200_000);
+  const url = b.url === undefined || b.url === null ? null : String(b.url);
+  return json(await applyAnalysis(ctx.user.id, v.uuid(ctx.params.id), parseAnalysis(b.analysis), parseSubmitted(b.submitted), url));
+}, A);
+
+on("GET", "items/:id/analysis", async (ctx) => json(await readAnalysis(ctx.user.id, v.uuid(ctx.params.id))), A);
+
+on("GET", "items/:id/images", async (ctx) => {
+  const id = v.uuid(ctx.params.id);
+  await readAnalysis(ctx.user.id, id);
+  return json({ images: await listImages(ctx.user.id, id), limits: { max_images: ANALYSIS_LIMITS.images, max_bytes: ANALYSIS_LIMITS.imageBytes, formats: ["image/png", "image/jpeg"] } });
+}, A);
+
+// Envio: multipart (campo "file") ou JSON {content_base64}. PNG/JPEG, até 3 MB, 12 por registro; o mesmo conteúdo não duplica.
+on("POST", "items/:id/images", async (ctx) => {
+  await rateLimit("images:" + ctx.user.id, 200, 3600);
+  const id = v.uuid(ctx.params.id);
+  const type = (ctx.req.headers.get("content-type") || "").toLowerCase();
+  const declared = Number(ctx.req.headers.get("content-length") || 0);
+  let buf: Buffer, meta;
+  if (type.startsWith("multipart/form-data")) {
+    if (declared > ANALYSIS_LIMITS.imageBytes + 200_000) throw new ApiError(413, `Imagem acima de ${ANALYSIS_LIMITS.imageBytes / 1_000_000} MB.`);
+    const fd = await ctx.req.formData();
+    const f = fd.get("file");
+    if (!(f instanceof File)) throw new ApiError(400, 'Envie o arquivo no campo "file".');
+    if (f.size > ANALYSIS_LIMITS.imageBytes) throw new ApiError(413, `Imagem acima de ${ANALYSIS_LIMITS.imageBytes / 1_000_000} MB.`);
+    buf = Buffer.from(await f.arrayBuffer());
+    const field = (k: string) => (typeof fd.get(k) === "string" ? (fd.get(k) as string) : undefined);
+    meta = parseImageMeta({ caption: field("caption"), position: field("position"), kind: field("kind"), source_url: field("source_url"), filename: f.name });
+  } else if (type.startsWith("application/json")) {
+    const b = await readJson(ctx.req, ANALYSIS_LIMITS.imageJsonBody);
+    let raw = typeof b.content_base64 === "string" ? b.content_base64.trim() : "";
+    raw = raw.replace(isDataUrl, "");
+    if (!raw || !/^[A-Za-z0-9+/=\r\n_-]+$/.test(raw)) throw new ApiError(400, "content_base64: conteúdo em base64 esperado.");
+    buf = Buffer.from(raw.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+    meta = parseImageMeta(b);
+  } else throw new ApiError(415, "Use multipart/form-data (campo file) ou application/json com content_base64.");
+  const r = await addImage(ctx.user.id, id, buf, meta);
+  return json(r, r.duplicate ? 200 : 201);
+}, A);
+
+on("GET", "items/:id/images/:imageId", async (ctx) => {
+  const img = await readImage(ctx.user.id, v.uuid(ctx.params.id), v.uuid(ctx.params.imageId, "imageId"));
+  return new Response(new Uint8Array(img.data), { headers: { "content-type": img.mime, "content-disposition": "inline", "x-content-type-options": "nosniff", "cache-control": "private, no-store" } });
+}, A);
+
+on("PATCH", "items/:id/images/:imageId", async (ctx) => {
+  const b = await readJson(ctx.req);
+  return json(await updateImage(ctx.user.id, v.uuid(ctx.params.id), v.uuid(ctx.params.imageId, "imageId"), parseImageMeta(b)));
+}, A);
+
+// Sem token: a exclusão é só da sua sessão.
+on("DELETE", "items/:id/images/:imageId", async (ctx) => {
+  await removeImage(ctx.user.id, v.uuid(ctx.params.id), v.uuid(ctx.params.imageId, "imageId"));
+  return json({ ok: true });
+});
 
 // ---------------- Dispatcher ----------------
 
@@ -935,6 +1023,8 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
     await ensureMigrated();
     const url = new URL(req.url);
     const bearer = req.headers.get("authorization")?.match(/^Bearer (lbx_[A-Za-z0-9_-]+)$/)?.[1];
+    // O token só vale no cabeçalho Authorization: na URL ele vazaria em históricos e logs de proxy.
+    for (const [k, val] of url.searchParams) if (/^lbx_/.test(val) || /^(token|access_token|api_key|apikey|authorization)$/i.test(k)) throw new ApiError(400, "Nunca envie o token na URL. Use o cabeçalho Authorization: Bearer.");
     // Token da extensão não é enviado automaticamente pelo navegador, então dispensa a checagem de origem.
     if (!bearer && !["GET", "HEAD"].includes(req.method)) {
       const origin = req.headers.get("origin");
@@ -948,6 +1038,8 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
       if (bearer && !r.token && !r.public) throw new ApiError(403, "Este token só pode salvar e consultar páginas.");
       const user = bearer ? await userFromApiToken(bearer) : await userFromToken(cookie(req, SESSION_COOKIE));
       if (!r.public && !user) throw new ApiError(401, bearer ? "Extensão desconectada. Conecte de novo em Configurações." : "Sessão expirada. Entre novamente.");
+      const need = r.scope || "captura";
+      if (bearer && user && need !== "any" && !user.scopes?.includes(need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
       return await r.handler({ req, url, params, user: user as User, defer });
     }
     throw new ApiError(404, "Rota não encontrada.");

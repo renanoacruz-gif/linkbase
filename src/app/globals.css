@@ -391,6 +391,11 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .cap-shots img { width: 100%; aspect-ratio: 16/10; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--hair); display: block; transition: border-color .15s }
 .cap-shots a:hover img, .cap-imgs a:hover img { border-color: var(--hl) }
 .cap-quote { margin: 0; padding: 8px 12px; border-left: 2px solid var(--hl); background: var(--sunken); border-radius: 0 8px 8px 0; font-size: 14px }
+.ass-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px }
+.ass-imgs figure { margin: 0 }
+.ass-imgs img { width: 100%; height: auto; max-height: 360px; object-fit: contain; border-radius: 10px; border: 1px solid var(--hair); background: var(--sunken); display: block; transition: border-color .15s }
+.ass-imgs a:hover img { border-color: var(--hl) }
+.ass-imgs figcaption { margin-top: 6px; font-size: 13.5px }
 .cap-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px }
 .cap-imgs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--hair-2); display: block; background: var(--sunken) }
 .cap-code { position: relative; margin-top: 8px }

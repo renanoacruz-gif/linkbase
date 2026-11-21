@@ -6,7 +6,7 @@ import { syncDown, flushOutbox, outboxCount } from "@/client/sync";
 import { Icon } from "@/components/icons";
 import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
-import { ExtensionTokens } from "@/components/ExtensionTokens";
+import { ExtensionTokens, AssistantTokenMaker } from "@/components/ExtensionTokens";
 import Link from "next/link";
 
 type Settings = {
@@ -22,6 +22,7 @@ const KINDS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic 
 const SECTIONS = [["aparencia", "Aparência"], ["processamento", "Processamento"], ["ia", "Inteligência artificial"], ["integracoes", "Integrações e celular"], ["dados", "Importação, exportação e backup"], ["privacidade", "Privacidade"], ["notificacoes", "Notificações"], ["conta", "Conta"], ["sobre", "Sincronização e sobre"]];
 
 export default function SettingsPage() {
+  const [tk, setTk] = useState(0);
   const { data, setData } = useApi<{ settings: Settings; push: { enabled: boolean; publicKey: string | null }; github: { token: boolean } }>("settings");
   const s = data?.settings;
   const save = async (patch: Record<string, unknown>) => {
@@ -76,7 +77,9 @@ export default function SettingsPage() {
           <InstallAndShare />
           <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Extensão do navegador</b><span>Chrome e Edge no computador: salva a aba atual com texto, metadados, trechos e print, inclusive páginas com login.</span></div>
             <Link className="btn sm" href="/extensao"><Icon name="puzzle" /> Instalar e conectar</Link>
-            <div style={{ width: "100%" }}><ExtensionTokens /></div></div>
+            <div style={{ width: "100%" }}><ExtensionTokens reloadKey={tk} /></div></div>
+          <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Assistente externo (análises e imagens)</b><span>Token só para gravar análises e imagens nos seus registros e salvar links. Não exclui nada, não muda configurações e não enxerga outras contas. Para liberar em um token existente, use “Permitir análises” na lista acima.</span></div>
+            <AssistantTokenMaker onCreated={() => setTk((x) => x + 1)} /></div>
         </Section>
 
         <Section id="dados" title="Importação, exportação e backup"><Backup /></Section>

@@ -35,7 +35,10 @@ export function sessionCookie(token: string, secure: boolean) {
 }
 export const clearCookie = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-export type User = { id: string; email: string; name: string | null };
+export type User = { id: string; email: string; name: string | null; scopes?: string[] };
+export const TOKEN_SCOPES = ["captura", "analise"] as const;
+export type TokenScope = (typeof TOKEN_SCOPES)[number];
+export const parseScopes = (s: string | null | undefined) => (s || "captura").split(",").map((x) => x.trim()).filter((x): x is TokenScope => (TOKEN_SCOPES as readonly string[]).includes(x));
 
 export async function userFromToken(token: string | undefined): Promise<User | null> {
   if (!token) return null;
@@ -48,20 +51,20 @@ export async function userFromToken(token: string | undefined): Promise<User | n
 }
 
 // Tokens da extensão: prefixo lbx_, guardados só como sha256, revogáveis em Configurações.
-export async function createApiToken(userId: string, name: string) {
+export async function createApiToken(userId: string, name: string, scopes: TokenScope[] = ["captura"]) {
   const token = "lbx_" + randomBytes(32).toString("base64url");
-  const [row] = await sql`insert into api_tokens (user_id, name, token_hash) values (${userId}, ${name.slice(0, 120)}, ${sha(token)}) returning id, name, created_at`;
-  return { token, ...row };
+  const [row] = await sql`insert into api_tokens (user_id, name, token_hash, scope) values (${userId}, ${name.slice(0, 120)}, ${sha(token)}, ${scopes.join(",")}) returning id, name, scope, created_at`;
+  return { token, ...row, scopes };
 }
 
 export async function userFromApiToken(token: string | undefined): Promise<User | null> {
   if (!token || !token.startsWith("lbx_") || token.length > 100) return null;
   const [row] = await sql`
-    select u.id, u.email, u.name, t.id as token_id, t.last_used_at from api_tokens t join users u on u.id = t.user_id
+    select u.id, u.email, u.name, t.id as token_id, t.last_used_at, t.scope from api_tokens t join users u on u.id = t.user_id
     where t.token_hash = ${sha(token)} and t.revoked_at is null`;
   if (!row) return null;
   if (!row.last_used_at || Date.now() - new Date(row.last_used_at).getTime() > 300_000) await sql`update api_tokens set last_used_at = now() where id = ${row.token_id}`;
-  return { id: row.id, email: row.email, name: row.name };
+  return { id: row.id, email: row.email, name: row.name, scopes: parseScopes(row.scope) };
 }
 
 export async function destroySession(token: string | undefined) {

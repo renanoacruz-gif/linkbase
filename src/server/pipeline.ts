@@ -318,7 +318,8 @@ export async function analyzeItem(userId: string, itemId: string, captured?: Cap
   }
 
   // Respeita campos editados manualmente
-  const edited = new Set<string>(item.details?.user_edited || []);
+  // Campos editados à mão e campos gravados pelo assistente não são sobrescritos pela reanálise.
+  const edited = new Set<string>([...(item.details?.user_edited || []), ...(item.details?.assistant?.fields || [])]);
   for (const k of edited) delete out[k];
   if (item.title) delete out.title; // título existente (importado ou editado) é preservado
 
@@ -336,8 +337,8 @@ export async function analyzeItem(userId: string, itemId: string, captured?: Cap
     final_url: finalUrl,
     content_text: text ? text.slice(0, 60000) : item.content_text,
     content_hash: hash,
-    analysis_status: partial ? "parcial" : "concluido",
-    analysis_source: source,
+    analysis_status: item.details?.assistant ? (item.details.assistant.status === "parcial" ? "parcial" : "concluido") : partial ? "parcial" : "concluido",
+    analysis_source: item.details?.assistant ? "assistente" : source,
     analysis_error: null,
     analyzed_at: new Date(),
     last_checked_at: new Date(),

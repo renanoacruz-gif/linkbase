@@ -37,6 +37,16 @@ npm run test:e2e                                      # CHROME_PATH=… se neces
 
 Resultado da última execução: **18/18 aprovados**.
 
+## API do assistente (Playwright, `tests/assistant-api.spec.ts`)
+
+Rode num banco limpo e com `ALLOW_SIGNUP=true` (cria duas contas para testar o isolamento):
+
+```bash
+BASE_URL=http://127.0.0.1:3000 npx playwright test tests/assistant-api.spec.ts
+```
+
+11 fluxos: permissão `analise` (403 sem ela, token não se promove, token na URL recusado), criação com análise e URL preservada, duplicata, imagens (multipart/JSON, validação de conteúdo e tamanho, sem duplicar), atualização pelo ID preservando edições manuais e notas, estado completa × parcial, registro já capturado enriquecido sem cópia, isolamento entre contas, sem exclusão pelo token e ficha exibindo análise e imagens (1280 e 390 px). Documentação: `docs/API-ASSISTENTE.md`.
+
 ## Segurança (manual, servidor sem a variável de teste)
 
 | Verificação | Resultado |
