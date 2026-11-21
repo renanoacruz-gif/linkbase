@@ -57,6 +57,12 @@ export function assertSafeUrl(raw: string): URL {
   return u;
 }
 
+// fetch com a mesma proteção de rede (bloqueia IPs internos na conexão e não segue redirecionamentos). Usado nas chamadas a provedores de IA.
+export function guardedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) {
+  assertSafeUrl(url);
+  return ufetch(url, { ...init, redirect: "error", dispatcher: agent } as never);
+}
+
 type LookupCb = (err: NodeJS.ErrnoException | null, address?: string | dns.LookupAddress[], family?: number) => void;
 function safeLookup(hostname: string, options: dns.LookupOptions, cb: LookupCb) {
   dns.lookup(hostname, { all: true, family: options?.family ?? 0 }, (err, addrs) => {

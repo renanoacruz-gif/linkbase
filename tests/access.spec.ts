@@ -107,3 +107,36 @@ test("6. página de termos e privacidade é pública", async () => {
   expect(r.status()).toBe(200);
   expect(await r.text()).toContain("Política de Privacidade");
 });
+
+test("7. IA: sem cota compartilhada; cada conta usa a própria chave; servidor local só para o administrador", async () => {
+  const i = await (await admin.post("/api/admin/invites", { data: {} })).json();
+  const u = await client();
+  expect((await u.post("/api/auth/register", { data: { email: "ia@exemplo.com", password: "senha-forte-123", invite: i.token } })).status()).toBe(201);
+  // conta nova: nenhum provedor herdado, IA desligada
+  expect((await (await u.get("/api/ai/providers")).json()).providers).toHaveLength(0);
+  expect((await (await u.get("/api/settings")).json()).settings.ai.enabled).toBe(false);
+  // não vê nem altera os provedores do administrador
+  const mine = await (await admin.post("/api/ai/providers", { data: { kind: "ollama", base_url: "http://127.0.0.1:11434" } })).json();
+  expect(mine.provider.base_url).toBe("http://127.0.0.1:11434");
+  expect((await (await u.get("/api/ai/providers")).json()).providers).toHaveLength(0);
+  expect((await u.patch(`/api/ai/providers/${mine.provider.id}`, { data: { enabled: false } })).status()).toBe(404);
+  expect((await u.post(`/api/ai/providers/${mine.provider.id}/test`)).status()).toBe(404);
+  // restrições para contas comuns
+  expect((await u.post("/api/ai/providers", { data: { kind: "ollama" } })).status()).toBe(403);
+  expect((await u.post("/api/ai/providers", { data: { kind: "compatible", base_url: "http://127.0.0.1:5432/v1" } })).status()).toBe(400);
+  expect((await u.post("/api/ai/providers", { data: { kind: "compatible", base_url: "https://10.0.0.5/v1" } })).status()).toBe(400);
+  expect((await u.post("/api/ai/providers", { data: { kind: "compatible", base_url: "https://localhost/v1" } })).status()).toBe(400);
+  expect((await u.post("/api/ai/providers", { data: { kind: "compatible", base_url: "http://api.exemplo.com/v1" } })).status()).toBe(400);
+  // provedor oficial com chave própria: URL base livre é ignorada
+  const own = await u.post("/api/ai/providers", { data: { kind: "openai", api_key: "sk-teste-propria", base_url: "https://evil.example.com/v1" } });
+  expect(own.status()).toBe(201);
+  const op = (await own.json()).provider;
+  expect(op.base_url).toBeNull();
+  expect(op.has_key).toBe(true);
+  expect(JSON.stringify(op)).not.toContain("sk-teste-propria");
+  const patched = await u.patch(`/api/ai/providers/${op.id}`, { data: { base_url: "http://127.0.0.1:11434" } });
+  expect((await patched.json()).provider.base_url).toBeNull();
+  // API compatível em https público é aceita
+  expect((await u.post("/api/ai/providers", { data: { kind: "compatible", base_url: "https://api.exemplo.com/v1" } })).status()).toBe(201);
+  await admin.delete(`/api/ai/providers/${mine.provider.id}`);
+});

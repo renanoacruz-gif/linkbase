@@ -12,6 +12,10 @@ Contas novas começam 100% vazias (sem projetos, itens ou exemplos) e abrem na t
 - **Termos e Privacidade:** página pública em `/privacidade`, ligada ao login, ao cadastro e a Configurações → Privacidade.
 - O administrador vê só quem tem conta e quantos itens cada um guardou, nunca o conteúdo das bibliotecas.
 
+## IA: chave própria
+
+Não existe cota ou chave de IA compartilhada. Cada conta que quiser IA cadastra o próprio provedor e a própria chave em Configurações → Inteligência artificial; o custo é cobrado pelo provedor na conta de quem cadastrou, e os limites diários/mensais são por conta. Contas comuns usam os hosts oficiais (OpenAI, Anthropic, Gemini, Groq) ou uma API compatível em https público; servidor local (Ollama) e URLs livres são exclusivos do administrador. As chamadas de IA passam pela proteção contra acesso a redes internas.
+
 ## Navegação
 
 | Dispositivo | Navegação |

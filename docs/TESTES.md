@@ -68,3 +68,5 @@ Falha encontrada e corrigida durante os testes: comparação de faixas IPv4 com 
 Requer banco novo e `ALLOW_SIGNUP=false`: cadastro sem convite recusado; convite de uso único, reservado a um e-mail, revogável; conta convidada nasce vazia e não administra; redefinição por link de uso único que encerra as sessões antigas; “esqueci minha senha” sem provedor de e-mail responde igual para contas existentes e inexistentes.
 
 Também em `tests/access.spec.ts`: exclusão de conta (exige senha e confirmação, bloqueia o administrador, apaga tudo e encerra a sessão) e página `/privacidade` pública.
+
+Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolados por conta, Ollama/URL local só para o administrador, URL base livre ignorada em provedores oficiais.

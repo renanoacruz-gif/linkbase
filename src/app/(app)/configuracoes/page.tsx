@@ -60,7 +60,7 @@ export default function SettingsPage() {
         </Section>
 
         <Section id="ia" title="Inteligência artificial">
-          <div className="notice" style={{ marginBottom: 8 }}><Icon name="info" /><div>O LinkBase funciona como biblioteca completa sem nenhuma chave. Com IA, os resumos ficam mais ricos, o assistente redige respostas e a busca passa a entender significado. Nenhuma chamada paga acontece sem você ativar e configurar.</div></div>
+          <div className="notice" style={{ marginBottom: 8 }}><Icon name="info" /><div>O LinkBase funciona como biblioteca completa sem nenhuma chave. Com IA, os resumos ficam mais ricos, o assistente redige respostas e a busca passa a entender significado. Nenhuma chamada paga acontece sem você ativar e configurar. Não existe cota de IA compartilhada: cada conta usa a própria chave de API, e o custo é cobrado pelo provedor na conta de quem cadastrou a chave.</div></div>
           <Row title="Usar IA" sub="Interruptor geral." on={s.ai.enabled} set={(v) => save({ ai: { enabled: v } })} />
           <Row title="Na análise automática de novos links" sub="Desligado: a IA só é usada quando você pede (“Analisar com IA” na ficha)." on={s.ai.useInAutoProcessing} set={(v) => save({ ai: { useInAutoProcessing: v } })} disabled={!s.ai.enabled} />
           <Row title="No assistente" on={s.ai.useInAssistant} set={(v) => save({ ai: { useInAssistant: v } })} disabled={!s.ai.enabled} />
@@ -120,6 +120,7 @@ function Usage() {
 
 function Providers({ prices, onPrice }: { prices: Record<string, { input: number; output: number }>; onPrice: (id: string, p: { input: number; output: number }) => void }) {
   const { data, reload } = useApi<{ providers: Provider[] }>("ai/providers");
+  const { data: me } = useApi<{ admin: boolean }>("auth/me");
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [models, setModels] = useState<Record<string, string[]>>({});
   const add = async () => {
@@ -154,7 +155,7 @@ function Providers({ prices, onPrice }: { prices: Record<string, { input: number
       {form && (
         <Dialog title="Adicionar provedor de IA" onClose={() => setForm(null)} footer={<><button className="btn" onClick={() => setForm(null)}>Cancelar</button><button className="btn primary" onClick={add}>Adicionar</button></>}>
           <div className="stack">
-            <label className="field"><span>Provedor</span><select className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="field"><span>Provedor</span><select className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{Object.entries(KINDS).filter(([k]) => k !== "ollama" || me?.admin).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             {form.kind !== "ollama" && <label className="field"><span>Chave de API{form.kind === "compatible" ? " (opcional)" : ""}</span><input className="input" type="password" autoComplete="off" value={form.api_key || ""} onChange={(e) => setForm({ ...form, api_key: e.target.value })} /><span className="hint">Guardada cifrada (AES-256-GCM) e nunca devolvida ao navegador.</span></label>}
             {(form.kind === "ollama" || form.kind === "compatible") && <label className="field"><span>URL base</span><input className="input" placeholder={form.kind === "ollama" ? "http://127.0.0.1:11434" : "https://…/v1"} value={form.base_url || ""} onChange={(e) => setForm({ ...form, base_url: e.target.value })} /></label>}
             <div className="form-grid">

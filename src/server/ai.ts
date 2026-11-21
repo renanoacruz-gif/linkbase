@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { sql } from "./db";
 import { decrypt } from "./auth";
 import { getSettings } from "./settings";
+import { guardedFetch } from "./fetcher";
 import { CATEGORIES, CONTENT_TYPES, PRICING } from "@/lib/taxonomy";
 
 export type Provider = {
@@ -34,11 +35,16 @@ export async function providers(userId: string): Promise<Provider[]> {
 const isLocal = (p: Provider) => p.kind === "ollama" || /^(https?:\/\/)?(localhost|127\.0\.0\.1)/.test(p.base_url || "");
 const base = (p: Provider) => (p.base_url || PROVIDER_DEFAULTS[p.kind].base).replace(/\/+$/, "");
 
+// Provedores só chegam a endereços públicos. Exceção: Ollama/servidor local, que só o administrador consegue cadastrar.
+const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i;
+const xfetch = (url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) =>
+  LOOPBACK.test(url) ? fetch(url, init) : (guardedFetch(url, init) as unknown as Promise<Response>);
+
 async function post(url: string, body: unknown, headers: Record<string, string>, timeout = 60000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
+    const res = await xfetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
     const text = await res.text();
     if (!res.ok) throw new Error(`${res.status}: ${text.slice(0, 300)}`);
     return JSON.parse(text);
@@ -48,7 +54,7 @@ async function post(url: string, body: unknown, headers: Record<string, string>,
 }
 
 async function get(url: string, headers: Record<string, string>) {
-  const res = await fetch(url, { headers });
+  const res = await xfetch(url, { headers, signal: AbortSignal.timeout(20000) });
   const text = await res.text();
   if (!res.ok) throw new Error(`${res.status}: ${text.slice(0, 300)}`);
   return JSON.parse(text);

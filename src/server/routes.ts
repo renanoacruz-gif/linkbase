@@ -1,5 +1,6 @@
 import { sql, ensureMigrated } from "./db";
 import { ApiError, json, readJson, v } from "./http";
+import { assertSafeUrl } from "./fetcher";
 import { newToken, sha, isAdmin, requireAdmin, emailEnabled, sendEmail } from "./access";
 import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, parseScopes, TOKEN_SCOPES, SESSION_COOKIE, type User, type TokenScope } from "./auth";
 import { applyAnalysis, createWithAnalysis, readAnalysis, addImage, listImages, updateImage, readImage, removeImage, parseAnalysis, parseSubmitted, parseImageMeta, LIMITS as ANALYSIS_LIMITS } from "./analysis";
@@ -879,6 +880,20 @@ on("POST", "sync/push", async (ctx) => {
 on("GET", "settings", async (ctx) => json({ settings: await getSettings(ctx.user.id), push: { enabled: pushEnabled(), publicKey: process.env.VAPID_PUBLIC_KEY || null }, github: { token: !!process.env.GITHUB_TOKEN } }));
 on("PATCH", "settings", async (ctx) => json({ settings: await saveSettings(ctx.user.id, await readJson(ctx.req)) }));
 
+// Cada conta usa a própria chave de IA. Só o administrador pode apontar para servidor local/URL livre;
+// as demais contas ficam restritas aos hosts oficiais ou a uma API compatível em https público.
+async function providerBaseUrl(user: User, kind: Provider["kind"], baseUrl: string | null): Promise<string | null> {
+  if (await isAdmin(user)) return baseUrl;
+  if (kind === "ollama") throw new ApiError(403, "Servidor local (Ollama) é exclusivo do administrador. Use um provedor com a sua própria chave de API.");
+  if (kind !== "compatible") return null;
+  if (!baseUrl) return null;
+  try {
+    if (assertSafeUrl(baseUrl).protocol !== "https:") throw new Error("https");
+  } catch {
+    throw new ApiError(400, "URL base inválida: use um endereço https público.");
+  }
+  return baseUrl;
+}
 const maskProvider = (p: Provider & { api_key_enc: string | null }) => ({ ...p, api_key_enc: undefined, has_key: !!p.api_key_enc });
 
 on("GET", "ai/providers", async (ctx) =>
@@ -887,8 +902,9 @@ on("POST", "ai/providers", async (ctx) => {
   const b = await readJson(ctx.req);
   const kind = v.oneOf<Provider["kind"]>(b.kind, PROVIDER_DEFAULTS, "Provedor");
   if (!kind) throw new ApiError(400, "Escolha o provedor.");
-  const baseUrl = v.str(b.base_url, 300);
-  if (baseUrl && !/^https?:\/\//.test(baseUrl)) throw new ApiError(400, "URL base deve começar com http:// ou https://.");
+  const rawBase = v.str(b.base_url, 300);
+  if (rawBase && !/^https?:\/\//.test(rawBase)) throw new ApiError(400, "URL base deve começar com http:// ou https://.");
+  const baseUrl = await providerBaseUrl(ctx.user, kind, rawBase);
   if (kind === "compatible" && !baseUrl) throw new ApiError(400, "Informe a URL base da API compatível.");
   const key = v.str(b.api_key, 500, "Chave");
   if (PROVIDER_DEFAULTS[kind].needsKey && !key) throw new ApiError(400, "Informe a chave de API.");
@@ -899,7 +915,14 @@ on("POST", "ai/providers", async (ctx) => {
 on("PATCH", "ai/providers/:id", async (ctx) => {
   const b = await readJson(ctx.req);
   const set: Record<string, unknown> = {};
-  for (const k of ["label", "base_url", "model", "embed_model"]) if (k in b) set[k] = v.str(b[k], 300);
+  for (const k of ["label", "model", "embed_model"]) if (k in b) set[k] = v.str(b[k], 300);
+  if ("base_url" in b) {
+    const [cur] = await sql`select kind from ai_providers where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id}`;
+    if (!cur) throw new ApiError(404, "Provedor não encontrado.");
+    const raw = v.str(b.base_url, 300);
+    if (raw && !/^https?:\/\//.test(raw)) throw new ApiError(400, "URL base deve começar com http:// ou https://.");
+    set.base_url = await providerBaseUrl(ctx.user, cur.kind as Provider["kind"], raw);
+  }
   if ("enabled" in b) set.enabled = !!b.enabled;
   if ("priority" in b) set.priority = Number(b.priority) || 0;
   if (b.api_key) set.api_key_enc = encrypt(v.req(b.api_key, 500, "Chave"));
