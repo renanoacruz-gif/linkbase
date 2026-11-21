@@ -105,7 +105,10 @@ test("5. exclusão de conta: exige senha e confirmação, bloqueia o administrad
 test("6. página de termos e privacidade é pública", async () => {
   const r = await (await client()).get("/privacidade", { maxRedirects: 0 });
   expect(r.status()).toBe(200);
-  expect(await r.text()).toContain("Política de Privacidade");
+  const html = await r.text();
+  expect(html).toContain("Política de Privacidade");
+  // exigências da loja de extensões: o que sai do navegador, destino, permissões e selo opcional
+  for (const t of ["Extensão do navegador", "Selo “já salvo”", "Permissões que a extensão pede", "não carrega nem executa código remoto", "Não enviamos mensagens de marketing"]) expect(html, t).toContain(t);
 });
 
 test("7. IA: sem cota compartilhada; cada conta usa a própria chave; servidor local só para o administrador", async () => {

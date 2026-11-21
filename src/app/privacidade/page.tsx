@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Termos e Privacidade — LinkBase" };
+export const dynamic = "force-dynamic"; // lê SUPPORT_EMAIL em tempo de execução
 
 const H = ({ id, children }: { id?: string; children: React.ReactNode }) => <h2 id={id} style={{ font: "600 22px/1.2 var(--f-head)", margin: "36px 0 10px", scrollMarginTop: 24 }}>{children}</h2>;
 const H3 = ({ children }: { children: React.ReactNode }) => <h3 style={{ font: "600 16px/1.3 var(--f-head)", margin: "22px 0 6px" }}>{children}</h3>;
@@ -10,17 +11,18 @@ const P = ({ children }: { children: React.ReactNode }) => <p style={{ margin: "
 const UL = ({ children }: { children: React.ReactNode }) => <ul style={{ margin: "0 0 10px", paddingLeft: 20, color: "var(--ink-2)", maxWidth: "72ch", display: "grid", gap: 4 }}>{children}</ul>;
 
 export default function PrivacyPage() {
+  const support = (process.env.SUPPORT_EMAIL || "").trim();
   return (
     <div className="content" style={{ maxWidth: 860, paddingTop: 36 }}>
       <Link href="/" className="brand" aria-label="LinkBase — voltar" style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 24 }}>
         <Logo size={28} /> <b style={{ font: "600 18px var(--f-head)" }}>LinkBase</b>
       </Link>
       <h1 style={{ font: "600 clamp(28px,3.4vw,40px)/1.05 var(--f-head)", margin: 0 }}>Termos de Uso e Política de Privacidade</h1>
-      <p className="muted" style={{ margin: "8px 0 0" }}>Versão de 21/11/2026. Este texto descreve como o LinkBase funciona tecnicamente e não substitui orientação jurídica.</p>
-      <nav className="chips" style={{ margin: "18px 0 0" }} aria-label="Seções"><a className="chip" href="#termos">Termos de Uso</a><a className="chip" href="#privacidade">Política de Privacidade</a><a className="chip" href="#direitos">Seus direitos</a></nav>
+      <p className="muted" style={{ margin: "8px 0 0" }}>Versão de 21/11/2026 (inclui a extensão do navegador). Este texto descreve como o LinkBase funciona tecnicamente e não substitui orientação jurídica.</p>
+      <nav className="chips" style={{ margin: "18px 0 0" }} aria-label="Seções"><a className="chip" href="#termos">Termos de Uso</a><a className="chip" href="#privacidade">Política de Privacidade</a><a className="chip" href="#extensao">Extensão do navegador</a><a className="chip" href="#direitos">Seus direitos</a></nav>
 
       <H id="termos">Termos de Uso</H>
-      <P>O LinkBase é uma biblioteca pessoal para guardar, organizar e reencontrar links, notas, documentos, prompts e referências. O acesso é por convite do administrador da instalação.</P>
+      <P>O LinkBase é uma biblioteca pessoal para guardar, organizar e reencontrar links, notas, documentos, prompts e referências. O cadastro é por convite do administrador ou aberto ao público, conforme a instalação; no cadastro aberto é preciso confirmar o e-mail.</P>
       <UL>
         <li><b>Sua conta é pessoal.</b> Guarde sua senha e não compartilhe seu acesso. Links de convite e de redefinição de senha são de uso único e dão acesso: envie-os somente à pessoa certa.</li>
         <li><b>O conteúdo é seu.</b> Você é responsável pelo que salva e deve ter o direito de guardar e usar esse material. Não use o LinkBase para armazenar conteúdo ilegal ou que viole direitos de terceiros.</li>
@@ -28,13 +30,14 @@ export default function PrivacyPage() {
         <li><b>Uso do serviço.</b> Não tente acessar dados de outras contas, sobrecarregar o servidor ou burlar os limites de uso. O administrador pode suspender contas que façam isso.</li>
         <li><b>Disponibilidade.</b> O serviço é oferecido como está, em infraestrutura de plano gratuito, sem garantia de disponibilidade contínua. Exporte seus dados periodicamente em Configurações → Importação, exportação e backup.</li>
         <li><b>Resumos e classificações</b> são gerados automaticamente (por regras e, se você ativar, por IA) e podem conter erros. Confira a fonte original antes de decidir com base neles.</li>
+        <li><b>Planos e limites.</b> O plano Grátis tem limites de uso (itens, armazenamento e capturas completas pela extensão). Ao atingir um limite, novos itens são bloqueados, mas nada do que você já guardou é apagado, e leitura, busca, edição e exportação continuam funcionando.</li>
         <li><b>Encerramento.</b> Você pode excluir sua conta a qualquer momento em Configurações → Conta.</li>
       </UL>
 
       <H id="privacidade">Política de Privacidade</H>
       <H3>Quais dados guardamos</H3>
       <UL>
-        <li><b>Cadastro:</b> e-mail, nome (opcional) e a senha, guardada apenas como hash (nunca em texto).</li>
+        <li><b>Cadastro:</b> e-mail, nome (opcional) e a senha, guardada apenas como hash (nunca em texto). Contas abertas que nunca confirmam o e-mail são removidas após 7 dias.</li>
         <li><b>Sua biblioteca:</b> endereços salvos, títulos, resumos, texto lido das páginas, notas, tags, projetos, coleções, prompts, histórico de alterações e as conversas com o assistente.</li>
         <li><b>Arquivos</b> que você enviar (PDFs e documentos) e o texto extraído deles. Ficam privados por padrão.</li>
         <li><b>Capturas pela extensão do navegador</b>, somente quando você aciona o salvamento: texto legível da página, dados estruturados, trecho selecionado, imagens, vídeos, código e, se você permitir, uma captura de tela. A extensão não envia valores de formulários, campos ocultos, tokens nem scripts, e respeita sua lista de domínios excluídos.</li>
@@ -55,7 +58,7 @@ export default function PrivacyPage() {
         <li><b>Ícones dos sites:</b> seu navegador carrega o ícone de cada site salvo diretamente do site de origem, sem enviar a página de origem (referrer).</li>
         <li><b>Fontes de texto:</b> o navegador carrega fontes do Google Fonts ao abrir o LinkBase.</li>
         <li><b>Provedores de IA (opcional):</b> só se você ativar e cadastrar a sua chave. Nesse caso, trechos do conteúdo podem ser enviados ao provedor escolhido. Conteúdo marcado como privado não é enviado a provedores externos, a menos que você permita expressamente em Configurações → Privacidade.</li>
-        <li><b>E-mail (opcional):</b> se o administrador ativar o envio de e-mails, o endereço informado em “Esqueci minha senha” é usado para enviar o link de redefinição pelo provedor de e-mail configurado.</li>
+        <li><b>E-mail (opcional):</b> se o administrador ativar o envio de e-mails, o endereço informado no cadastro e em “Esqueci minha senha” é usado apenas para enviar o link de confirmação ou de redefinição, pelo provedor de e-mail configurado (Resend). Não enviamos mensagens de marketing.</li>
       </UL>
       <H3>Cookies e armazenamento no dispositivo</H3>
       <P>Usamos um cookie de sessão necessário ao login. Para funcionar offline, o LinkBase guarda cópias da sua biblioteca no armazenamento do navegador e no cache do aplicativo. Não usamos cookies de publicidade nem de rastreamento.</P>
@@ -64,6 +67,29 @@ export default function PrivacyPage() {
       <H3>Por quanto tempo guardamos</H3>
       <P>Enquanto sua conta existir. Itens excluídos ficam na Lixeira até você removê-los. Ao excluir a conta, a biblioteca e os dados associados são apagados do banco de dados na hora; cópias de segurança mantidas pelos provedores de hospedagem podem persistir por um curto período até serem renovadas.</P>
 
+      <H id="extensao">Extensão do navegador (Chrome)</H>
+      <P>A extensão “LinkBase — Salvar no cofre” é opcional e só funciona depois de conectada à sua conta. Seu código está todo dentro do pacote publicado: ela não carrega nem executa código remoto.</P>
+      <H3>O que sai do seu navegador, e quando</H3>
+      <UL>
+        <li><b>Ao salvar (por você):</b> clicar no ícone, usar o atalho ou o menu de contexto envia ao seu LinkBase o endereço da página, o título, o texto legível, metadados e dados estruturados, o trecho selecionado, endereços de imagens, vídeos e blocos de código e, só se você marcar, uma captura de tela. Nada é lido de uma página antes dessa ação.</li>
+        <li><b>Nunca enviados:</b> valores de formulários, campos ocultos, tokens, senhas, scripts, cookies e dados de outros sites abertos. Domínios da sua lista de exclusão não são lidos nem consultados.</li>
+        <li><b>Selo “já salvo” (opcional, desligado por padrão):</b> se você ligá-lo nas opções e conceder a permissão de ver as abas, o endereço de cada página que você abrir é consultado no seu LinkBase para saber se ela já está salva. Isso é um histórico de navegação em potencial: por isso fica desligado, pode ser desligado a qualquer momento e respeita a lista de exclusão. O resultado fica apenas na memória da sessão do navegador (30 minutos) e o servidor não guarda essas consultas.</li>
+        <li><b>Fila offline:</b> sem conexão, a captura fica guardada no navegador e é reenviada automaticamente (verificação a cada 5 minutos).</li>
+      </UL>
+      <H3>Para onde vai</H3>
+      <P>Somente para o servidor do LinkBase ao qual você conectou a extensão (por padrão, linkbaseapp.netlify.app), com HTTPS e um token próprio, que você revoga a qualquer momento em Configurações. Os dados não vão a anunciantes, corretores de dados ou terceiros, não são vendidos, não são usados para publicidade, crédito ou perfilamento e não são lidos por pessoas, exceto com o seu consentimento (por exemplo, suporte que você pedir), para segurança e combate a abuso ou por obrigação legal. Eles são usados exclusivamente para entregar as funções que você usa na extensão.</P>
+      <H3>Permissões que a extensão pede, e por quê</H3>
+      <UL>
+        <li><b>activeTab e scripting:</b> ler a aba atual somente quando você aciona o salvamento.</li>
+        <li><b>storage e unlimitedStorage:</b> guardar suas opções, o token e a fila offline no navegador.</li>
+        <li><b>contextMenus:</b> o item “Salvar no LinkBase” no clique direito.</li>
+        <li><b>sidePanel:</b> o painel lateral para buscar na biblioteca.</li>
+        <li><b>alarms:</b> reenviar a fila offline a cada 5 minutos.</li>
+        <li><b>Acesso ao servidor do LinkBase:</b> falar com a sua conta.</li>
+        <li><b>Opcionais, pedidas só quando você usa a função:</b> ver as abas (selo “já salvo” e “Salvar todas as abas desta janela”, recurso do plano Pro) e ler o conteúdo incorporado de outros domínios dentro da página (quando você clica em “Ler conteúdo incorporado”, só para os domínios listados no pedido).</li>
+      </UL>
+      <P>Para parar: desconecte em Configurações → Integrações (revoga o token), remova a extensão no Chrome e, se quiser, exclua a conta. Capturas já salvas ficam na sua biblioteca até você apagá-las.</P>
+
       <H id="direitos">Seus direitos</H>
       <P>Nos termos da Lei Geral de Proteção de Dados (LGPD), você pode a qualquer momento:</P>
       <UL>
@@ -71,7 +97,7 @@ export default function PrivacyPage() {
         <li><b>Corrigir:</b> editar suas fichas, anotações e seus dados de conta.</li>
         <li><b>Excluir:</b> apagar itens individualmente ou toda a conta em Configurações → Conta → Excluir conta.</li>
         <li><b>Revogar permissões:</b> desligar a IA, remover chaves, revogar a extensão e encerrar sessões.</li>
-        <li><b>Tirar dúvidas ou fazer pedidos</b> ao administrador que enviou o seu convite.</li>
+        <li><b>Tirar dúvidas ou fazer pedidos</b> {support ? <>por e-mail em <a href={`mailto:${support}`}>{support}</a>, ou ao administrador da instalação.</> : "ao administrador da instalação (quem enviou o seu convite)."}</li>
       </UL>
       <P>Esta política pode ser atualizada; a data da versão fica no topo desta página.</P>
       <p style={{ marginTop: 28 }}><Link className="btn" href="/">Voltar ao LinkBase</Link></p>
