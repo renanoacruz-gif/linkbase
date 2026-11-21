@@ -1,0 +1,104 @@
+:root {
+  color-scheme: dark;
+  --bg: #070708; --surface: #141617; --surface-2: #1A1D1E; --sunken: #0D0E0F; --hover: #1C1F20;
+  --ink: #FFFFFF; --ink-2: #D8E6DF; --muted: #8A918E; --hair: #252A27; --hair-2: #1C201E; --hair-3: #3A403D;
+  --hl: #C6FF00; --hl-h: #D8FF45; --on-hl: #070708; --accent-soft: rgba(198, 255, 0, .09);
+  --good: #3DBB7C; --warn: #FFCA58; --bad: #FF5C70; --warn-bg: rgba(255, 202, 88, .1); --bad-bg: rgba(255, 92, 112, .1);
+  --f-ui: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --f-label: "Lucida Grande", "Lucida Sans Unicode", "Lucida Sans", Geneva, Verdana, sans-serif;
+  --f-head: "Myriad Pro", "Myriad Set Pro", "Source Sans 3", "Segoe UI", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #F4F6F4; --surface: #FFFFFF; --surface-2: #F0F3F1; --sunken: #EAEEEB; --hover: #E9EDEA;
+    --ink: #0B0F0D; --ink-2: #27302B; --muted: #5C6561; --hair: #DCE2DE; --hair-2: #E8ECE9; --hair-3: #C4CCC7;
+    --hl: #135C3A; --hl-h: #1B7049; --on-hl: #FFFFFF; --accent-soft: rgba(19, 92, 58, .08);
+    --good: #1E7A4C; --warn: #8A5A00; --bad: #C62A40; --warn-bg: rgba(138, 90, 0, .09); --bad-bg: rgba(198, 42, 64, .08);
+  }
+}
+* { box-sizing: border-box }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--f-ui); -webkit-font-smoothing: antialiased }
+body.popup { width: 380px; min-height: 200px }
+button, input, select, textarea { font: inherit; color: inherit }
+a { color: var(--hl) }
+:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; border-radius: 6px }
+[hidden] { display: none !important }
+
+.bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--hair-2); position: sticky; top: 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); z-index: 2 }
+.bar b { font: 600 15px var(--f-head); letter-spacing: .01em }
+.bar .who { font: 11px var(--f-label); color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.spacer { flex: 1 }
+.icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; transition: background .15s, color .15s }
+.icon-btn:hover { background: var(--hover); color: var(--ink) }
+.icon-btn svg, .btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+
+main { padding: 14px 14px 16px }
+.card { display: grid; grid-template-columns: 28px 1fr; gap: 4px 10px; align-items: start; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hair) }
+.card .fav { width: 28px; height: 28px; border-radius: 7px; background: var(--sunken); border: 1px solid var(--hair-2); object-fit: contain; padding: 4px; grid-row: span 2 }
+.title-input { width: 100%; border: 0; background: transparent; font: 600 15px/1.3 var(--f-head); padding: 2px 4px; margin: -2px -4px; border-radius: 6px; resize: none; overflow: hidden; color: var(--ink) }
+.title-input:hover { background: var(--hover) }
+.title-input:focus { background: var(--sunken); outline: 1px solid var(--hair-3) }
+.domain { font: 11.5px var(--f-label); color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.seal { display: inline-flex; align-items: center; gap: 4px; font: 10px/1 var(--f-label); letter-spacing: .05em; text-transform: uppercase; padding: 4px 6px; border: 1px solid var(--hair-3); border-radius: 5px; color: var(--muted); white-space: nowrap }
+.seal.lime { color: var(--hl); border-color: color-mix(in srgb, var(--hl) 45%, transparent) }
+.seal.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent) }
+
+.label { font: 11px var(--f-label); color: var(--muted); letter-spacing: .02em; margin: 14px 0 6px; display: block }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--hair); color: var(--ink-2); white-space: nowrap }
+.chip.off { color: var(--muted); border-style: dashed }
+.chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--hl); flex: none }
+.chip.off i { background: var(--hair-3) }
+button.chip { cursor: pointer; transition: border-color .15s }
+button.chip:hover { border-color: var(--hl) }
+.quote { margin: 10px 0 0; padding: 8px 10px; border-left: 2px solid var(--hl); background: var(--sunken); border-radius: 0 8px 8px 0; font-size: 13px; color: var(--ink-2); max-height: 88px; overflow: auto }
+
+.input, .select, .textarea { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--hair); background: var(--sunken); transition: border-color .15s }
+.input:hover, .select:hover, .textarea:hover { border-color: var(--hair-3) }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--hl) }
+.textarea { resize: vertical; min-height: 56px }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+
+.toggle { display: flex; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; user-select: none }
+.toggle .txt { flex: 1; display: grid; font-size: 13.5px }
+.toggle .txt span { font-size: 12px; color: var(--muted) }
+.switch { appearance: none; width: 36px; height: 22px; border-radius: 999px; background: var(--hair-3); position: relative; cursor: pointer; transition: background .2s var(--ease); flex: none; margin: 0 }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease) }
+.switch:checked { background: var(--hl) }
+.switch:checked::after { transform: translateX(14px); background: var(--on-hl) }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--hair-3); background: var(--surface); cursor: pointer; font-weight: 500; transition: background .15s, border-color .15s, transform .1s; text-decoration: none; color: var(--ink) }
+.btn:hover { background: var(--hover) }
+.btn:active { transform: scale(.98) }
+.btn.primary { background: var(--hl); border-color: var(--hl); color: var(--on-hl); font-weight: 600 }
+.btn.primary:hover { background: var(--hl-h) }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted) }
+.btn.ghost:hover { color: var(--ink); background: var(--hover) }
+.btn.block { width: 100% }
+.btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 8px }
+.btn:disabled { opacity: .55; cursor: default; transform: none }
+.actions { display: flex; gap: 8px; margin-top: 14px }
+.hint { font: 11px var(--f-label); color: var(--muted); text-align: center; margin-top: 8px }
+.foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hair-2) }
+
+.state { text-align: center; padding: 22px 8px 8px }
+.state .ic { width: 44px; height: 44px; border-radius: 12px; margin: 0 auto 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--hl) }
+.state .ic.warn { background: var(--warn-bg); color: var(--warn) }
+.state .ic.bad { background: var(--bad-bg); color: var(--bad) }
+.state .ic svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.state h1 { font: 600 17px var(--f-head); margin: 0 0 4px }
+.state p { color: var(--muted); margin: 0 auto; font-size: 13.5px; max-width: 300px }
+.state .sum { text-align: left; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--hair); font-size: 13px; color: var(--ink-2) }
+
+.skeleton { border-radius: 8px; background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: sh 1.2s infinite linear; height: 14px }
+@keyframes sh { to { background-position: -200% 0 } }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: rot .7s linear infinite }
+@keyframes rot { to { transform: rotate(360deg) } }
+.notice { display: flex; gap: 8px; padding: 9px 11px; border-radius: 10px; background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); font-size: 12.5px; margin-top: 10px; color: var(--ink-2) }
+.notice.info { background: var(--accent-soft); border-color: color-mix(in srgb, var(--hl) 25%, transparent) }
+.muted { color: var(--muted) }
+.num { font-variant-numeric: tabular-nums }
+
+@media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; animation: none !important } }

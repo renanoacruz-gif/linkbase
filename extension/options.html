@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Opções — LinkBase</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    .wrap { max-width: 640px; margin: 0 auto; padding: 32px 20px 60px }
+    h1 { font: 600 26px var(--f-head); margin: 0 0 4px }
+    .lead { color: var(--muted); margin: 0 0 26px }
+    .panel { border: 1px solid var(--hair); background: var(--surface); border-radius: 16px; padding: 6px 18px; margin-bottom: 18px }
+    .panel h2 { font: 600 15px var(--f-head); margin: 14px 0 4px }
+    .row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--hair-2) }
+    .row:first-of-type { border-top: 0 }
+    .row .txt { flex: 1; display: grid; gap: 2px }
+    .row .txt span { color: var(--muted); font-size: 13px }
+    .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px }
+    kbd { font: 12px var(--f-label); padding: 3px 7px; border: 1px solid var(--hair-3); border-bottom-width: 2px; border-radius: 6px; background: var(--sunken); white-space: nowrap }
+    .msg { font-size: 13px; margin-top: 6px }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>LinkBase no navegador</h1>
+    <p class="lead">A extensão lê a página aberta no seu navegador e salva no seu LinkBase. Nada é lido sem você pedir.</p>
+
+    <section class="panel">
+      <h2>Conta</h2>
+      <div class="row"><div class="txt"><b id="acc">—</b><span id="srv"></span></div><button class="btn" id="conn">Conectar</button></div>
+      <details class="row" style="display:block">
+        <summary class="muted" style="cursor:pointer;font-size:13px">Conectar com código (se a conexão automática não funcionar)</summary>
+        <p class="muted" style="font-size:13px">Em LinkBase → Extensão, gere um código e cole aqui.</p>
+        <div style="display:flex;gap:8px"><input class="input" id="code" placeholder="lbx_…" autocomplete="off" spellcheck="false"><button class="btn" id="useCode">Usar código</button></div>
+        <div class="msg" id="codeMsg" role="status"></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Privacidade</h2>
+      <div class="row" style="display:block">
+        <div class="txt"><b>Sites que nunca são lidos</b><span>Um domínio por linha (ex.: meubanco.com.br). Nesses sites a extensão só oferece salvar o endereço.</span></div>
+        <textarea class="textarea" id="blocked" rows="4" style="margin-top:8px" spellcheck="false"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn sm" id="saveBlocked">Salvar lista</button><span class="msg muted" id="blockedMsg" role="status"></span></div>
+      </div>
+      <label class="row toggle"><span class="txt"><b>Selo “já salvo” no ícone</b><span>Consulta o LinkBase ao trocar de aba para marcar páginas já salvas. Pede a permissão de ver as abas.</span></span><input type="checkbox" class="switch" id="badge"></label>
+    </section>
+
+    <section class="panel">
+      <h2>Fila e atalhos</h2>
+      <div class="row"><div class="txt"><b id="queue">Fila vazia</b><span>Páginas salvas sem conexão são enviadas automaticamente a cada 5 minutos.</span></div><button class="btn sm" id="flush">Enviar agora</button></div>
+      <div class="row" style="display:block">
+        <div class="keys">
+          <kbd>Alt + Shift + S</kbd><span>Abrir o salvamento com opções</span>
+          <kbd>Alt + Shift + L</kbd><span>Salvar a aba direto, sem abrir janela</span>
+          <kbd>Botão direito</kbd><span>Salvar página, trecho selecionado, link ou imagem</span>
+        </div>
+        <button class="btn ghost sm" id="shortcuts" style="margin-top:10px">Trocar atalhos</button>
+      </div>
+    </section>
+    <p class="muted" style="font-size:12.5px">Comandos, scripts e instaladores encontrados nas páginas nunca são executados. Valores de formulários, campos ocultos e scripts não são enviados.</p>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

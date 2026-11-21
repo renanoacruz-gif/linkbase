@@ -387,3 +387,29 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 @media (prefers-reduced-transparency: reduce) { .toolbar, .tabbar, .bulkbar, .composer, .graph-legend { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none } }
 @media (prefers-contrast: more) { :root { --muted: #B4BBB8; --hair: #4A524E } }
 @media print { .side, .toolbar, .tabbar, .fab { display: none } .app { display: block } }
+.cap-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px }
+.cap-shots img { width: 100%; aspect-ratio: 16/10; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--hair); display: block; transition: border-color .15s }
+.cap-shots a:hover img, .cap-imgs a:hover img { border-color: var(--hl) }
+.cap-quote { margin: 0; padding: 8px 12px; border-left: 2px solid var(--hl); background: var(--sunken); border-radius: 0 8px 8px 0; font-size: 14px }
+.cap-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px }
+.cap-imgs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--hair-2); display: block; background: var(--sunken) }
+.cap-code { position: relative; margin-top: 8px }
+.cap-code pre { margin: 0; padding: 12px 14px; padding-right: 92px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--hair-2); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; max-height: 260px; white-space: pre }
+.cap-code .btn { position: absolute; top: 6px; right: 6px }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 14px }
+.steps > li { padding: 16px 18px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--hair); transition: border-color .2s }
+.steps > li > p { margin: 6px 0 12px; font-size: 13.5px }
+.steps > li.done { border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)) }
+.steps-h { display: flex; align-items: center; gap: 10px; font-size: 15px }
+.steps-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 12px var(--f-brand); background: var(--sunken); border: 1px solid var(--hair-3); color: var(--muted); flex: none }
+.steps > li.done .steps-n { background: var(--hl); border-color: var(--hl); color: var(--on-accent) }
+.substeps { margin: 10px 0 8px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px }
+.substeps code, .code-box code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 6px; border-radius: 6px; background: var(--sunken); border: 1px solid var(--hair-2) }
+.code-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--sunken); border: 1px dashed var(--hair-3) }
+.code-box code { word-break: break-all; flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; color: var(--ink) }
+.ext-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px }
+.ext-item { display: flex; gap: 10px; align-items: flex-start }
+.ext-item svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--hl) }
+.ext-item b { display: block; font-weight: 500; font-size: 14px } .ext-item span { font-size: 13px; color: var(--muted) }
+.ext-keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; align-items: center }
+.notice kbd, .ext-keys kbd { margin-left: 0 }

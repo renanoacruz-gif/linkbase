@@ -6,6 +6,8 @@ import { syncDown, flushOutbox, outboxCount } from "@/client/sync";
 import { Icon } from "@/components/icons";
 import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
+import { ExtensionTokens } from "@/components/ExtensionTokens";
+import Link from "next/link";
 
 type Settings = {
   appearance: { theme: "dark" | "light" | "system" };
@@ -72,6 +74,9 @@ export default function SettingsPage() {
         <Section id="integracoes" title="Integrações e celular">
           <div className="setting"><div className="txt"><b>GitHub</b><span>{data?.github.token ? "Token configurado no servidor: até 5.000 consultas por hora." : "Sem token: 60 consultas por hora (suficiente para uso pessoal; importações grandes aguardam a liberação). Defina GITHUB_TOKEN no servidor para ampliar."}</span></div><span className={`seal ${data?.github.token ? "good" : ""}`}>{data?.github.token ? "Ativo" : "Público"}</span></div>
           <InstallAndShare />
+          <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Extensão do navegador</b><span>Chrome e Edge no computador: salva a aba atual com texto, metadados, trechos e print, inclusive páginas com login.</span></div>
+            <Link className="btn sm" href="/extensao"><Icon name="puzzle" /> Instalar e conectar</Link>
+            <div style={{ width: "100%" }}><ExtensionTokens /></div></div>
         </Section>
 
         <Section id="dados" title="Importação, exportação e backup"><Backup /></Section>

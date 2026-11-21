@@ -1,0 +1,2 @@
+// Gerado por scripts/build-extension.mjs a partir de src/lib/taxonomy.ts.
+export const CODES = {"ia":"IA","claude-code":"CC","skills-agentes":"SK","dev":"DV","github":"GH","apis":"AP","design":"UX","componentes":"CA","vibe-coding":"VC","saas":"SA","marketing":"MK","automacao":"AU","infra":"IN","open-source":"OS","cursos":"CU","seguranca":"SG","projetos-pessoais":"PP","financas":"FI","relacionamento":"RF","hardware":"HW","veiculos":"VE","viagens":"VI","emergencia":"EM","outros":"OU"};

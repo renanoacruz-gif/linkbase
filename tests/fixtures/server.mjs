@@ -32,6 +32,23 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   let body = "";
   for await (const c of req) body += c;
+  // Página de membros: o servidor (sem cookie) vê o login; o navegador do usuário (com cookie) vê o conteúdo.
+  if (p === "/members") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    if (!/(^|;\s*)member=1/.test(req.headers.cookie || "")) return res.end(page("Entrar — Clube Self-Hosting", "Área de membros", `<p>Faça login para continuar.</p><form><input name="email"><input type="password" name="senha"><button>Entrar</button></form>`));
+    const ld = { "@context": "https://schema.org", "@type": "Product", name: "Kit Homelab Pro", offers: { "@type": "Offer", price: "199.90", priceCurrency: "BRL", availability: "https://schema.org/InStock" }, aggregateRating: { "@type": "AggregateRating", ratingValue: "4.8", reviewCount: "112" } };
+    return res.end(page("Kit Homelab Pro — guia para membros", "Guia exclusivo de montagem de homelab com Docker e Proxmox.",
+      `<article><p>${long("Este guia exclusivo para membros mostra como montar um homelab com Proxmox, Docker Compose e backups automáticos.")}</p>
+      <p id="trecho">Trecho importante para guardar no cofre do LinkBase.</p>
+      <img src="/img/foto.svg" alt="Rack do homelab" width="640" height="400">
+      <pre><code>docker compose up -d\nnpm run build</code></pre>
+      <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" width="560" height="315"></iframe>
+      <iframe src="http://${/^localhost/.test(req.headers.host || "") ? "127.0.0.1" : "localhost"}:${PORT}/embed" width="480" height="240"></iframe>
+      <form><input type="hidden" name="csrf" value="SEGREDO-CSRF-123"><input name="q" value="valor-digitado-secreto"><input type="password" value="senha-secreta"></form></article>`,
+      `<meta name="csrf-token" content="SEGREDO-META-456"><script type="application/ld+json">${JSON.stringify(ld)}</script><script>window.__STATE__={token:"SEGREDO-SCRIPT-789"}</script>`));
+  }
+  if (p === "/embed") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(`<!doctype html><html><body><p>${long("Aula incorporada de outro domínio sobre redes VLAN no homelab.")}</p></body></html>`); }
+  if (p === "/img/foto.svg") { res.writeHead(200, { "content-type": "image/svg+xml" }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#135C3A"/></svg>'); }
   if (PAGES[p]) { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(PAGES[p]()); }
   if (p === "/favicon.ico") { res.writeHead(200, { "content-type": "image/x-icon" }); return res.end(Buffer.alloc(16)); }
   if (p === "/redirect") { res.writeHead(301, { location: "/tool" }); return res.end(); }

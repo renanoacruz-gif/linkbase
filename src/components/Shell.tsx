@@ -25,7 +25,7 @@ const TABS = [
   { href: "/projetos", label: "Projetos", icon: "project" },
   { href: "/assistente", label: "Assistente", icon: "assistant" },
 ];
-const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase" };
+const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador" };
 
 // ---------- Confirmação acessível ----------
 type ConfirmReq = { msg: string; detail?: string; confirm?: string; danger?: boolean; resolve: (v: boolean) => void };

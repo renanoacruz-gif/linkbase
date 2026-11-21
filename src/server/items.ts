@@ -6,7 +6,7 @@ import { CATEGORY_BY_SLUG, CONTENT_TYPES } from "@/lib/taxonomy";
 export const LIST_COLS = sql`
   i.id, i.seq, i.kind, i.url, i.domain, i.title, i.summary, i.what_it_does, i.use_cases, i.how_to_use, i.content_type,
   i.categories, i.subcategory, i.tags, i.pricing, i.open_source, i.platforms, i.install, i.requirements,
-  (i.details - 'links' - 'readme' - 'import_contexts') as details, i.meta, i.link_status, i.http_status, i.final_url,
+  (i.details - 'links' - 'readme' - 'import_contexts' - 'capture') as details, (i.details ? 'capture') as captured, i.meta, i.link_status, i.http_status, i.final_url,
   i.analysis_status, i.analysis_source, i.analysis_error, i.completeness, i.personal_status, i.favorite, i.priority,
   i.notes, i.decision, i.is_private, i.source, i.file_id, i.added_at, i.analyzed_at, i.last_checked_at, i.version,
   i.created_at, i.updated_at, i.deleted_at`;
@@ -144,7 +144,7 @@ export async function snapshot(itemId: string, userId: string, reason: string) {
       'title', title, 'summary', summary, 'what_it_does', what_it_does, 'use_cases', use_cases, 'how_to_use', how_to_use,
       'content_type', content_type, 'categories', categories, 'tags', tags, 'pricing', pricing, 'link_status', link_status,
       'final_url', final_url, 'analysis_source', analysis_source, 'analyzed_at', analyzed_at, 'content_hash', content_hash,
-      'details', details - 'links' - 'readme')
+      'details', details - 'links' - 'readme' - 'capture')
     from items where id = ${itemId} and user_id = ${userId} and (analyzed_at is not null or summary is not null)`;
 }
 

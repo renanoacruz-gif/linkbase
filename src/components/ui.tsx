@@ -93,6 +93,7 @@ export function StatusSeal({ item }: { item: Record<string, unknown> }) {
   if (item.completeness === "incompleto") return <span className="seal warn" title="Sem endereço completo">Identificar</span>;
   if (a === "pendente" || a === "processando") return <span className="seal lime"><span className="statusdot run" />{ANALYSIS_STATUS[a]}</span>;
   if (a === "erro") return <span className="seal bad">Falhou</span>;
+  if (item.captured && ["privado", "bloqueado", "indisponivel_temporario"].includes(l)) return <span className="seal good" title="O servidor não acessa esta página; o conteúdo foi lido no seu navegador pela extensão.">Lido no navegador</span>;
   if (["removido", "privado", "bloqueado", "indisponivel_temporario", "invalido"].includes(l)) return <span className={`seal ${l === "indisponivel_temporario" ? "warn" : "bad"}`}>{LINK_STATUS[l]}</span>;
   if (l === "arquivado") return <span className="seal warn">Arquivado</span>;
   return null;

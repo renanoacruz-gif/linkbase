@@ -83,7 +83,10 @@ async function notifyFinishedBatches() {
 
 type Facts = Record<string, unknown>;
 
-async function analyzeItem(userId: string, itemId: string) {
+// Conteúdo lido no navegador pela extensão: substitui o acesso do servidor à página.
+export type CapturedContent = { html?: string | null; readable?: { title?: string | null; text?: string | null; excerpt?: string | null } | null; title?: string | null };
+
+export async function analyzeItem(userId: string, itemId: string, captured?: CapturedContent) {
   const [item] = await sql`select * from items where id = ${itemId} and user_id = ${userId} and deleted_at is null`;
   if (!item) return;
   const settings = await getSettings(userId);
@@ -107,8 +110,65 @@ async function analyzeItem(userId: string, itemId: string) {
   let installHints: string[] = [];
   let software: { os?: string; price?: string } | null = null;
   const limitations: string[] = [];
+  let stored = false;
 
-  if (item.url) {
+  const useRepo = (r: RepoInfo) => {
+    repo = r;
+    linkStatus = r.archived ? "arquivado" : "disponivel";
+    httpStatus = 200;
+    title = title || r.fullName;
+    description = r.description;
+    text = r.readme;
+    installHints = r.installHints;
+    details.github = { fullName: r.fullName, description: r.description, homepage: r.homepage, language: r.language, languages: r.languages, license: r.license, stars: r.stars, forks: r.forks, openIssues: r.openIssues, archived: r.archived, fork: r.fork, topics: r.topics, pushedAt: r.pushedAt, createdAt: r.createdAt, release: r.release, rootFiles: r.rootFiles, requirements: r.requirements, maintenance: r.maintenance, installHints: r.installHints, isSkill: r.isSkill };
+    details.links = [...new Set([r.homepage, ...[...r.readme.matchAll(/https?:\/\/[^\s)>\]"']+/g)].map((m) => m[0])].filter(Boolean) as string[])].slice(0, 200);
+    Object.assign(facts, { github: details.github });
+    meta = { ...meta, favicon: "https://github.com/favicon.ico", siteName: "GitHub" };
+  };
+
+  if (captured && item.url) {
+    const ex = captured.html ? extractHtml(captured.html, item.url) : null;
+    const rd = captured.readable || null;
+    title = title || rd?.title || ex?.title || captured.title || null;
+    description = ex?.description || rd?.excerpt || null;
+    const rt = (rd?.text || "").trim();
+    text = (rt.length >= 200 || !ex ? rt : ex.text).slice(0, 120000);
+    if (ex) {
+      keywords = ex.keywords;
+      jsonLdTypes = ex.jsonLdTypes;
+      ogType = ex.ogType;
+      installHints = ex.installHints;
+      software = ex.software;
+      details.links = ex.links.slice(0, 200);
+      details.headings = ex.headings.slice(0, 25);
+      details.meta_description = ex.description;
+      meta = { ...meta, image: ex.image, favicon: ex.favicon, siteName: ex.siteName, lang: ex.lang, author: ex.author, published: ex.published, canonical: ex.canonical };
+      Object.assign(facts, { description: ex.description, siteName: ex.siteName, jsonLd: jsonLdTypes, software });
+    }
+    if (["pendente", "sem_url"].includes(linkStatus)) linkStatus = "disponivel";
+    const gh = parseGithubRepo(item.url);
+    if (gh) {
+      const r = await readRepo(gh.owner, gh.repo).catch(() => null);
+      if (r && "fullName" in r) useRepo(r);
+    }
+    const yt = youtubeId(item.url);
+    if (yt) {
+      isVideo = true;
+      details.video = { id: yt, note: "Lido no navegador: título, descrição e o que estava visível na página. A transcrição só entra se estiver aberta na tela." };
+      meta = { ...meta, image: meta.image || `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` };
+    }
+    if (looksLikeLoginWall(text, title)) {
+      limitations.push("No navegador, a página mostrava uma tela de login; o conteúdo não foi lido.");
+      text = "";
+      description = null;
+    } else if (!text.trim()) limitations.push("A página não tinha texto legível no navegador.");
+  } else if (item.url && item.details?.capture && !parseGithubRepo(item.url)) {
+    // Lido pela extensão: reanalisa a captura (o servidor pode não ter acesso à página).
+    stored = true;
+    description = (item.details.meta_description as string) || null;
+    isVideo = !!youtubeId(item.url);
+    limitations.push("Reanalisado a partir da captura feita no navegador. Para atualizar o conteúdo, salve a página de novo pela extensão.");
+  } else if (item.url) {
     const gh = parseGithubRepo(item.url);
     const yt = youtubeId(item.url);
     if (gh) {
@@ -262,8 +322,9 @@ async function analyzeItem(userId: string, itemId: string) {
   for (const k of edited) delete out[k];
   if (item.title) delete out.title; // título existente (importado ou editado) é preservado
 
-  const hash = createHash("sha256").update(text || "").digest("hex").slice(0, 32);
-  const partial = !text.trim() || ["privado", "bloqueado", "removido", "invalido", "indisponivel_temporario"].includes(linkStatus);
+  const hash = captured || stored ? null : createHash("sha256").update(text || "").digest("hex").slice(0, 32);
+  const partial = !text.trim() || (!captured && !stored && ["privado", "bloqueado", "removido", "invalido", "indisponivel_temporario"].includes(linkStatus));
+  if ((captured || stored) && source === "regras") source = "navegador";
   details.limitations = limitations;
   details.force_ai = false;
   details.needs_review = false;
@@ -341,7 +402,9 @@ async function checkItem(userId: string, itemId: string) {
       status = linkStatusFrom(null, e, item.link_status).status;
     }
   }
-  if (status !== item.link_status) changes.push(`Disponibilidade: ${item.link_status} → ${status}`);
+  // Página captada no navegador que o servidor não alcança (login, bloqueio): status atualiza sem pedir revisão.
+  const quiet = !!item.details?.capture && ["privado", "bloqueado", "indisponivel_temporario", "redirecionado"].includes(status);
+  if (status !== item.link_status && !quiet) changes.push(`Disponibilidade: ${item.link_status} → ${status}`);
   if (changes.length) await snapshot(itemId, userId, "verificacao");
   det.last_check = { at: new Date().toISOString(), changes };
   if (changes.length) det.needs_review = true;

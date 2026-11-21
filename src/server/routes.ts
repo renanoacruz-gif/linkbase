@@ -1,6 +1,7 @@
 import { sql, ensureMigrated } from "./db";
 import { ApiError, json, readJson, v } from "./http";
-import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, destroySession, rateLimit, encrypt, SESSION_COOKIE, type User } from "./auth";
+import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, SESSION_COOKIE, type User } from "./auth";
+import { capture, lookup, undoCapture } from "./capture";
 import { createEntries, getOwned, patchItem, writeSearchDoc, LIST_COLS, type Entry } from "./items";
 import { enqueue, processQueue, scheduleChecks } from "./pipeline";
 import { detectAndParse, parseFreeText, type Parsed } from "./importers";
@@ -17,10 +18,10 @@ import { INITIAL_PROJECTS, PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TY
 
 export type Ctx = { req: Request; url: URL; params: Record<string, string>; user: User; defer: (fn: () => Promise<unknown>) => void };
 type Handler = (ctx: Ctx) => Promise<Response>;
-type Route = { method: string; parts: string[]; handler: Handler; public?: boolean };
+type Route = { method: string; parts: string[]; handler: Handler; public?: boolean; token?: boolean };
 
 const routes: Route[] = [];
-const on = (method: string, path: string, handler: Handler, opts: { public?: boolean } = {}) => routes.push({ method, parts: path.split("/"), handler, ...opts });
+const on = (method: string, path: string, handler: Handler, opts: { public?: boolean; token?: boolean } = {}) => routes.push({ method, parts: path.split("/"), handler, ...opts });
 
 const qs = (u: URL, k: string) => u.searchParams.get(k);
 const qa = (u: URL, k: string) => (u.searchParams.get(k) || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -161,7 +162,7 @@ on("GET", "items", async (ctx) => {
   }
   const rows = await listItems(ctx.user.id, filtersFrom(ctx.url), qs(ctx.url, "sort") || "recent", limit, offset);
   return json({ items: rows.map(({ total, ...r }) => r), total: rows[0]?.total || 0 });
-});
+}, { token: true });
 
 on("POST", "items", async (ctx) => {
   await rateLimit("ingest:" + ctx.user.id, 60, 60);
@@ -184,7 +185,7 @@ const entriesClientId = (cid: unknown, e: Entry) => (typeof cid === "string" && 
 on("GET", "items/:id", async (ctx) => {
   const id = v.uuid(ctx.params.id);
   const item = await getOwned(ctx.user.id, id);
-  const [extra] = await sql`select left(content_text, 2500) as excerpt, length(content_text) as content_len, details->'import_contexts' as import_contexts,
+  const [extra] = await sql`select left(content_text, 2500) as excerpt, length(content_text) as content_len, details->'import_contexts' as import_contexts, details->'capture' as capture,
                             jsonb_array_length(coalesce(details->'links','[]'::jsonb)) as links_count from items where id = ${id}`;
   const [relations, projects, collections, history, prompts] = await Promise.all([
     sql`select r.id, r.type, r.score, r.reason, r.status, r.source, case when r.a = ${id} then 'out' else 'in' end as dir,
@@ -196,7 +197,8 @@ on("GET", "items/:id", async (ctx) => {
     sql`select id, reason, created_at, snapshot from item_history where item_id = ${id} order by created_at desc limit 20`,
     sql`select id, title from prompts where item_id = ${id} and deleted_at is null`,
   ]);
-  return json({ item: { ...item, ...extra }, relations, projects, collections, history, prompts });
+  const { capture: cap, ...rest } = extra;
+  return json({ item: { ...item, ...rest, details: cap ? { ...(item.details as object), capture: cap } : item.details }, relations, projects, collections, history, prompts });
 });
 
 on("PATCH", "items/:id", async (ctx) => {
@@ -420,6 +422,8 @@ on("POST", "upload", async (ctx) => {
 on("GET", "files/:id", async (ctx) => {
   const [f] = await sql`select name, mime, data from files where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id}`;
   if (!f) throw new ApiError(404, "Arquivo não encontrado.");
+  if (qs(ctx.url, "inline") === "1" && /^image\/(jpeg|webp|png)$/.test(f.mime || ""))
+    return new Response(f.data, { headers: { "content-type": f.mime, "content-disposition": "inline", "x-content-type-options": "nosniff", "cache-control": "private, max-age=86400" } });
   return new Response(f.data, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, "x-content-type-options": "nosniff", "cache-control": "private, no-store" } });
 });
 
@@ -472,7 +476,7 @@ async function addToCollection(userId: string, collectionId: string, ids: string
 on("GET", "collections", async (ctx) =>
   json({ collections: await sql`select c.*, count(ci.item_id) filter (where i.deleted_at is null)::int as items from collections c
         left join collection_items ci on ci.collection_id = c.id left join items i on i.id = ci.item_id
-        where c.user_id = ${ctx.user.id} and c.deleted_at is null group by c.id order by c.updated_at desc` }));
+        where c.user_id = ${ctx.user.id} and c.deleted_at is null group by c.id order by c.updated_at desc` }), { token: true });
 on("POST", "collections", async (ctx) => {
   const b = await readJson(ctx.req);
   const [c] = await sql`insert into collections (user_id, name, description, icon) values (${ctx.user.id}, ${v.req(b.name, 120, "Nome")}, ${v.str(b.description, 1000)}, ${v.str(b.icon, 20)}) returning *`;
@@ -508,7 +512,7 @@ on("DELETE", "collections/:id/items/:itemId", async (ctx) => {
 on("GET", "projects", async (ctx) =>
   json({ projects: await sql`select p.*, count(pi.item_id) filter (where pi.status = 'aceita')::int as items, count(pi.item_id) filter (where pi.status = 'sugerida')::int as suggested
         from projects p left join project_items pi on pi.project_id = p.id where p.user_id = ${ctx.user.id} and p.deleted_at is null group by p.id
-        order by (p.status = 'ativo') desc, p.name` }));
+        order by (p.status = 'ativo') desc, p.name` }), { token: true });
 on("POST", "projects", async (ctx) => {
   const b = await readJson(ctx.req);
   const [p] = await sql`insert into projects (user_id, name, description, status, stack, keywords) values (${ctx.user.id}, ${v.req(b.name, 120, "Nome")}, ${v.str(b.description, 3000)},
@@ -880,6 +884,39 @@ on("POST", "cron", async (ctx) => {
 }, { public: true });
 routes.push({ ...routes[routes.length - 1], method: "GET" });
 
+// ---------------- Extensão do navegador ----------------
+
+on("GET", "ext/tokens", async (ctx) =>
+  json({ tokens: await sql`select id, name, created_at, last_used_at from api_tokens where user_id = ${ctx.user.id} and revoked_at is null order by created_at desc` }));
+on("POST", "ext/tokens", async (ctx) => {
+  await rateLimit("exttoken:" + ctx.user.id, 10, 3600);
+  const b = await readJson(ctx.req);
+  const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador");
+  return json(t, 201);
+});
+on("DELETE", "ext/tokens/:id", async (ctx) => {
+  await sql`update api_tokens set revoked_at = now() where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and revoked_at is null`;
+  return json({ ok: true });
+});
+on("GET", "ext/me", async (ctx) => {
+  const [c] = await sql`select count(*)::int as n from items where user_id = ${ctx.user.id} and deleted_at is null`;
+  return json({ user: { email: ctx.user.email, name: ctx.user.name }, items: c.n });
+}, { token: true });
+on("GET", "capture/lookup", async (ctx) => json(await lookup(ctx.user.id, v.req(qs(ctx.url, "url"), 2000, "URL"))), { token: true });
+on("POST", "capture", async (ctx) => {
+  await rateLimit("capture:" + ctx.user.id, 120, 3600);
+  return json(await capture(ctx.user.id, await readJson(ctx.req, 4_500_000)), 201);
+}, { token: true });
+on("POST", "capture/batch", async (ctx) => {
+  await rateLimit("ingest:" + ctx.user.id, 60, 60);
+  const b = await readJson(ctx.req);
+  const tabs = Array.isArray(b.tabs) ? (b.tabs as Record<string, unknown>[]).slice(0, 100) : [];
+  const entries: Entry[] = tabs.map((t) => ({ url: v.req(t.url, 4000, "URL"), title: v.str(t.title, 300) })).filter((e) => /^https?:\/\//i.test(e.url!));
+  if (!entries.length) throw new ApiError(400, "Nenhuma aba com endereço válido.");
+  return json(await ingest(ctx, entries, "extensao"), 201);
+}, { token: true });
+on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });
+
 // ---------------- Dispatcher ----------------
 
 function cookie(req: Request, name: string) {
@@ -897,7 +934,9 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
   try {
     await ensureMigrated();
     const url = new URL(req.url);
-    if (!["GET", "HEAD"].includes(req.method)) {
+    const bearer = req.headers.get("authorization")?.match(/^Bearer (lbx_[A-Za-z0-9_-]+)$/)?.[1];
+    // Token da extensão não é enviado automaticamente pelo navegador, então dispensa a checagem de origem.
+    if (!bearer && !["GET", "HEAD"].includes(req.method)) {
       const origin = req.headers.get("origin");
       const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
       if (origin && host && new URL(origin).host !== host) throw new ApiError(403, "Origem não permitida.");
@@ -906,8 +945,9 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
       if (r.method !== req.method || r.parts.length !== path.length) continue;
       const params: Record<string, string> = {};
       if (!r.parts.every((p, i) => (p.startsWith(":") ? ((params[p.slice(1)] = decodeURIComponent(path[i])), true) : p === path[i]))) continue;
-      const user = await userFromToken(cookie(req, SESSION_COOKIE));
-      if (!r.public && !user) throw new ApiError(401, "Sessão expirada. Entre novamente.");
+      if (bearer && !r.token && !r.public) throw new ApiError(403, "Este token só pode salvar e consultar páginas.");
+      const user = bearer ? await userFromApiToken(bearer) : await userFromToken(cookie(req, SESSION_COOKIE));
+      if (!r.public && !user) throw new ApiError(401, bearer ? "Extensão desconectada. Conecte de novo em Configurações." : "Sessão expirada. Entre novamente.");
       return await r.handler({ req, url, params, user: user as User, defer });
     }
     throw new ApiError(404, "Rota não encontrada.");

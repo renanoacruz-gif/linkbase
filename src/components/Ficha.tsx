@@ -11,7 +11,20 @@ import { idb } from "@/client/idb";
 import { CATEGORIES, CATEGORY_BY_SLUG, CONTENT_TYPES, PRICING, OPEN_SOURCE, PLATFORMS, INSTALL_METHODS, PERSONAL_STATUS, LINK_STATUS, RELATION_TYPES, PURPOSES, ANALYSIS_STATUS, label } from "@/lib/taxonomy";
 import { hostLabel } from "@/lib/text";
 
-const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página" };
+const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página", navegador: "lido no seu navegador pela extensão" };
+const NEEDS_BROWSER = ["privado", "bloqueado", "indisponivel_temporario"];
+const SOURCE_LABEL: Record<string, string> = { extensao: "extensão do navegador" };
+const SD_KEY: Record<string, string> = { tipo: "Tipo", nome: "Nome", autor: "Autor", publicado: "Publicado em", atualizado: "Atualizado em", preco: "Preço", disponibilidade: "Disponibilidade", nota: "Avaliação", sistema: "Sistema", categoria: "Categoria", local: "Local", inicio: "Início" };
+const SD_TYPE: Record<string, string> = { Product: "Produto", Article: "Artigo", NewsArticle: "Notícia", BlogPosting: "Post de blog", TechArticle: "Artigo técnico", SoftwareApplication: "Aplicativo", WebApplication: "Aplicativo web", MobileApplication: "Aplicativo móvel", Course: "Curso", Event: "Evento", Recipe: "Receita", VideoObject: "Vídeo", Book: "Livro", Organization: "Organização", Person: "Pessoa", HowTo: "Tutorial", FAQPage: "Perguntas frequentes", Review: "Avaliação", Offer: "Oferta", Place: "Local", LocalBusiness: "Negócio local" };
+const SD_AVAIL: Record<string, string> = { InStock: "Em estoque", OutOfStock: "Esgotado", PreOrder: "Pré-venda", BackOrder: "Sob encomenda", Discontinued: "Fora de linha", OnlineOnly: "Só online", LimitedAvailability: "Estoque limitado", SoldOut: "Esgotado" };
+const sdValue = (k: string, v: unknown) => {
+  const s = Array.isArray(v) ? (v as string[]).join(" · ") : String(v);
+  if (k === "tipo") return s.split(", ").map((t) => SD_TYPE[t] || t).join(", ");
+  if (k === "disponibilidade") return SD_AVAIL[s] || s;
+  if (/^(publicado|atualizado|inicio)$/.test(k) && !Number.isNaN(Date.parse(s))) return fmtDate(s, { day: "2-digit", month: "long", year: "numeric" });
+  return s;
+};
+const show = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== "");
 
 type Rec = Record<string, unknown>;
 type Detail = { item: Rec; relations: Rec[]; projects: Rec[]; collections: Rec[]; history: Rec[]; prompts: Rec[] };
@@ -36,7 +49,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
     setData({ ...data, item: { ...it, ...fields } });
     try {
       const r = await api<{ item: Rec }>(`items/${it.id}`, { method: "PATCH", body: { ...fields, base_version: it.version } });
-      setData({ ...data, item: { ...it, ...r.item } });
+      setData({ ...data, item: { ...it, ...r.item, details: d.capture ? { ...((r.item.details as Rec) || {}), capture: d.capture } : r.item.details } });
       if (!quiet) toast("Alteração salva.");
       changed("items");
     } catch (e) {
@@ -70,7 +83,6 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
   const gh = d.github as Rec | undefined;
   const spec = (d.specific || {}) as Rec;
   const cats = ((it.categories as string[]) || []).map((c) => CATEGORY_BY_SLUG[c]?.label || c);
-  const show = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== "");
   const technical = ["ferramenta", "aplicativo", "github", "skill", "pacote", "extensao", "api", "site"].includes(it.content_type as string);
 
   return (
@@ -131,7 +143,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
         {show(it.platforms) && <><dt>Plataformas</dt><dd>{(it.platforms as string[]).join(", ")}</dd></>}
         {show(it.install) && <><dt>Instalação</dt><dd>{(it.install as string[]).join(", ")}</dd></>}
         {show(it.requirements) && <><dt>Requisitos</dt><dd>{it.requirements as string}</dd></>}
-        <dt>Data de inclusão</dt><dd className="num">{fmtDate(it.added_at, { day: "2-digit", month: "long", year: "numeric" })}{it.source ? <span className="muted"> · via {String(it.source).replace("_", " ")}</span> : null}</dd>
+        <dt>Data de inclusão</dt><dd className="num">{fmtDate(it.added_at, { day: "2-digit", month: "long", year: "numeric" })}{it.source ? <span className="muted"> · via {SOURCE_LABEL[String(it.source)] || String(it.source).replace("_", " ")}</span> : null}</dd>
         <dt>Última verificação</dt><dd className="num">{fmtDate(it.last_checked_at)} · {label(LINK_STATUS, it.link_status as string)}{it.final_url ? <span className="muted"> → {hostLabel(String(it.final_url).replace(/^https?:\/\//, ""))}</span> : null}</dd>
         <dt>Análise</dt><dd>{label(ANALYSIS_STATUS, it.analysis_status as string)}{it.analysis_source ? <span className="muted"> · {String(it.analysis_source).startsWith("ia") ? `IA (${String(it.analysis_source).slice(3)})` : ANALYSIS_SOURCE[String(it.analysis_source)] || "regras locais, sem IA"}</span> : null}{it.analysis_error ? <span className="bad"> · {it.analysis_error as string}</span> : null}</dd>
       </dl>
@@ -165,6 +177,12 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
         </section>
       )}
       {d.video ? <div className="notice" style={{ marginTop: 16 }}><Icon name="video" /><div>{String((d.video as Rec).note)}</div></div> : null}
+
+      {d.capture ? <Captura cap={d.capture as Rec} /> : it.url && NEEDS_BROWSER.includes(it.link_status as string) ? (
+        <div className="notice" style={{ marginTop: 16 }}><Icon name="info" />
+          <div><b>O servidor não consegue ler esta página.</b> Abra o link no seu navegador e salve com a extensão do LinkBase: ela lê o conteúdo com a sua sessão e completa esta ficha. <Link className="link" href="/extensao">Instalar a extensão</Link></div>
+        </div>
+      ) : null}
 
       <section className="ficha-section">
         <h2>Minhas anotações</h2>
@@ -234,6 +252,73 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
       {edit && <EditDialog item={it} onClose={() => setEdit(false)} onSave={async (f) => { await patch(f); setEdit(false); }} />}
       {picker && <Picker kind={picker} itemId={it.id as string} onClose={() => { setPicker(null); reload(); }} />}
     </article>
+  );
+}
+
+function Captura({ cap }: { cap: Rec }) {
+  const arr = (k: string) => (Array.isArray(cap[k]) ? (cap[k] as Rec[]) : []);
+  const shots = arr("screenshots"), hl = arr("highlights"), st = arr("structured"), imgs = arr("images"), vids = arr("videos"), frames = arr("frames");
+  const code = (Array.isArray(cap.code) ? cap.code : []) as string[];
+  const copy = async (c: string) => {
+    try { await navigator.clipboard.writeText(c); toast("Código copiado. Revise antes de executar."); } catch { toast("Não foi possível copiar.", { error: true }); }
+  };
+  return (
+    <section className="ficha-section">
+      <h2>Captura do navegador</h2>
+      <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>Salvo pela extensão em <span className="num">{fmtDate(cap.at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>{cap.browser ? ` · ${cap.browser}` : ""}{cap.text_chars ? ` · ${Number(cap.text_chars).toLocaleString("pt-BR")} caracteres lidos` : ""}</div>
+      {shots.length > 0 && (
+        <div className="cap-shots">
+          {shots.map((s) => (
+            <a key={s.file_id as string} href={`/api/files/${s.file_id}?inline=1`} target="_blank" rel="noopener noreferrer" title={`Print de ${fmtDate(s.at)}`}>
+              <img src={`/api/files/${s.file_id}?inline=1`} alt={`Print da página em ${fmtDate(s.at)}`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+      {hl.length > 0 && (
+        <div className="stack" style={{ marginTop: 12 }}>
+          <div className="label">Trechos destacados</div>
+          {hl.map((h, i) => <blockquote key={i} className="cap-quote">{h.text as string}<span className="muted num"> · {fmtDate(h.at)}</span></blockquote>)}
+        </div>
+      )}
+      {st.length > 0 && (
+        <dl className="kv" style={{ marginTop: 12 }}>
+          {st.flatMap((o, i) => Object.keys(SD_KEY).filter((k) => show(o[k])).map((k) => <FragmentKV key={`${i}-${k}`} k={SD_KEY[k]} v={sdValue(k, o[k])} />))}
+        </dl>
+      )}
+      {imgs.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary className="label" style={{ cursor: "pointer" }}>Imagens da página ({imgs.length})</summary>
+          <div className="cap-imgs">
+            {imgs.map((m) => <a key={m.src as string} href={m.src as string} target="_blank" rel="noopener noreferrer"><img src={m.src as string} alt={(m.alt as string) || ""} loading="lazy" referrerPolicy="no-referrer" /></a>)}
+          </div>
+        </details>
+      )}
+      {vids.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary className="label" style={{ cursor: "pointer" }}>Vídeos ({vids.length})</summary>
+          {vids.map((x) => <div key={x.src as string} className="mini"><span className="seal">{(x.provider as string) || "vídeo"}</span><a className="link" href={x.src as string} target="_blank" rel="noopener noreferrer">{hostLabel(String(x.src).replace(/^https?:\/\//, ""))}</a></div>)}
+        </details>
+      )}
+      {code.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary className="label" style={{ cursor: "pointer" }}>Blocos de código ({code.length})</summary>
+          <div className="muted" style={{ fontSize: 12.5, margin: "6px 0" }}>Guardados como texto. O LinkBase nunca executa comandos.</div>
+          {code.map((c, i) => (
+            <div key={i} className="cap-code">
+              <pre>{c}</pre>
+              <button className="btn sm ghost" onClick={() => copy(c)}><Icon name="copy" /> Copiar</button>
+            </div>
+          ))}
+        </details>
+      )}
+      {frames.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary className="label" style={{ cursor: "pointer" }}>Conteúdo incorporado ({frames.length})</summary>
+          {frames.map((f) => <div key={String(f)} className="mini"><a className="link" href={String(f)} target="_blank" rel="noopener noreferrer">{String(f)}</a></div>)}
+        </details>
+      )}
+    </section>
   );
 }
 
