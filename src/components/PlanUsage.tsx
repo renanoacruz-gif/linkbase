@@ -36,6 +36,7 @@ export function PlanUsage() {
   return (
     <>
       <div className="setting"><div className="txt"><b>Plano {PLAN_NAME[data.plan]}{e.unlimited ? " · administrador" : ""}</b><span>{data.plan === "gratis" ? "Seus itens continuam seus: se o limite for atingido, você só deixa de adicionar novos." : data.plan === "fundador" ? "Acesso Pro vitalício." : data.expires_at ? `Pro ativo até ${new Date(data.expires_at).toLocaleDateString("pt-BR")}.` : "Pro ativo."}</span></div></div>
+      <div className="setting"><div className="txt"><b>Meu uso no LinkBase</b><span>O que você já aproveita, o que está parado e o que ainda não experimentou.</span></div><a className="btn sm" href="/uso">Ver meu uso</a></div>
       <Meter label="Itens" used={usage.items} max={e.max_items} fmt={(n) => n.toLocaleString("pt-BR")} />
       <Meter label="Armazenamento de arquivos" used={usage.bytes} max={e.storage_bytes} fmt={mb} />
       {!e.rich_capture && e.rich_capture_quota > 0 && <Meter label="Capturas completas neste mês" used={usage.rich_used} max={e.rich_capture_quota} fmt={(n) => String(n)} />}

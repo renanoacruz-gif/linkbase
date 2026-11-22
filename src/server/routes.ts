@@ -283,6 +283,39 @@ on("GET", "plan", async (ctx) => {
   return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage: { ...usage, rich_used } });
 });
 
+// "Meu uso": só números da própria conta (nada de conteúdo), para mostrar o que a pessoa usa e o que está parado.
+on("GET", "usage", async (ctx) => {
+  const uid = ctx.user.id;
+  const [[t], weeks, sources, [f]] = await Promise.all([
+    sql`select count(*)::int as items,
+          count(*) filter (where added_at > now() - interval '30 days')::int as added_30,
+          count(*) filter (where personal_status = 'salvo' and added_at < now() - interval '30 days')::int as idle,
+          count(*) filter (where personal_status not in ('salvo','arquivado'))::int as acted,
+          count(*) filter (where favorite)::int as favorites,
+          count(*) filter (where coalesce(notes, '') <> '' or coalesce(decision, '') <> '')::int as annotated,
+          count(*) filter (where details ? 'capture')::int as captured,
+          count(*) filter (where completeness = 'incompleto' or analysis_status in ('erro','parcial') and link_status not in ('disponivel','redirecionado','arquivado'))::int as pending,
+          count(*) filter (where link_status in ('removido','indisponivel_temporario','invalido'))::int as broken,
+          count(*) filter (where not exists (select 1 from collection_items ci where ci.item_id = i.id)
+                             and not exists (select 1 from project_items pi where pi.item_id = i.id and pi.status = 'aceita'))::int as loose,
+          min(added_at) as since
+        from items i where user_id = ${uid} and deleted_at is null`,
+    sql`select to_char(w, 'YYYY-MM-DD') as week, (select count(*)::int from items where user_id = ${uid} and deleted_at is null and added_at >= w and added_at < w + interval '7 days') as n
+        from generate_series(date_trunc('week', now()) - interval '11 weeks', date_trunc('week', now()), interval '7 days') w order by w`,
+    sql`select coalesce(source, 'manual') as source, count(*)::int as n from items where user_id = ${uid} and deleted_at is null group by 1 order by 2 desc`,
+    sql`select
+          (select count(*)::int from collections where user_id = ${uid} and deleted_at is null) as collections,
+          (select count(*)::int from projects p where p.user_id = ${uid} and p.deleted_at is null and exists (select 1 from project_items pi where pi.project_id = p.id and pi.status = 'aceita')) as projects,
+          (select count(*)::int from prompts where user_id = ${uid} and deleted_at is null) as prompts,
+          (select count(*)::int from conversations where user_id = ${uid}) as conversations,
+          (select count(*)::int from ai_providers where user_id = ${uid}) as ai,
+          (select count(*)::int from import_batches where user_id = ${uid}) as imports,
+          (select count(*)::int from api_tokens where user_id = ${uid} and revoked_at is null) as tokens,
+          (select max(last_used_at) from api_tokens where user_id = ${uid} and revoked_at is null) as ext_last`,
+  ]);
+  return json({ totals: t, weeks, sources, features: f });
+});
+
 on("POST", "auth/password", async (ctx) => {
   const b = await readJson(ctx.req);
   const [u] = await sql`select password_hash from users where id = ${ctx.user.id}`;
