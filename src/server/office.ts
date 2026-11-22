@@ -9,7 +9,7 @@ import { decrypt, encrypt, rateLimit, sha, verifyPassword, SESSION_COOKIE, type 
 import { matchStep, newSecret, otpauthUri } from "./totp";
 import { integrationById, toolById } from "./office-tools";
 import { audit, auditTx, verifyChain, type Q } from "./office-audit";
-import { collect, collectHours, cycleSummary, evaluateFindings, integrations, latestMetrics, HEADLINE, openCycle, processSteps } from "./office-engine";
+import { collect, collectHours, cycleSummary, evaluateFindings, integrations, latestMetrics, HEADLINE, openCycle, processSteps, reportWindow } from "./office-engine";
 import type { Ctx } from "./routes";
 
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -284,7 +284,7 @@ export function registerOffice(register: On) {
 
   // --- orquestração: ciclos, achados e encadeamentos ---
   on("GET", "office/cycles", async (ctx) => {
-    return json({ cycles: await cycleSummary(sql`true`), interval_hours: collectHours() });
+    return json({ cycles: await cycleSummary(sql`c.kind = 'coleta'`), interval_hours: collectHours() });
   });
   on("GET", "office/cycles/:id", async (ctx) => {
     const [cycle] = await cycleSummary(sql`c.id = ${v.uuid(ctx.params.id)}`, 1);
@@ -308,6 +308,67 @@ export function registerOffice(register: On) {
     await evaluateFindings();
     return json({ processed });
   });
+  // --- prestação de contas e Reunião de Diretoria ---
+  on("GET", "office/meetings", async () => {
+    const w = await reportWindow();
+    return json({ meetings: await cycleSummary(sql`c.kind = 'prestacao'`, 60), settings: w.cfg, next_due: w.next_due });
+  });
+  on("GET", "office/meetings/:id", async (ctx) => {
+    const [cycle] = await cycleSummary(sql`c.kind = 'prestacao' and c.id = ${v.uuid(ctx.params.id)}`, 1);
+    if (!cycle) throw new ApiError(404, "Reunião não encontrada.");
+    const [reports, notes, decisions, steps] = await Promise.all([
+      sql`select r.id, r.department_id, r.status, r.content, r.generated_at from office.reports r join office.departments d on d.id = r.department_id where r.cycle_id = ${cycle.id} order by d.ord`,
+      sql`select n.id, n.department_id, n.body, n.created_at from office.meeting_notes n where n.cycle_id = ${cycle.id} order by n.created_at`,
+      // decisões pendentes agora (o relatório guarda as do momento da geração)
+      sql`select ${taskCols()} from office.tasks t join office.departments d on d.id = t.department_id where (t.status = 'planejada' and t.level >= 2) or t.status = 'em_validacao' order by t.level desc, t.updated_at limit 100`,
+      sql`select st.department_id, st.status, st.attempts, st.last_error from office.cycle_steps st where st.cycle_id = ${cycle.id} and st.status <> 'ok'`,
+    ]);
+    return json({ cycle, reports, notes, decisions, steps });
+  });
+  // Execução manual: coleta tudo agora e presta contas do período desde a última reunião (ou do último intervalo, se for a primeira).
+  on("POST", "office/meetings", async (ctx) => {
+    await rateLimit("office-meeting:" + ctx.user.id, 10, 3600);
+    const w = await reportWindow();
+    const [last] = await sql`select max(period_end) as t from office.cycles where kind = 'prestacao'`;
+    const end = new Date(), start = last?.t && new Date(last.t) < end ? new Date(last.t) : new Date(end.getTime() - w.cfg.hours * 3_600_000);
+    const key = `prestacao:manual:${Math.floor(end.getTime() / 60_000)}`;
+    const [exists] = await sql`select 1 from office.cycles where kind = 'prestacao' and window_key = ${key}`;
+    if (!exists) {
+      await collect((await sql`select department_id, tool_id from office.agent_tools order by department_id, tool_id`) as unknown as { department_id: string; tool_id: string }[], "manual");
+      await evaluateFindings();
+    }
+    const { id, created } = await openCycle("manual", key, { start, end: new Date() });
+    await processSteps(25_000);
+    return json({ meeting: (await cycleSummary(sql`c.id = ${id}`, 1))[0], created }, created ? 201 : 200);
+  });
+  on("PUT", "office/meetings/settings", async (ctx) => {
+    const b = await readJson(ctx.req);
+    const w = await reportWindow();
+    const anchor = b.anchor === undefined ? new Date(w.cfg.anchor) : new Date(String(b.anchor));
+    if (Number.isNaN(anchor.getTime())) throw new ApiError(400, "Data de início inválida.");
+    const hours = b.hours === undefined ? w.cfg.hours : Math.floor(Number(b.hours));
+    if (!(hours >= 6 && hours <= 720)) throw new ApiError(400, "Intervalo: de 6 a 720 horas.");
+    const next = { ...w.cfg, anchor: anchor.toISOString(), hours };
+    await sql.begin(async (tx) => {
+      await tx`update office.settings set value = ${tx.json(next as never)}, updated_at = now() where key = 'prestacao'`;
+      await auditTx(tx, { actor: ctx.user.id, action: "reuniao.configurar", detail: { inicio: next.anchor, intervalo_horas: hours, antes: { inicio: w.cfg.anchor, intervalo_horas: w.cfg.hours } } });
+    });
+    const after = await reportWindow();
+    return json({ settings: after.cfg, next_due: after.next_due });
+  });
+  on("POST", "office/meetings/:id/notes", async (ctx) => {
+    const b = await readJson(ctx.req);
+    const [cycle] = await sql`select id from office.cycles where kind = 'prestacao' and id = ${v.uuid(ctx.params.id)}`;
+    if (!cycle) throw new ApiError(404, "Reunião não encontrada.");
+    const dept = b.department_id ? ((await department(b.department_id)).id as string) : null;
+    const note = await sql.begin(async (tx) => {
+      const [n] = await tx`insert into office.meeting_notes (cycle_id, department_id, body) values (${cycle.id}, ${dept}, ${v.req(b.body, 2000, "Texto")}) returning id, department_id, body, created_at`;
+      await auditTx(tx, { actor: ctx.user.id, action: "reuniao.nota", target: dept, evidence: `ciclo ${cycle.id}` });
+      return n;
+    });
+    return json({ note }, 201);
+  });
+
   on("POST", "office/findings/evaluate", async (ctx) => {
     return json(await evaluateFindings());
   });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { b32encode, stepAt, totpAt } from "../src/server/totp";
 
-// LinkBase Office — Fases 2 a 4. Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
+// LinkBase Office — Fases 2 a 5. Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
 // (a convidada vira administradora do app, mas não é a criadora) e nenhuma variável OFFICE_GITHUB_* (o GitHub conectado é testado em office-github.spec.ts).
 // Com CRON_SECRET igual ao do servidor, o teste 7 também verifica o batimento do agendador. O teste 8 (orquestração) exige DATABASE_URL e CRON_SECRET.
 // Com DATABASE_URL no ambiente do teste, o teste 6 também tenta adulterar o registro direto no banco.
@@ -395,8 +395,8 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   eng = (await get("engenharia")).d;
   const em = (await get("engenharia")).m;
-  expect(em.migracoes.value).toBe(12);
-  expect(em.migracao_ultima.text_value).toBe("012_office_orchestration.sql");
+  expect(em.migracoes.value).toBe(13);
+  expect(em.migracao_ultima.text_value).toBe("013_office_reports.sql");
   expect(em.versao.text_value).toMatch(/^[0-9a-f]{40}$/);
   expect(Object.keys(em).some((k) => k.startsWith("gh_"))).toBe(false);
   expect(eng.runs.map((r: { tool_id: string }) => r.tool_id).sort()).toEqual(["banco.migracoes", "build.versao"]);
@@ -551,7 +551,147 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
   }
 });
 
-test("9. interface: portaria, salas, tarefa e largura em celular e computador", async ({ browser }) => {
+test("9. prestação de contas: ciclo de 72 h sem duplicata, relatório por departamento só com registros, parcial e sem dados declarados, reprocesso, retenção", async () => {
+  test.skip(!process.env.DATABASE_URL || !process.env.CRON_SECRET, "exige DATABASE_URL e CRON_SECRET para adiantar o relógio do ciclo");
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  type M = { id: string; trigger: string; status: string; period_start: string; period_end: string; pendentes: number; summary: { completos: string[]; parciais: string[]; sem_dados: string[]; nao_gerados: string[] } | null };
+  type R = { department_id: string; status: string; content: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const cron = () => anon.post("/api/cron", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+  const meetings = async () => (await (await admin.get("/api/office/meetings")).json()) as { meetings: M[]; settings: { anchor: string; hours: number }; next_due: string };
+  const meeting = async (id: string) => (await (await admin.get(`/api/office/meetings/${id}`)).json()) as { cycle: M; reports: R[]; notes: { body: string }[]; decisions: { code: string }[]; steps: { department_id: string; status: string; attempts: number; last_error: string | null }[] };
+  const rep = (m: { reports: R[] }, d: string) => m.reports.find((r) => r.department_id === d)!;
+  const setAnchor = (ms: number) => sql`update office.settings set value = value || ${sql.json({ anchor: new Date(ms).toISOString() })} where key = 'prestacao'`;
+  try {
+    // começa vazio; o início da contagem foi gravado na primeira execução do agendador e o primeiro relatório sai 72 h depois
+    let ms = await meetings();
+    expect(ms.meetings).toEqual([]);
+    expect(ms.settings.hours).toBe(72);
+    expect(new Date(ms.next_due).getTime() - new Date(ms.settings.anchor).getTime()).toBe(72 * 3_600_000);
+    expect((await cron()).status()).toBe(200);
+    expect((await meetings()).meetings).toEqual([]); // antes de fechar o intervalo, nada é gerado
+
+    // uma decisão pendente, para conferir que gerar relatório não autoriza nada
+    const dec = await task({ department_id: "vendas", title: "Abrir vagas do plano Fundador", objective: "Validar disposição a pagar", level: 2 });
+    await moveOk(dec.id, "planejada");
+
+    // fechou o intervalo: três disparos simultâneos do agendador geram uma prestação de contas só, com os 12 relatórios
+    // o período termina meio segundo atrás; a espera garante que as coletas dos testes anteriores caiam dentro dele
+    await new Promise((r) => setTimeout(r, 1500));
+    await setAnchor(Date.now() - 72 * 3_600_000 - 500);
+    expect((await Promise.all([cron(), cron(), cron()])).map((r) => r.status())).toEqual([200, 200, 200]);
+    ms = await meetings();
+    expect(ms.meetings).toHaveLength(1);
+    const first = ms.meetings[0];
+    expect(first).toMatchObject({ trigger: "agendado", status: "parcial", pendentes: 0 });
+    expect(new Date(first.period_end).getTime() - new Date(first.period_start).getTime()).toBe(72 * 3_600_000);
+    expect(Number((await sql`select count(*)::int as n from office.reports where cycle_id = ${first.id}`)[0].n)).toBe(12);
+    expect((await cron()).status()).toBe(200);
+    expect((await meetings()).meetings).toHaveLength(1); // mesma janela: não repete
+
+    // completo, parcial e sem dados são declarados; quem não forneceu dados aparece pelo nome
+    let m = await meeting(first.id);
+    expect(m.cycle.summary!.completos).toEqual(["Orquestração & Governança de IA"]);
+    expect(m.cycle.summary!.sem_dados).toEqual(["Atendimento & Customer Success"]);
+    expect(m.cycle.summary!.parciais).toHaveLength(10);
+    expect(m.cycle.summary!.nao_gerados).toEqual([]);
+    expect(rep(m, "atendimento")).toMatchObject({ status: "sem_dados", content: { summary: "Departamento não forneceu dados: não tem ferramenta de coleta, tarefa nem atividade registrada.", indicators: [], scorecard: null } });
+
+    // conteúdo vem só de registros: indicadores com origem, entrega com evidência, falta de fonte declarada
+    const dir = rep(m, "diretoria").content;
+    expect(rep(m, "diretoria").status).toBe("parcial");
+    expect(dir.missing_indicators).toEqual(["Receita"]); // sem cobrança integrada, não há número de receita
+    const contas = dir.indicators.find((i: { key: string }) => i.key === "contas");
+    expect(contas).toMatchObject({ value: 2, kind: "real", in_period: true });
+    expect(contas.source).toContain("Banco do LinkBase");
+    const eng = rep(m, "engenharia").content;
+    expect(eng.deliveries.find((d: { code: string }) => d.code === "LB-0001")).toMatchObject({ evidence: ["commit cc45949"] });
+    expect(eng.scorecard.delivered).toBeGreaterThanOrEqual(1);
+    expect(eng.sources.find((x: { tool: string }) => x.tool === "github.repositorio")).toMatchObject({ connected: false, runs_ok: 0 });
+    expect(eng.missing_indicators).toEqual(expect.arrayContaining(["Commits", "Testes automatizados"]));
+    expect(eng.operations.every((o: { id: number; at: string }) => o.id > 0 && !!o.at)).toBe(true);
+    expect(rep(m, "seguranca").content.indicators.find((i: { key: string }) => i.key === "sec_negados").value).toBe(5);
+    expect(rep(m, "financeiro").content.indicators).toEqual([]); // nada estimado onde não há fonte
+    const ven = rep(m, "vendas").content;
+    expect(ven.decisions.map((d: { code: string }) => d.code)).toEqual([dec.code]);
+    expect(ven.decisions[0]).toMatchObject({ kind: "autorizacao", level: 2, why: "Validar disposição a pagar" });
+    expect(m.decisions.map((d) => d.code)).toContain(dec.code);
+    // o relatório propõe, não autoriza: a tarefa continua esperando o segundo fator
+    expect((await (await admin.get(`/api/office/tasks/${dec.id}`)).json()).task.status).toBe("planejada");
+    const acts = ((await (await admin.get("/api/office/audit?limit=60")).json()).rows as { action: string }[]).map((r) => r.action);
+    expect(acts).toEqual(expect.arrayContaining(["reuniao.abrir", "relatorio.gerar", "reuniao.consolidar"]));
+    expect(acts).not.toContain("tarefa.autorizar");
+
+    // execução manual: cobre do fim da reunião anterior até agora, compara com o ciclo anterior, e dois cliques não geram duas
+    while (new Date().getSeconds() > 50) await new Promise((r) => setTimeout(r, 500));
+    const [p1, p2] = await Promise.all([admin.post("/api/office/meetings"), admin.post("/api/office/meetings")]);
+    const second = (await p1.json()).meeting as M;
+    expect((await p2.json()).meeting.id).toBe(second.id);
+    expect(second.trigger).toBe("manual");
+    expect(new Date(second.period_start).getTime()).toBe(new Date(first.period_end).getTime());
+    expect((await meetings()).meetings).toHaveLength(2);
+    const m2 = await meeting(second.id);
+    expect(m2.reports).toHaveLength(12);
+    expect(rep(m2, "diretoria").content.indicators.find((i: { key: string }) => i.key === "contas")).toMatchObject({ value: 2, prev_value: 2, change_pct: null });
+    expect(rep(m2, "engenharia").content.deliveries).toEqual([]); // a entrega do período anterior não é contada de novo
+
+    // falha na geração de um relatório: fica registrada, a reunião mostra, e o reprocesso conclui sem refazer os outros
+    const [st] = await sql`select id from office.cycle_steps where cycle_id = ${second.id} and department_id = 'produto'`;
+    await sql`delete from office.reports where cycle_id = ${second.id} and department_id = 'produto'`;
+    await sql`update office.cycle_steps set status = 'pendente', attempts = 0, run_after = now(), finished_at = null where id = ${st.id}`;
+    await sql`update office.cycles set status = 'em_andamento' where id = ${second.id}`;
+    await sql`alter table office.task_evidence rename to task_evidence_fora`;
+    try {
+      expect((await (await admin.post("/api/office/cycles/resume")).json()).processed).toBe(1);
+    } finally {
+      await sql`alter table office.task_evidence_fora rename to task_evidence`;
+    }
+    const broken = await meeting(second.id);
+    expect(broken.cycle.status).toBe("em_andamento");
+    expect(broken.reports).toHaveLength(11);
+    expect(broken.steps).toHaveLength(1);
+    expect(broken.steps[0]).toMatchObject({ department_id: "produto", status: "pendente", attempts: 1 });
+    expect(broken.steps[0].last_error).toContain("task_evidence");
+    await sql`update office.cycle_steps set run_after = now() where id = ${st.id}`;
+    expect((await (await admin.post("/api/office/cycles/resume")).json()).processed).toBe(1);
+    const fixed = await meeting(second.id);
+    expect(fixed.reports).toHaveLength(12);
+    expect(fixed.steps).toEqual([]);
+    expect(fixed.cycle.status).toBe("parcial");
+    expect(Number((await sql`select count(*)::int as n from office.audit_log where action = 'relatorio.gerar' and evidence like 'relatorio %' and detail->>'ciclo' = ${second.id}`)[0].n)).toBe(13); // 12 + o refeito
+
+    // perguntas e encaminhamentos ficam na reunião
+    expect((await admin.post(`/api/office/meetings/${second.id}/notes`, { data: { body: "" } })).status()).toBe(400);
+    expect((await admin.post(`/api/office/meetings/${second.id}/notes`, { data: { body: "Por que a fila parou na terça?", department_id: "operacoes" } })).status()).toBe(201);
+    expect((await meeting(second.id)).notes.map((x) => x.body)).toEqual(["Por que a fila parou na terça?"]);
+
+    // retenção: retratos e coletas além do prazo saem; relatórios dentro do prazo e o registro de atividades ficam
+    const [old] = await sql`select r.id from office.runs r where r.trigger = 'manual' and not exists (select 1 from office.cycle_steps st where st.run_id = r.id) order by r.finished_at limit 1`;
+    await sql`update office.metrics set collected_at = now() - interval '13 months' where run_id = ${old.id}`;
+    await sql`update office.runs set started_at = now() - interval '13 months', finished_at = now() - interval '13 months' where id = ${old.id}`;
+    const auditBefore = Number((await sql`select count(*)::int as n from office.audit_log`)[0].n);
+    expect((await cron()).status()).toBe(200);
+    expect(Number((await sql`select count(*)::int as n from office.runs where id = ${old.id}`)[0].n)).toBe(0);
+    expect(Number((await sql`select count(*)::int as n from office.metrics where run_id = ${old.id}`)[0].n)).toBe(0);
+    expect(Number((await sql`select count(*)::int as n from office.reports`)[0].n)).toBe(24);
+    expect(Number((await sql`select count(*)::int as n from office.audit_log`)[0].n)).toBeGreaterThanOrEqual(auditBefore);
+
+    // início e intervalo configuráveis, com validação e registro
+    expect((await admin.put("/api/office/meetings/settings", { data: { hours: 2 } })).status()).toBe(400);
+    expect((await admin.put("/api/office/meetings/settings", { data: { anchor: "não é data" } })).status()).toBe(400);
+    const start = new Date(Date.now() + 86_400_000).toISOString();
+    const cfg = await (await admin.put("/api/office/meetings/settings", { data: { anchor: start, hours: 48 } })).json();
+    expect(cfg.settings).toMatchObject({ anchor: start, hours: 48 });
+    expect(new Date(cfg.next_due).getTime()).toBe(new Date(start).getTime() + 48 * 3_600_000);
+    expect((await cron()).status()).toBe(200);
+    expect((await meetings()).meetings).toHaveLength(2); // com o início no futuro, o agendador não gera nada
+    expect(((await (await admin.get("/api/office/audit?limit=30")).json()).rows as { action: string }[]).some((r) => r.action === "reuniao.configurar")).toBe(true);
+    expect((await (await admin.get("/api/office/audit/verify")).json()).ok).toBe(true);
+  } finally {
+    await sql.end();
+  }
+});
+
+test("10. interface: portaria, salas, tarefa e largura em celular e computador", async ({ browser }) => {
   // sem sessão: vai para o login
   const out = await browser.newContext();
   const po = await out.newPage();
@@ -599,7 +739,7 @@ test("9. interface: portaria, salas, tarefa e largura em celular e computador", 
   await expect(page.locator(".of-ind", { hasText: "Repositório" }).getByText("Não conectado")).toBeVisible();
   await page.getByRole("button", { name: "Coletar agora" }).click();
   await expect(page.locator(".of-metric", { hasText: "Commit em execução" })).toBeVisible();
-  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("12");
+  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("13");
   await expect(page.locator(".of-ind", { hasText: "Testes automatizados" }).getByText("Sem dados")).toBeVisible();
   await expect(page.locator(".of-ind", { hasText: "Commits" }).getByText("Sem dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
@@ -627,6 +767,20 @@ test("9. interface: portaria, salas, tarefa e largura em celular e computador", 
   await page.locator(".of-task", { hasText: "Manual" }).first().click();
   await expect(page.locator(".of-steps .of-ind")).toHaveCount(12);
   await page.screenshot({ path: join(SHOTS, "office-07-ciclos.png"), fullPage: true });
+  // Sala de Reuniões: abrir a reunião, ver os 11 blocos e o relatório de um departamento no formato padrão
+  await page.locator('.side a[href="#reunioes"]').click();
+  await expect(page.getByRole("heading", { name: "Sala de Reuniões" })).toBeVisible();
+  await page.locator(".of-task", { hasText: "Manual" }).first().click();
+  await expect(page.getByRole("heading", { name: "Reunião de Diretoria" })).toBeVisible();
+  await expect(page.locator(".of-block")).toHaveCount(11);
+  await expect(page.locator(".of-block .of-room")).toHaveCount(12);
+  await page.screenshot({ path: join(SHOTS, "office-08-reuniao.png"), fullPage: true });
+  await page.locator(".of-block .of-room", { hasText: "Desenvolvimento & Engenharia" }).click();
+  const rd = page.getByRole("dialog");
+  for (const t of ["Resumo executivo", "Operações realizadas", "Indicadores", "Entregas concluídas", "Pendências", "Riscos", "Oportunidades", "Plano dos próximos três dias", "Decisões para o CEO", "Fontes e evidências"]) await expect(rd.getByRole("heading", { name: t, exact: true })).toBeVisible();
+  await expect(rd.getByText("Qualidade dos dados")).toBeVisible();
+  await page.screenshot({ path: join(SHOTS, "office-09-relatorio.png") });
+  await page.keyboard.press("Escape");
   await page.locator('.side a[href="#arquivo"]').click();
   await page.getByRole("button", { name: "Verificar integridade" }).click();
   await expect(page.getByText(/Íntegro · \d+ registros/)).toBeVisible();
@@ -635,7 +789,7 @@ test("9. interface: portaria, salas, tarefa e largura em celular e computador", 
   // sem rolagem horizontal em 6 larguras × 5 salas; no celular a navegação é a barra inferior
   for (const [w, h] of [[375, 812], [390, 844], [800, 1280], [1366, 768], [1920, 1080], [2560, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ["recepcao", "diretoria", "salas", "operacoes", "arquivo"]) {
+    for (const v of ["recepcao", "diretoria", "reunioes", "salas", "operacoes", "arquivo"]) {
       await page.goto(`${APP}/office#${v}`);
       await expect(page.locator(".content h1")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -110,3 +110,6 @@
 .of-steps { padding: 4px 16px 10px 16px; background: var(--sunken); border-top: 1px solid var(--hair-2) }
 .of-tasks > div + div > .of-task { border-top: 1px solid var(--hair-2) }
 .notice > span { min-width: 0 } .notice b { color: var(--ink); font-weight: 500 }
+.of-num { font: 11px/1 var(--f-brand); color: var(--hl); letter-spacing: .06em; align-self: center }
+.of-block { padding-top: 4px }
+button.of-room { font: inherit; width: 100% }
