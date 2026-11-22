@@ -28,6 +28,7 @@ const PAGES = {
 function json(res, code, data, headers = {}) { res.writeHead(code, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(data)); }
 const vec = (t) => { const v = new Array(64).fill(0); for (const w of String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter((x) => x.length > 2)) { const h = createHash("md5").update(w).digest(); v[h[0] % 64] += 1; v[h[1] % 64] += 0.5; } return v; };
 const OUTBOX = [];
+let officeFail = false; // GitHub do Office: o teste liga a falha para verificar o registro de erro
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const p = url.pathname;
@@ -61,6 +62,18 @@ const server = http.createServer(async (req, res) => {
   if (p === "/private") { res.writeHead(401); return res.end("login"); }
   if (p === "/blocked") { res.writeHead(429); return res.end("slow down"); }
   if (p === "/doc.pdf") { res.writeHead(200, { "content-type": "application/pdf" }); return res.end(PDF); }
+  // GitHub simulado para o Office: exige o token de teste; /office-fx/mode?fail=1 faz a API falhar
+  if (p === "/office-fx/mode") { officeFail = url.searchParams.get("fail") === "1"; return json(res, 200, { fail: officeFail }); }
+  const og = p.match(/^\/office-gh\/repos\/acme\/linkbase(\/.*)?$/);
+  if (og) {
+    if (req.headers.authorization !== "Bearer tok-gh-teste") return json(res, 401, { message: "Bad credentials" });
+    if (officeFail) return json(res, 500, { message: "indisponível" });
+    const sub = og[1] || "";
+    if (!sub) return json(res, 200, { default_branch: "main", open_issues_count: 5 });
+    if (sub === "/commits") return json(res, 200, Array.from({ length: url.searchParams.get("per_page") === "1" ? 1 : 4 }, (_, i) => ({ sha: `${"abc1234"}${String(i).repeat(33)}`, commit: { committer: { date: "2026-11-22T14:19:22Z" } } })));
+    if (sub === "/pulls") return json(res, 200, [{ number: 11 }, { number: 12 }]);
+    return json(res, 404, { message: "Not Found" });
+  }
   // GitHub API simulada
   const gh = p.match(/^\/gh\/repos\/([^/]+)\/([^/]+)(\/.*)?$/);
   if (gh) {

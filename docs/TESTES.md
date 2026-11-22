@@ -82,3 +82,17 @@ A página `/privacidade` é pública e precisa conter a seção da extensão (o 
 Também em `tests/access.spec.ts`: exclusão de conta (exige senha e confirmação, bloqueia o administrador, apaga tudo e encerra a sessão) e página `/privacidade` pública.
 
 Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolados por conta, Ollama/URL local só para o administrador, URL base livre ignorada em provedores oficiais.
+
+
+## LinkBase Office (`tests/office.spec.ts`, `tests/office-github.spec.ts`, `tests/office-closed.spec.ts`)
+
+15 fluxos em três execuções com ambientes diferentes (tabela em `docs/OFFICE.md` → Testes).
+
+- **Blindagem:** sem login, com outra conta (mesmo administradora do app), com token da extensão ou com cabeçalho `Authorization`, a API responde o mesmo 404 de uma rota inexistente e a página `/office` responde 404; escrita sem `Origin` é recusada; sem `OWNER_EMAIL` o Office não existe; tentativa de outra conta fica registrada e vira alerta.
+- **Segundo fator:** vetores da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, uma sessão por vez, bloqueio depois de 5 códigos errados (nem o código certo entra).
+- **Tarefas:** início vazio, máquina de estados, evidência obrigatória, aprovação de nível 2 e 3, escopo travado, dependências sem ciclo, mudança de responsável.
+- **Auditoria:** cadeia íntegra, sem segredo, banco recusa alteração e exclusão, adulteração detectada.
+- **Agentes:** começam sem dados, coleta só de leitura com origem e período, fonte ausente não vira número, permissão por agente, GitHub conectado sem vazar o token, erro não zera o último retrato.
+- **Orquestração:** disparo simultâneo gera um ciclo e nenhuma coleta repetida, tentativas com espera, etapa interrompida retomada, permissão conferida na execução, achados que abrem e fecham sozinhos, encadeamento.
+- **Isolamento:** migração do Office com falha não derruba o app nem o agendador; corrigida a causa, a execução seguinte aplica.
+- **Interface:** 6 larguras sem rolagem horizontal.
