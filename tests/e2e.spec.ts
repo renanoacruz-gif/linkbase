@@ -44,7 +44,17 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => ctx?.close());
 
 test("primeiro acesso cria a conta principal e mostra a biblioteca vazia", async () => {
+  // visitante vê a página de apresentação na raiz; páginas internas e o app instalado seguem para o login
   await page.goto("/");
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: /Tudo o que você salva/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planos" })).toBeVisible();
+  await page.goto("/biblioteca");
+  await expect(page).toHaveURL(/\/login\?next=%2Fbiblioteca/);
+  await page.goto("/?source=pwa");
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/");
+  await page.getByRole("banner").getByRole("link", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole("heading", { name: "Primeiro acesso" })).toBeVisible();
   await page.getByLabel("Nome").fill(USER.name);

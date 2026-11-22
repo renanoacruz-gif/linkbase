@@ -31,7 +31,7 @@ function LoginInner() {
     api<{ hasUsers: boolean; allowSignup: boolean; emailReset: boolean; user: unknown }>("auth/status").then((s) => {
       setStatus(s);
       if (s.user && !resetToken) router.replace(next.startsWith("/") ? next : "/");
-      if (!s.hasUsers) setMode("register");
+      if (!s.hasUsers || (s.allowSignup && sp.get("criar") && !resetToken)) setMode("register");
     }).catch(() => setErr("Servidor indisponível. Verifique a conexão."));
     if (invite && !resetToken) {
       api<{ valid: boolean; email: string | null }>("auth/invite", { body: { invite } }).then((r) => {

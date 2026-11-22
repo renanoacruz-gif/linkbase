@@ -70,7 +70,7 @@ self.addEventListener("fetch", (e) => {
         const c = await caches.open(SHELL);
         try {
           const res = await Promise.race([fetch(req), timeout(5000)]);
-          if (res.ok && !res.redirected && ROUTES.includes(key)) c.put(key, res.clone());
+          if (res.ok && !res.redirected && !res.headers.get("x-lb-public") && ROUTES.includes(key)) c.put(key, res.clone());
           return res;
         } catch (_) {
           return (await c.match(key)) || (await c.match("/")) || new Response("<h1>Sem conexão</h1><p>Abra o LinkBase com internet uma vez para habilitar o modo offline.</p>", { headers: { "content-type": "text/html; charset=utf-8" } });

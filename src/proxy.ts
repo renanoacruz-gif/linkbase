@@ -4,6 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(req: NextRequest) {
   if (!req.cookies.get("lb_session")) {
     const url = req.nextUrl.clone();
+    // Visitante na raiz vê a página de apresentação (o app instalado segue direto para o login).
+    if (url.pathname === "/" && url.searchParams.get("source") !== "pwa") {
+      url.pathname = "/landing";
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-lb-public", "1");
+      return res;
+    }
     url.pathname = "/login";
     url.search = req.nextUrl.pathname === "/" ? "" : `?next=${encodeURIComponent(req.nextUrl.pathname + req.nextUrl.search)}`;
     return NextResponse.redirect(url);
@@ -12,5 +19,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|login|privacidade|sw\\.js|manifest\\.webmanifest|icons|favicon\\.ico|robots\\.txt|offline).*)"],
+  matcher: ["/((?!api|_next|login|landing|privacidade|sw\\.js|manifest\\.webmanifest|icons|favicon\\.ico|robots\\.txt|offline).*)"],
 };
