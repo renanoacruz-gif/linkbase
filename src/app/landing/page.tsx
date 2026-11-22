@@ -4,6 +4,10 @@ import { Icon, Logo } from "@/components/icons";
 import "./landing.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_URL || "https://linkbaseapp.netlify.app"),
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", locale: "pt_BR", siteName: "LinkBase", url: "/", ...{ title: "LinkBase — Meu conhecimento, organizado.", description: "Guarde links, guias, repositórios e prompts em fichas claras e reencontre quando precisar.", images: [{ url: "/icons/og.png", width: 1200, height: 630 }] } },
+  twitter: { card: "summary_large_image", title: "LinkBase — Meu conhecimento, organizado.", images: ["/icons/og.png"] },
   title: "LinkBase — Meu conhecimento, organizado.",
   description: "Biblioteca pessoal para guardar, entender e reencontrar links, guias, repositórios, prompts e documentos. No computador, no celular e direto do navegador.",
 };
