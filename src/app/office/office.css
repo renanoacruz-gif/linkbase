@@ -107,3 +107,6 @@
   .of-wide { display: none }
 }
 @media (min-width: 768px) { .of-narrow { display: none } }
+.of-steps { padding: 4px 16px 10px 16px; background: var(--sunken); border-top: 1px solid var(--hair-2) }
+.of-tasks > div + div > .of-task { border-top: 1px solid var(--hair-2) }
+.notice > span { min-width: 0 } .notice b { color: var(--ink); font-weight: 500 }

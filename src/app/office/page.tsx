@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, bus, HttpError, toast } from "@/client/api";
 import { Icon, Logo } from "@/components/icons";
-import { Dialog, fmtDate } from "@/components/ui";
+import { Dialog, Seg, fmtDate } from "@/components/ui";
 
 // ---------- Tipos e rótulos ----------
 type St = "backlog" | "planejada" | "autorizada" | "em_execucao" | "em_validacao" | "concluida" | "bloqueada" | "cancelada" | "falha";
@@ -14,7 +14,10 @@ type Metric = { department_id: string; tool_id: string; key: string; label: stri
 type ToolInfo = { id: string; name: string; source: string; integration: string; connected: boolean; needs: string };
 type Run = { id: string; tool_id: string; trigger: string; status: "ok" | "erro"; finished_at: string; duration_ms: number; error: string | null; metrics_count: number };
 type Integration = { id: string; name: string; connected: boolean; needs: string };
-type Overview = { departments: Dept[]; totals: Record<string, number>; desk: Record<"approvals" | "validations" | "blocked" | "overdue" | "failed", Task[]>; activity: Log[]; headline: Metric[]; integrations: Integration[] };
+type Finding = { id: string; kind: string; severity: "info" | "atencao" | "critico"; department_id: string | null; task_id: string | null; title: string; detail: string; first_seen_at: string };
+type Cycle = { id: string; window_key: string; trigger: "manual" | "agendado"; status: "em_andamento" | "completo" | "parcial"; started_at: string; finished_at: string | null; ok: number; erro: number; negado: number; sem_fonte: number; pendentes: number };
+type Step = { id: string; department: string; tool_id: string; status: string; attempts: number; run_after: string; last_error: string | null };
+type Overview = { departments: Dept[]; totals: Record<string, number>; desk: Record<"approvals" | "validations" | "blocked" | "overdue" | "failed", Task[]>; activity: Log[]; headline: Metric[]; integrations: Integration[]; findings: Finding[] };
 type Status = { mfa: "ausente" | "pendente" | "ativa"; elevated: boolean; expires_at: string | null; session_minutes: number };
 type Detail = { task: Task; deps: Pick<Task, "id" | "code" | "title" | "status">[]; dependents: Pick<Task, "id" | "code" | "title" | "status">[]; evidence: { id: string; kind: string; ref: string; note: string | null; created_at: string }[]; history: Log[]; allowed: St[] };
 
@@ -28,6 +31,7 @@ const ACTION: Record<string, string> = {
   "tarefa.criar": "Tarefa criada", "tarefa.transicao": "Mudança de estado", "tarefa.autorizar": "Autorização do CEO", "tarefa.rejeitar": "Rejeição do CEO", "tarefa.editar": "Edição",
   "tarefa.responsavel": "Mudança de responsável", "tarefa.evidencia": "Evidência anexada", "tarefa.dependencia": "Dependência criada", "tarefa.dependencia.remover": "Dependência removida",
   "mfa.configurar": "Segundo fator: configuração iniciada", "mfa.ativar": "Segundo fator ativado", "mfa.codigo": "Código do segundo fator recusado", "office.entrar": "Entrada no Office", "office.bloquear": "Office bloqueado", "coleta.executar": "Coleta de dados",
+  "ciclo.abrir": "Ciclo aberto", "ciclo.concluir": "Ciclo concluído", "achado.abrir": "Cobrança do orquestrador", "achado.resolver": "Achado resolvido", "tarefa.liberada": "Liberada: dependência concluída",
 };
 const VIEWS = [
   { id: "recepcao", label: "Recepção", icon: "home" },
@@ -49,6 +53,9 @@ function logText(l: Log) {
   if (Array.isArray(d.campos)) parts.push(`campos: ${d.campos.join(", ")}`);
   if (d.tipo) parts.push(String(d.tipo));
   if (d.observacao) parts.push(`"${d.observacao}"`);
+  if (d.titulo) parts.push(String(d.titulo));
+  if (d.concluida) parts.push(`${d.concluida} concluída`);
+  if (d.estado) parts.push(`${d.estado}: ${d.ok ?? 0} ok, ${d.erro ?? 0} com erro, ${d.sem_fonte ?? 0} sem fonte`);
   if (l.action === "coleta.executar") parts.push([l.tool, d.metricas !== undefined ? `${d.metricas} métricas` : "", d.erro || d.motivo || ""].filter(Boolean).join(" · "));
   return parts.join(" · ");
 }
@@ -279,7 +286,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
           <button className="btn sm" onClick={onLock}><Icon name="lock" /> Bloquear</button>
         </div>
         <main className="content">
-          {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} mutated={mutated} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
+          {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
             : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} /> : <Archive rev={rev} />}
         </main>
       </div>
@@ -305,6 +312,7 @@ function TaskList({ tasks, openTask, empty }: { tasks: Task[]; openTask: (id: st
           <span className="meta">
             {overdue(t) && <Seal tone="bad">Atrasada</Seal>}
             {t.due_at && !overdue(t) && <span className="muted num" style={{ fontSize: 12 }}>até {fmtDate(t.due_at, { day: "2-digit", month: "short" })}</span>}
+            {t.open_deps > 0 && !["concluida", "cancelada"].includes(t.status) && <Seal>Aguarda dependência</Seal>}
             {t.level > 1 && <Seal tone={t.level === 3 ? "bad" : "warn"}>N{t.level}</Seal>}
             <Seal tone={ST_TONE[t.status]}>{ST[t.status]}</Seal>
           </span>
@@ -318,16 +326,11 @@ const Sec = ({ title, n, children }: { title: string; n?: number; children: Reac
 );
 const openCount = (ov: Overview) => ov.departments.reduce((a, d) => a + d.open, 0);
 
-function Reception({ ov, mutated }: { ov: Overview; mutated: () => void }) {
+function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   const col = useCollect(mutated);
   const waiting = ov.desk.approvals.length + ov.desk.validations.length;
-  const alerts = [
-    ov.desk.approvals.length && { tone: "warn", text: `${ov.desk.approvals.length} ${ov.desk.approvals.length === 1 ? "tarefa aguarda" : "tarefas aguardam"} sua autorização`, href: "#diretoria" },
-    ov.desk.validations.length && { tone: "warn", text: `${ov.desk.validations.length} ${ov.desk.validations.length === 1 ? "entrega aguarda" : "entregas aguardam"} validação`, href: "#diretoria" },
-    ov.desk.overdue.length && { tone: "bad", text: `${ov.desk.overdue.length} ${ov.desk.overdue.length === 1 ? "tarefa atrasada" : "tarefas atrasadas"}`, href: "#diretoria" },
-    ov.desk.blocked.length && { tone: "bad", text: `${ov.desk.blocked.length} ${ov.desk.blocked.length === 1 ? "tarefa bloqueada" : "tarefas bloqueadas"}`, href: "#diretoria" },
-    ov.desk.failed.length && { tone: "bad", text: `${ov.desk.failed.length} com falha registrada`, href: "#diretoria" },
-  ].filter(Boolean) as { tone: string; text: string; href: string }[];
+  const [checking, setChecking] = useState(false);
+  const recheck = () => { setChecking(true); call("office/findings/evaluate", { method: "POST" }).then(mutated, fail).finally(() => setChecking(false)); };
   const ceo = ov.departments.find((d) => d.id === "diretoria");
   const orq = ov.departments.find((d) => d.id === "orquestracao");
   const rest = ov.departments.filter((d) => d.id !== "diretoria" && d.id !== "orquestracao");
@@ -341,9 +344,14 @@ function Reception({ ov, mutated }: { ov: Overview; mutated: () => void }) {
         <a className={`of-kpi${ov.desk.blocked.length ? " bad" : ""}`} href="#diretoria"><b>{ov.desk.blocked.length}</b>Bloqueadas</a>
         <a className={`of-kpi${ov.desk.overdue.length ? " bad" : ""}`} href="#diretoria"><b>{ov.desk.overdue.length}</b>Atrasadas</a>
       </div>
-      <Sec title="Alertas" n={alerts.length}>
-        {alerts.length ? <div className="stack">{alerts.map((a) => <a key={a.text} className={`notice ${a.tone}`} href={a.href}><Icon name="warning" /><span>{a.text}</span></a>)}</div> : <div className="of-none">Nada pede sua atenção agora.</div>}
-      </Sec>
+      <section>
+        <div className="of-sec"><h2>Alertas</h2><span className="count">{ov.findings.length}</span><span className="spacer" /><button className="btn sm" disabled={checking} onClick={recheck}><Icon name="refresh" /> Reavaliar</button></div>
+        {ov.findings.length ? <div className="stack">{ov.findings.map((f) => (
+          <a key={f.id} className={`notice ${f.severity === "info" ? "" : f.severity === "critico" ? "bad" : "warn"}`} href={f.task_id ? "#operacoes" : f.department_id ? `#sala-${f.department_id}` : "#operacoes"} onClick={(e) => { if (f.task_id) { e.preventDefault(); openTask(f.task_id); } }}>
+            <Icon name={f.severity === "info" ? "info" : "warning"} /><span><b>{f.title}</b><small className="of-needs">{f.detail} Desde {fmtDate(f.first_seen_at, WHEN)}.</small></span>
+          </a>
+        ))}</div> : <div className="of-none">Nada pede sua atenção agora.</div>}
+      </section>
       <section>
         <div className="of-sec"><h2>Indicadores</h2><span className="spacer" /><button className="btn sm" disabled={col.busy} onClick={() => col.run()}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button></div>
         {ov.headline.length ? <div className="of-metrics panel">{ov.headline.map((m) => <MetricRow key={m.department_id + m.key} m={m} />)}</div>
@@ -476,30 +484,116 @@ function Room({ id, rev, mutated, openTask, newTask }: { id: string } & Ctx) {
   );
 }
 
-function Operations({ ov, rev, openTask, newTask }: { ov: Overview } & Ctx) {
+function Operations({ ov, rev, mutated, openTask, newTask }: { ov: Overview } & Ctx) {
+  const [tab, setTab] = useState<"tarefas" | "ciclos">("tarefas");
   const [status, setStatus] = useState<St | "">("");
   const [dept, setDept] = useState("");
+  const [chain, setChain] = useState(false);
   const q = new URLSearchParams();
   if (status) q.set("status", status);
   if (dept) q.set("dept", dept);
-  const data = useLoad<{ tasks: Task[] }>(`office/tasks?${q}`, rev);
+  const data = useLoad<{ tasks: Task[] }>(tab === "tarefas" ? `office/tasks?${q}` : null, rev);
   const step = (s: St) => <button key={s} aria-pressed={status === s} onClick={() => setStatus(status === s ? "" : s)}><b>{ov.totals[s] || 0}</b>{ST[s]}</button>;
   return (
     <div className="stack-l">
       <div className="page-head">
-        <div><h1>Centro de Operações</h1><p className="sub">Todas as tarefas, no fluxo de estados. Uma tarefa só é concluída com evidência verificável.</p></div>
-        <div className="actions"><button className="btn primary" onClick={() => newTask("")}><Icon name="plus" /> Nova tarefa</button></div>
+        <div><h1>Centro de Operações</h1><p className="sub">Tarefas no fluxo de estados e ciclos de coleta dos agentes. Uma tarefa só é concluída com evidência verificável.</p></div>
+        <div className="actions">
+          <Seg label="Visão" value={tab} onChange={setTab} options={[{ value: "tarefas", label: "Tarefas" }, { value: "ciclos", label: "Ciclos" }]} />
+          {tab === "tarefas" && <><button className="btn" onClick={() => setChain(true)}><Icon name="merge" /> Novo encadeamento</button><button className="btn primary" onClick={() => newTask("")}><Icon name="plus" /> Nova tarefa</button></>}
+        </div>
       </div>
-      <div className="of-pipe" role="group" aria-label="Filtrar por estado">{FLOW.map(step)}<span className="sep" />{SIDE.map(step)}</div>
-      <div className="row-gap">
-        <select id="office-filter-dept" className="select" aria-label="Departamento" style={{ maxWidth: 320 }} value={dept} onChange={(e) => setDept(e.target.value)}>
-          <option value="">Todos os departamentos</option>
-          {ov.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        {(status || dept) && <button className="btn ghost sm" onClick={() => { setStatus(""); setDept(""); }}>Limpar filtros</button>}
-      </div>
-      {data ? <TaskList tasks={data.tasks} openTask={openTask} empty={status || dept ? "Nenhuma tarefa com esses filtros." : "Nenhuma tarefa registrada. Crie a primeira em Nova tarefa."} /> : <div className="skeleton" style={{ height: 80 }} />}
+      {tab === "ciclos" ? <Cycles rev={rev} mutated={mutated} /> : (
+        <>
+          <div className="of-pipe" role="group" aria-label="Filtrar por estado">{FLOW.map(step)}<span className="sep" />{SIDE.map(step)}</div>
+          <div className="row-gap">
+            <select id="office-filter-dept" className="select" aria-label="Departamento" style={{ maxWidth: 320 }} value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="">Todos os departamentos</option>
+              {ov.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            {(status || dept) && <button className="btn ghost sm" onClick={() => { setStatus(""); setDept(""); }}>Limpar filtros</button>}
+          </div>
+          {data ? <TaskList tasks={data.tasks} openTask={openTask} empty={status || dept ? "Nenhuma tarefa com esses filtros." : "Nenhuma tarefa registrada. Crie a primeira em Nova tarefa."} /> : <div className="skeleton" style={{ height: 80 }} />}
+        </>
+      )}
+      {chain && <NewChain depts={ov.departments} onClose={() => setChain(false)} onCreated={() => { setChain(false); mutated(); }} />}
     </div>
+  );
+}
+
+const CYCLE: Record<string, [string, string]> = { completo: ["Completo", "good"], parcial: ["Parcial", "bad"], em_andamento: ["Em andamento", "warn"] };
+const STEP: Record<string, [string, string]> = { ok: ["ok", "good"], erro: ["erro", "bad"], negado: ["barrada", "bad"], nao_conectado: ["sem fonte", ""], pendente: ["pendente", "warn"], executando: ["executando", "lime"] };
+
+function Cycles({ rev, mutated }: { rev: number; mutated: () => void }) {
+  const data = useLoad<{ cycles: Cycle[]; interval_hours: number }>("office/cycles", rev);
+  const [open, setOpen] = useState<string | null>(null);
+  const detail = useLoad<{ steps: Step[] }>(open ? `office/cycles/${open}` : null, rev);
+  const [busy, setBusy] = useState(false);
+  const run = (path: string, ok: string) => { setBusy(true); call(path, { method: "POST" }).then(() => { toast(ok); mutated(); }, fail).finally(() => setBusy(false)); };
+  if (!data) return <div className="skeleton" style={{ height: 80 }} />;
+  const pending = data.cycles.some((c) => c.pendentes > 0);
+  return (
+    <div className="stack">
+      <div className="row-gap">
+        <span className="muted" style={{ fontSize: 13.5 }}>O agendador abre um ciclo a cada {data.interval_hours} h. Etapa com erro tenta de novo até 3 vezes; etapa interrompida é retomada.</span>
+        <span className="spacer" style={{ flex: 1 }} />
+        {pending && <button className="btn" disabled={busy} onClick={() => run("office/cycles/resume", "Etapas pendentes processadas.")}>Retomar pendentes</button>}
+        <button className="btn primary" disabled={busy} onClick={() => run("office/cycles", "Ciclo executado.")}><Icon name="refresh" /> Executar ciclo agora</button>
+      </div>
+      {!data.cycles.length ? <div className="of-none">Nenhum ciclo executado. O primeiro abre na próxima execução do agendador, ou agora pelo botão.</div> : (
+        <div className="of-tasks">
+          {data.cycles.map((c) => (
+            <div key={c.id}>
+              <button className="of-task" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                <span className="code">{c.trigger === "agendado" ? "Agendado" : "Manual"}</span>
+                <span className="ttl">{fmtDate(c.started_at, WHEN)}</span>
+                <span className="sub">{c.ok} ok · {c.erro} com erro · {c.sem_fonte} sem fonte{c.negado ? ` · ${c.negado} barrada` : ""}{c.pendentes ? ` · ${c.pendentes} pendente` : ""}</span>
+                <span className="meta"><Seal tone={CYCLE[c.status][1]}>{CYCLE[c.status][0]}</Seal></span>
+              </button>
+              {open === c.id && detail && <div className="of-steps">{detail.steps.map((st) => (
+                <div key={st.id} className="of-ind"><span>{st.department} · {st.tool_id}<small className="of-needs">{st.attempts} {st.attempts === 1 ? "tentativa" : "tentativas"}{st.last_error ? ` · ${st.last_error}` : ""}{st.status === "pendente" ? ` · nova tentativa a partir de ${fmtDate(st.run_after, WHEN)}` : ""}</small></span><Seal tone={STEP[st.status]?.[1]}>{STEP[st.status]?.[0] || st.status}</Seal></div>
+              ))}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewChain({ depts, onClose, onCreated }: { depts: Dept[]; onClose: () => void; onCreated: () => void }) {
+  const [title, setTitle] = useState("");
+  const [level, setLevel] = useState("1");
+  const [steps, setSteps] = useState([{ department_id: "", title: "" }, { department_id: "", title: "" }]);
+  const [busy, setBusy] = useState(false);
+  const edit = (i: number, k: "department_id" | "title", val: string) => setSteps(steps.map((s, n) => (n === i ? { ...s, [k]: val } : s)));
+  const ready = title.trim() && steps.every((s) => s.department_id && s.title.trim());
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { tasks } = await call<{ tasks: { code: string }[] }>("office/chains", { body: { title, level: Number(level), steps } });
+      toast(`Encadeamento criado: ${tasks.map((t) => t.code).join(" → ")}.`);
+      onCreated();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog title="Novo encadeamento" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !ready} onClick={save}>Criar tarefas encadeadas</button></>}>
+      <div className="stack">
+        <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>Cada etapa vira uma tarefa no backlog da sala escolhida e só pode começar depois que a anterior for concluída.</p>
+        <label className="field"><span>Assunto</span><input id="office-chain-title" className="input" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="field"><span>Nível de autonomia das etapas</span><select id="office-chain-level" className="select" value={level} onChange={(e) => setLevel(e.target.value)}><option value="1">1 · baixo risco</option><option value="2">2 · aprovação</option><option value="3">3 · crítico</option></select></label>
+        {steps.map((s, i) => (
+          <div key={i} className="form-grid" style={{ alignItems: "end" }}>
+            <label className="field"><span>Etapa {i + 1}: sala</span><select id={`office-chain-dept-${i}`} className="select" value={s.department_id} onChange={(e) => edit(i, "department_id", e.target.value)}><option value="">Escolha</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <label className="field"><span>O que essa sala faz</span><input id={`office-chain-step-${i}`} className="input" value={s.title} onChange={(e) => edit(i, "title", e.target.value)} /></label>
+          </div>
+        ))}
+        <div className="row-gap">
+          {steps.length < 8 && <button className="btn sm" onClick={() => setSteps([...steps, { department_id: "", title: "" }])}><Icon name="plus" /> Etapa</button>}
+          {steps.length > 2 && <button className="btn ghost sm" onClick={() => setSteps(steps.slice(0, -1))}>Remover última</button>}
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

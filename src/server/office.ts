@@ -1,16 +1,15 @@
-// LinkBase Office — Fase 2 (segundo fator, tarefas, evidências, trilha de auditoria) e Fase 3 (coletas dos agentes).
+// LinkBase Office — rotas: segundo fator, tarefas, evidências, coletas dos agentes, ciclos e achados (Fases 2 a 4).
 // Tudo aqui exige administrador; fora das rotas de segundo fator, exige também sessão elevada por TOTP.
-import { createHash } from "node:crypto";
-import type postgres from "postgres";
 import { sql } from "./db";
 import { ApiError, json, readJson, v } from "./http";
 import { requireAdmin } from "./access";
 import { decrypt, encrypt, rateLimit, sha, verifyPassword, SESSION_COOKIE, type User } from "./auth";
 import { matchStep, newSecret, otpauthUri } from "./totp";
-import { INTEGRATIONS, integrationById, noteBuild, toolById, type Metric } from "./office-tools";
+import { integrationById, toolById } from "./office-tools";
+import { audit, auditTx, verifyChain, type Q } from "./office-audit";
+import { collect, collectHours, cycleSummary, evaluateFindings, integrations, latestMetrics, HEADLINE, openCycle, processSteps } from "./office-engine";
 import type { Ctx } from "./routes";
 
-type Q = postgres.TransactionSql;
 type On = (method: string, path: string, handler: (ctx: Ctx) => Promise<Response>) => unknown;
 
 export const STATUSES = ["backlog", "planejada", "autorizada", "em_execucao", "em_validacao", "concluida", "bloqueada", "cancelada", "falha"] as const;
@@ -36,47 +35,6 @@ function sessionId(req: Request) {
   const m = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
   if (!m) throw new ApiError(401, "Sessão expirada. Entre novamente.");
   return sha(decodeURIComponent(m[1]));
-}
-
-// ---------------- Trilha de auditoria (só inserção, hash encadeado) ----------------
-
-type AuditIn = { actorKind?: "ceo" | "agente" | "sistema"; actor: string; action: string; tool?: string | null; taskId?: string | null; target?: string | null; result?: "ok" | "negado" | "erro"; evidence?: string | null; detail?: Record<string, unknown> };
-type AuditRow = { at: string; actor_kind: string; actor: string; action: string; tool: string | null; task_id: string | null; target: string | null; result: string; evidence: string | null; detail: unknown };
-
-// JSON com chaves ordenadas: o jsonb do Postgres não preserva a ordem, e o hash precisa ser recalculável.
-const stable = (x: unknown): string =>
-  x === null || typeof x !== "object" ? JSON.stringify(x ?? null)
-  : Array.isArray(x) ? `[${x.map(stable).join(",")}]`
-  : `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${stable((x as Record<string, unknown>)[k])}`).join(",")}}`;
-
-const auditHash = (prev: string | null, r: AuditRow) =>
-  createHash("sha256").update(stable([prev, r.at, r.actor_kind, r.actor, r.action, r.tool, r.task_id, r.target, r.result, r.evidence, r.detail])).digest("hex");
-
-async function auditTx(tx: Q, a: AuditIn) {
-  await tx`select pg_advisory_xact_lock(727275)`; // uma inserção por vez: cada linha assina a anterior
-  const [last] = await tx`select hash from office.audit_log order by id desc limit 1`;
-  const row: AuditRow = {
-    at: new Date().toISOString(), actor_kind: a.actorKind || "ceo", actor: a.actor, action: a.action, tool: a.tool ?? null, task_id: a.taskId ?? null,
-    target: a.target ?? null, result: a.result || "ok", evidence: a.evidence ?? null, detail: JSON.parse(JSON.stringify(a.detail || {})),
-  };
-  await tx`insert into office.audit_log (at, actor_kind, actor, action, tool, task_id, target, result, evidence, detail, prev_hash, hash)
-           values (${row.at}, ${row.actor_kind}, ${row.actor}, ${row.action}, ${row.tool}, ${row.task_id}, ${row.target}, ${row.result}, ${row.evidence}, ${tx.json(row.detail as never)}, ${last?.hash ?? null}, ${auditHash(last?.hash ?? null, row)})`;
-}
-const audit = (a: AuditIn) => sql.begin((tx) => auditTx(tx, a));
-
-async function verifyChain() {
-  let prev: string | null = null, checked = 0, after = 0;
-  for (;;) {
-    const rows = await sql`select id, at, actor_kind, actor, action, tool, task_id, target, result, evidence, detail, prev_hash, hash from office.audit_log where id > ${after} order by id limit 1000`;
-    if (!rows.length) return { ok: true, checked, broken_at: null };
-    for (const r of rows) {
-      const row: AuditRow = { at: new Date(r.at).toISOString(), actor_kind: r.actor_kind, actor: r.actor, action: r.action, tool: r.tool, task_id: r.task_id, target: r.target, result: r.result, evidence: r.evidence, detail: r.detail };
-      if (r.prev_hash !== prev || r.hash !== auditHash(prev, row)) return { ok: false, checked, broken_at: Number(r.id) };
-      prev = r.hash;
-      after = Number(r.id);
-      checked++;
-    }
-  }
 }
 
 // ---------------- Segundo fator e sessão elevada ----------------
@@ -167,6 +125,13 @@ async function transition(ctx: Ctx) {
       if (n === 0) throw new ApiError(409, "Anexe ao menos uma evidência (link ou registro) antes de concluir.", { codigo: "EVIDENCIA_OBRIGATORIA" });
     }
     const [u] = await tx`update office.tasks set status = ${to}, resume_status = ${to === "bloqueada" ? t.status : null}, updated_at = now() where id = ${t.id} returning *`;
+    if (to === "concluida") {
+      // Encadeamento: avisa, no histórico de cada tarefa que dependia desta, que ela ficou liberada.
+      const freed = await tx`select dt.id, dt.code from office.task_deps x join office.tasks dt on dt.id = x.task_id
+                             where x.depends_on = ${t.id} and dt.status not in ('concluida', 'cancelada')
+                               and not exists (select 1 from office.task_deps y join office.tasks o on o.id = y.depends_on where y.task_id = dt.id and o.status <> 'concluida')`;
+      for (const f of freed) await auditTx(tx, { actorKind: "agente", actor: "orquestracao", action: "tarefa.liberada", taskId: f.id, target: f.code, detail: { concluida: t.code } });
+    }
     await auditTx(tx, {
       actor: ctx.user.id, action: approving ? "tarefa.autorizar" : rejecting ? "tarefa.rejeitar" : "tarefa.transicao", taskId: t.id, target: t.code,
       detail: { de: t.status, para: to, nivel: t.level, ...(note ? { observacao: note } : {}), ...(approving ? { segundo_fator: true } : {}) },
@@ -174,53 +139,6 @@ async function transition(ctx: Ctx) {
     return u;
   });
   return json({ task });
-}
-
-// ---------------- Agentes: coletas só de leitura (Fase 3) ----------------
-
-type CollectResult = { department_id: string; tool_id: string; status: "ok" | "erro" | "nao_conectado"; metrics: number; error?: string; needs?: string };
-const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("Tempo esgotado.")), ms))]);
-
-// Executa as ferramentas permitidas. Fonte não conectada não gera número nem execução: o indicador continua "Sem dados".
-async function collect(pairs: { department_id: string; tool_id: string }[], trigger: "manual" | "agendado"): Promise<CollectResult[]> {
-  const out: CollectResult[] = [];
-  for (const { department_id, tool_id } of pairs) {
-    const tool = toolById(tool_id);
-    const integ = tool && integrationById(tool.integration);
-    if (!tool || !integ) continue;
-    if (!integ.connected()) { out.push({ department_id, tool_id, status: "nao_conectado", metrics: 0, needs: integ.needs }); continue; }
-    const started = new Date(), t0 = performance.now();
-    let metrics: Metric[] = [], error: string | null = null;
-    try { metrics = await withTimeout(tool.run(), 12_000); } catch (e) { error = String((e as Error).message || e).slice(0, 300); }
-    const finished = new Date(), ms = Math.round(performance.now() - t0);
-    await sql.begin(async (tx) => {
-      const [run] = await tx`insert into office.runs (department_id, tool_id, trigger, status, started_at, finished_at, duration_ms, error, metrics_count)
-                             values (${department_id}, ${tool_id}, ${trigger}, ${error ? "erro" : "ok"}, ${started}, ${finished}, ${ms}, ${error}, ${metrics.length}) returning id`;
-      for (const m of metrics)
-        await tx`insert into office.metrics (run_id, department_id, tool_id, key, label, indicator, value, text_value, unit, kind, source, period_start, period_end, collected_at)
-                 values (${run.id}, ${department_id}, ${tool_id}, ${m.key}, ${m.label}, ${m.indicator ?? null}, ${m.value ?? null}, ${m.text ?? null}, ${m.unit ?? null}, ${m.kind || "real"}, ${tool.source}, ${m.period?.[0] ?? null}, ${m.period?.[1] ?? null}, ${finished})`;
-      await auditTx(tx, { actorKind: "agente", actor: department_id, action: "coleta.executar", tool: tool_id, target: department_id, result: error ? "erro" : "ok", evidence: `coleta ${run.id}`, detail: { metricas: metrics.length, ms, origem: trigger, ...(error ? { erro: error } : {}) } });
-    });
-    out.push({ department_id, tool_id, status: error ? "erro" : "ok", metrics: metrics.length, ...(error ? { error } : {}) });
-  }
-  return out;
-}
-
-// Retrato mais recente: métricas da última coleta bem-sucedida de cada ferramenta, com o valor anterior para comparação.
-const latestMetrics = (where: ReturnType<typeof sql>) => sql`
-  select m.department_id, m.tool_id, m.key, m.label, m.indicator, m.value::float8 as value, m.text_value, m.unit, m.kind, m.source, m.period_start, m.period_end, m.collected_at,
-    (select p.value::float8 from office.metrics p where p.department_id = m.department_id and p.key = m.key and p.id < m.id order by p.id desc limit 1) as prev_value,
-    (select p.collected_at from office.metrics p where p.department_id = m.department_id and p.key = m.key and p.id < m.id order by p.id desc limit 1) as prev_at
-  from office.metrics m
-  where m.run_id in (select distinct on (r.department_id, r.tool_id) r.id from office.runs r where r.status = 'ok' order by r.department_id, r.tool_id, r.finished_at desc) and ${where}
-  order by m.id`;
-const HEADLINE = ["contas", "contas_ativas_3d", "lista_espera", "versao", "banco_bytes", "fila_pendentes", "deploys_mes", "cron_min"];
-const integrations = () => INTEGRATIONS.map((i) => ({ id: i.id, name: i.name, connected: i.connected(), needs: i.needs }));
-
-// Chamado por /api/cron: registra que o agendador rodou e qual build está no ar. Nunca derruba o agendador.
-export async function cronBeat() {
-  await sql`insert into office.heartbeats (name, last_at) values ('cron', now()) on conflict (name) do update set last_at = now(), beats = office.heartbeats.beats + 1`;
-  await noteBuild();
 }
 
 export function registerOffice(on: On) {
@@ -284,7 +202,9 @@ export function registerOffice(on: On) {
       sql`select id, at, actor_kind, action, target, result, detail from office.audit_log order by id desc limit 12`,
     ]);
     const headline = await latestMetrics(sql`m.key in ${sql(HEADLINE)}`);
-    return json({ departments, totals: Object.fromEntries(totals.map((r) => [r.status, r.n])), desk: { approvals, validations, blocked, overdue, failed }, activity, headline, integrations: integrations() });
+    const findings = await sql`select f.id, f.kind, f.severity, f.department_id, f.task_id, f.title, f.detail, f.first_seen_at, f.last_seen_at from office.findings f where f.status = 'aberto'
+                               order by case f.severity when 'critico' then 0 when 'atencao' then 1 else 2 end, f.first_seen_at limit 100`;
+    return json({ departments, totals: Object.fromEntries(totals.map((r) => [r.status, r.n])), desk: { approvals, validations, blocked, overdue, failed }, activity, headline, integrations: integrations(), findings });
   });
   on("GET", "office/departments/:id", async (ctx) => {
     await requireOffice(ctx);
@@ -315,7 +235,69 @@ export function registerOffice(on: On) {
       await audit({ actorKind: "agente", actor: dept, action: "coleta.executar", tool: tool.slice(0, 60), target: dept, result: "negado", detail: { motivo: "ferramenta não permitida para este agente" } });
       throw new ApiError(403, "Este agente não tem permissão para usar essa ferramenta.", { codigo: "FERRAMENTA_NAO_PERMITIDA" });
     }
-    return json({ results: await collect(pairs as unknown as { department_id: string; tool_id: string }[], "manual") });
+    const results = await collect(pairs as unknown as { department_id: string; tool_id: string }[], "manual");
+    await evaluateFindings();
+    return json({ results });
+  });
+
+  // --- orquestração: ciclos, achados e encadeamentos ---
+  on("GET", "office/cycles", async (ctx) => {
+    await requireOffice(ctx);
+    return json({ cycles: await cycleSummary(sql`true`), interval_hours: collectHours() });
+  });
+  on("GET", "office/cycles/:id", async (ctx) => {
+    await requireOffice(ctx);
+    const [cycle] = await cycleSummary(sql`c.id = ${v.uuid(ctx.params.id)}`, 1);
+    if (!cycle) throw new ApiError(404, "Ciclo não encontrado.");
+    const steps = await sql`select st.id, st.department_id, d.name as department, st.tool_id, st.status, st.attempts, st.run_after, st.last_error, st.finished_at
+                            from office.cycle_steps st join office.departments d on d.id = st.department_id where st.cycle_id = ${cycle.id} order by d.ord, st.tool_id`;
+    return json({ cycle, steps });
+  });
+  // Ciclo manual: a chave é o minuto, então dois cliques seguidos não abrem dois ciclos.
+  on("POST", "office/cycles", async (ctx) => {
+    await requireOffice(ctx);
+    await rateLimit("office-cycle:" + ctx.user.id, 20, 3600);
+    const { id, created } = await openCycle("manual", `manual:${Math.floor(Date.now() / 60_000)}`);
+    await processSteps(20_000);
+    await evaluateFindings();
+    return json({ cycle: (await cycleSummary(sql`c.id = ${id}`, 1))[0], created }, created ? 201 : 200);
+  });
+  // Retoma etapas pendentes ou interrompidas de ciclos em andamento, sem abrir ciclo novo.
+  on("POST", "office/cycles/resume", async (ctx) => {
+    await requireOffice(ctx);
+    await rateLimit("office-cycle:" + ctx.user.id, 20, 3600);
+    const processed = await processSteps(20_000);
+    await evaluateFindings();
+    return json({ processed });
+  });
+  on("POST", "office/findings/evaluate", async (ctx) => {
+    await requireOffice(ctx);
+    return json(await evaluateFindings());
+  });
+  // Encadeamento entre departamentos: cada etapa vira uma tarefa que depende da anterior.
+  on("POST", "office/chains", async (ctx) => {
+    await requireOffice(ctx);
+    const b = await readJson(ctx.req);
+    const title = v.req(b.title, 160, "Título");
+    const raw = Array.isArray(b.steps) ? (b.steps as Record<string, unknown>[]) : [];
+    if (raw.length < 2 || raw.length > 8) throw new ApiError(400, "Um encadeamento tem de 2 a 8 etapas.");
+    const steps: { dept: string; title: string }[] = [];
+    for (const st of raw) steps.push({ dept: (await department(st?.department_id)).id as string, title: v.req(st?.title, 200, "Título da etapa") });
+    const level = levelOf(b.level), objective = v.str(b.objective, 1000, "Objetivo"), priority = v.oneOf(b.priority, PRIORITIES, "Prioridade") || "media";
+    const tasks = await sql.begin(async (tx) => {
+      const made: { id: string; code: string; department_id: string }[] = [];
+      for (const [i, st] of steps.entries()) {
+        const [t] = await tx`insert into office.tasks (department_id, title, objective, priority, level, created_by) values (${st.dept}, ${`${title}: ${st.title}`.slice(0, 200)}, ${objective}, ${priority}, ${level}, ${ctx.user.id}) returning id, code, department_id`;
+        await auditTx(tx, { actor: ctx.user.id, action: "tarefa.criar", taskId: t.id, target: t.code, detail: { departamento: st.dept, nivel: level, prioridade: priority, encadeamento: title, etapa: i + 1 } });
+        if (i > 0) {
+          await tx`insert into office.task_deps (task_id, depends_on) values (${t.id}, ${made[i - 1].id})`;
+          await auditTx(tx, { actor: ctx.user.id, action: "tarefa.dependencia", taskId: t.id, target: t.code, detail: { depende_de: made[i - 1].code } });
+        }
+        made.push(t as unknown as { id: string; code: string; department_id: string });
+      }
+      return made;
+    });
+    return json({ tasks }, 201);
   });
 
   // --- tarefas ---
@@ -381,11 +363,14 @@ export function registerOffice(on: On) {
       if (fields.length) await auditTx(tx, { actor: ctx.user.id, action: "tarefa.editar", taskId: t.id, target: t.code, detail: { campos: fields, ...(set.level ? { nivel_de: t.level, nivel_para: set.level } : {}) } });
       return u;
     });
+    ctx.defer(evaluateFindings);
     return json({ task });
   });
   on("POST", "office/tasks/:id/transition", async (ctx) => {
     await requireOffice(ctx);
-    return transition(ctx);
+    const res = await transition(ctx);
+    ctx.defer(evaluateFindings); // a mudança pode abrir ou fechar um achado
+    return res;
   });
   on("POST", "office/tasks/:id/evidence", async (ctx) => {
     await requireOffice(ctx);

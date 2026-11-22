@@ -1,6 +1,6 @@
 # LinkBase Office
 
-Módulo administrativo em `/office`, separado da experiência dos usuários. Só o administrador (`OWNER_EMAIL`) entra, e só depois do segundo fator. Estado: **Fases 2 (fundação) e 3 (agentes e dados reais) na branch `feat/office`**. Diagnóstico e plano das 7 fases: documento `linkbase-office-diagnostico-v1` do projeto.
+Módulo administrativo em `/office`, separado da experiência dos usuários. Só o administrador (`OWNER_EMAIL`) entra, e só depois do segundo fator. Estado: **Fases 2 (fundação), 3 (agentes e dados reais) e 4 (orquestração) na branch `feat/office`**. Diagnóstico e plano das 7 fases: documento `linkbase-office-diagnostico-v1` do projeto.
 
 ## O que a Fase 2 entrega
 
@@ -35,8 +35,7 @@ Regras:
 - **Fonte não conectada não vira número.** Sem a variável necessária, a ferramenta não roda, não grava execução e o indicador continua "Sem dados".
 - **Erro não zera.** Coleta com falha grava a execução com o erro; a sala continua mostrando o último retrato válido.
 - **Toda métrica** guarda origem, período de referência, momento da coleta e tipo (`real`, `estimativa`, `hipotese`), além do valor anterior para comparação.
-- **Coleta é manual** nesta fase (botão "Coletar agora", até 30 por hora). O disparo agendado entra com a orquestração (Fases 4 e 5).
-- `/api/cron` passou a gravar um batimento (`office.heartbeats`) e o build em execução (`office.builds`). Falha nesse registro não interrompe o agendador.
+- **Coleta manual** pelo botão "Coletar agora" (até 30 por hora) e **coleta agendada** pelo motor de ciclos (seção Orquestração).
 
 ### Fontes
 
@@ -50,9 +49,43 @@ Regras:
 
 Limite conhecido: um deploy substituído em menos de 6 horas, sem nenhuma coleta nesse intervalo, não é contado em "Deploys no mês". Os créditos de deploy são estimativa (`OFFICE_DEPLOY_CREDITS` por deploy, padrão 15).
 
+## Orquestração (Fase 4)
+
+Código: `src/server/office-engine.ts`. Tabelas: `office.cycles`, `office.cycle_steps`, `office.findings` (migração 012).
+
+**Ciclos.** A cada execução de `/api/cron` o motor grava o batimento, abre o ciclo de coleta da janela (`OFFICE_COLLECT_HOURS`, padrão 6 h) e processa as etapas, uma por agente e ferramenta, com orçamento de 8 segundos. Também dá para executar um ciclo pelo Centro de Operações → Ciclos.
+
+| Garantia | Como |
+|---|---|
+| Sem ciclo duplicado | Chave única por tipo e janela (`on conflict do nothing`). No ciclo manual a janela é o minuto |
+| Sem coleta repetida | Cada etapa é tomada com `for update skip locked`; dois processos nunca pegam a mesma |
+| Tentativas controladas | Até 3 por etapa, com espera de 1 e 5 minutos. Esgotou: etapa `erro`, ciclo `parcial` |
+| Retomada | Etapa em execução tem trava de 45 s. Trava vencida = execução interrompida, e a etapa é retomada |
+| Limite de tempo | 12 s por ferramenta; o que não couber no orçamento fica pendente para a próxima execução ou para "Retomar pendentes" |
+| Permissão na hora de executar | Se a ferramenta saiu da lista do agente depois de aberto o ciclo, a etapa é `negado`, o ciclo fecha `parcial` e fica registrado |
+| Agendador protegido | Qualquer falha do Office dentro de `/api/cron` é capturada; a fila do LinkBase roda do mesmo jeito |
+
+Uma etapa que falha não segura as outras: as demais concluem e a que falhou espera a nova tentativa.
+
+**Achados do orquestrador.** A cada ciclo, coleta manual ou mudança de tarefa, o motor compara as condições abaixo com os achados abertos: abre os novos, mantém os que continuam e fecha sozinho os que deixaram de existir. Abrir e fechar ficam na trilha de auditoria e, quando há tarefa, no histórico dela. Aparecem em Recepção → Alertas.
+
+| Achado | Condição |
+|---|---|
+| Tarefa atrasada | Prazo vencido em tarefa não encerrada |
+| Tarefa parada | Bloqueada há mais de 72 h |
+| Decisão pendente | Aguardando autorização (nível 2 ou 3) ou validação há mais de 72 h |
+| Coleta com falha | Etapa esgotou as 3 tentativas no ciclo mais recente |
+| Etapa barrada | Ferramenta fora da lista do agente |
+| Agendador parado | Sem batimento há mais de dois intervalos |
+| Inconsistência | Contas ativas ou cobradas maior que o total de contas |
+| Fila | Itens com erro, ou espera maior que uma hora |
+| Produção atrás | Commit em execução diferente do último do ramo principal (só com GitHub conectado) |
+
+**Encadeamento.** Centro de Operações → Novo encadeamento cria de 2 a 8 tarefas, uma por sala, cada uma dependendo da anterior. Quando uma conclui, a seguinte recebe o registro "Liberada" no histórico.
+
 ## O que ainda não existe
 
-Coleta agendada, orquestração entre departamentos, relatórios, ciclo de 72 h, reunião de diretoria e inteligência executiva (Fases 4 a 6). Lançamentos financeiros, roadmap de desenvolvimento e sala de segurança com status atestado (2ª onda).
+Relatórios por departamento, ciclo de prestação de contas de 72 h, reunião de diretoria (Fase 5) e inteligência executiva (Fase 6). Lançamentos financeiros, roadmap de desenvolvimento e sala de segurança com status atestado (2ª onda). O Office não envia aviso por e-mail nem push: os achados aparecem quando você abre a Recepção.
 
 ## Acesso
 
@@ -89,9 +122,9 @@ Cada linha guarda data, autor, ação, alvo, resultado, evidência e o hash da l
 
 ## Testes
 
-`tests/office.spec.ts` (8 fluxos): banco novo, `ALLOW_SIGNUP=false`, sem variáveis `OFFICE_GITHUB_*`. Com `DATABASE_URL` no ambiente do teste, o fluxo 6 tenta adulterar o registro direto no banco; com `CRON_SECRET` igual ao do servidor, o fluxo 7 verifica o batimento do agendador.
+`tests/office.spec.ts` (9 fluxos): banco novo, `ALLOW_SIGNUP=false`, sem variáveis `OFFICE_GITHUB_*`. Com `DATABASE_URL` no ambiente do teste, o fluxo 6 tenta adulterar o registro direto no banco; com `CRON_SECRET` igual ao do servidor, o fluxo 7 verifica o batimento do agendador. O fluxo 8 (orquestração) exige os dois: simula disparo simultâneo, interrupção e perda de permissão.
 
-`tests/office-github.spec.ts` (2 fluxos): banco novo, servidor de fixtures no ar e, no servidor, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh`.
+`tests/office-github.spec.ts` (3 fluxos; o 3º exige `DATABASE_URL` para adiantar a espera entre tentativas): banco novo, servidor de fixtures no ar e, no servidor, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh`.
 
 ```bash
 BASE_URL=http://127.0.0.1:3000 DATABASE_URL=postgres://…/linkbase_test CRON_SECRET=… npx playwright test tests/office.spec.ts

@@ -84,13 +84,19 @@ export const TOOLS: Tool[] = [
         (select count(*)::int from office.tasks where status not in ('concluida', 'cancelada')) as abertas,
         (select count(*)::int from office.audit_log where action = 'tarefa.transicao' and detail->>'para' = 'concluida' and at > now() - interval '3 days') as concluidas,
         (select count(*)::int from office.runs where finished_at > now() - interval '3 days') as coletas,
-        (select count(*)::int from office.runs where status = 'erro' and finished_at > now() - interval '3 days') as falhas`;
+        (select count(*)::int from office.runs where status = 'erro' and finished_at > now() - interval '3 days') as falhas,
+        (select count(*)::int from office.cycles where started_at > now() - interval '3 days') as ciclos,
+        (select count(*)::int from office.cycles where status = 'parcial' and started_at > now() - interval '3 days') as parciais,
+        (select count(*)::int from office.findings where status = 'aberto') as achados`;
       const p: [Date, Date] = [daysAgo(3), new Date()];
       return [
         { key: "tarefas_abertas", label: "Tarefas abertas", indicator: "Tarefas abertas", value: r.abertas },
         { key: "tarefas_concluidas_3d", label: "Tarefas concluídas em 3 dias", indicator: "Tarefas abertas", value: r.concluidas, period: p },
         { key: "coletas_3d", label: "Coletas em 3 dias", indicator: "Coletas executadas", value: r.coletas, period: p },
         { key: "coletas_falha_3d", label: "Coletas com falha em 3 dias", indicator: "Coletas com falha", value: r.falhas, period: p },
+        { key: "ciclos_3d", label: "Ciclos em 3 dias", indicator: "Ciclos executados", value: r.ciclos, period: p },
+        { key: "ciclos_parciais_3d", label: "Ciclos parciais em 3 dias", indicator: "Ciclos executados", value: r.parciais, period: p },
+        { key: "achados_abertos", label: "Achados abertos", indicator: "Pendências cobradas", value: r.achados },
       ];
     },
   },
