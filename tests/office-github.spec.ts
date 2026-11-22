@@ -2,7 +2,7 @@ import { test, expect, request as pwRequest, type APIRequestContext } from "@pla
 import postgres from "postgres";
 import { stepAt, totpAt } from "../src/server/totp";
 
-// Office com o GitHub conectado. Requer banco novo, DATABASE_URL no ambiente do teste (o fluxo 3 adianta a espera entre tentativas), ALLOW_SIGNUP=false, o servidor de fixtures (porta 4010) e, no servidor:
+// Office com o GitHub conectado. Requer banco novo, OWNER_EMAIL=renan@exemplo.com, DATABASE_URL no ambiente do teste (o fluxo 3 adianta a espera entre tentativas), ALLOW_SIGNUP=false, o servidor de fixtures (porta 4010) e, no servidor:
 // OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 const FX = "http://127.0.0.1:4010";
@@ -10,6 +10,8 @@ const ADMIN = { name: "Renan", email: "renan@exemplo.com", password: "senha-fort
 test.describe.configure({ mode: "serial" });
 
 let admin: APIRequestContext;
+let secret = "";
+let usedStep = 0;
 const eng = async () => {
   const d = await (await admin.get("/api/office/departments/engenharia")).json();
   return { d, m: Object.fromEntries(d.metrics.map((x: { key: string }) => [x.key, x])) as Record<string, { value: number | null; text_value: string | null; source: string; prev_value: number | null }> };
@@ -20,8 +22,9 @@ test.beforeAll(async () => {
   admin = await pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { origin: APP, "x-forwarded-for": "10.3.0.1" } });
   const st = await (await admin.get("/api/auth/status")).json();
   expect((st.hasUsers ? await admin.post("/api/auth/login", { data: ADMIN }) : await admin.post("/api/auth/register", { data: ADMIN })).ok()).toBeTruthy();
-  const { secret } = await (await admin.post("/api/office/mfa/setup", { data: { password: ADMIN.password } })).json();
-  const ok = await admin.post("/api/office/mfa/confirm", { data: { code: totpAt(secret, stepAt()) } });
+  secret = (await (await admin.post("/api/office/mfa/setup", { data: { password: ADMIN.password } })).json()).secret;
+  usedStep = stepAt() - 1;
+  const ok = await admin.post("/api/office/mfa/confirm", { data: { code: totpAt(secret, usedStep) } });
   expect(ok.status(), await ok.text()).toBe(200);
   await (await pwRequest.newContext()).get(`${FX}/office-fx/mode?fail=0`);
 });
@@ -99,6 +102,47 @@ test("3. ciclo com a fonte fora do ar: espera entre tentativas, esgota em 3, fec
     expect((await (await admin.get("/api/office/audit/verify")).json()).ok).toBe(true);
   } finally {
     await fx.get(`${FX}/office-fx/mode?fail=0`);
+    await sql.end();
+  }
+});
+
+test("4. cinco códigos errados bloqueiam o Office até para o código certo; e só uma sessão fica aberta por vez", async () => {
+  test.skip(!process.env.DATABASE_URL, "exige DATABASE_URL para conferir e desfazer o bloqueio");
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  const wrong = (n: number) => (totpAt(secret, stepAt() + 500 + n) === totpAt(secret, stepAt()) ? "000001" : totpAt(secret, stepAt() + 500 + n));
+  const code = () => totpAt(secret, (usedStep = Math.max(usedStep + 1, stepAt() - 1)));
+  try {
+    const other = await pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { origin: APP, "x-forwarded-for": "10.3.0.2" } });
+    expect((await other.post("/api/auth/login", { data: ADMIN })).ok()).toBeTruthy();
+    for (let i = 1; i <= 5; i++) {
+      const r = await other.post("/api/office/mfa/verify", { data: { code: wrong(i) } });
+      expect(r.status(), `erro ${i}`).toBe(403);
+      expect((await r.json()).data.codigo).toBe("MFA_CODIGO");
+    }
+    const [m] = await sql`select failed_count, locked_until > now() + interval '14 minutes' as curto, locked_until < now() + interval '16 minutes' as nao_longo from office.mfa`;
+    expect(m).toMatchObject({ failed_count: 5, curto: true, nao_longo: true });
+    // bloqueado: nem o código certo entra, e a tentativa não avança o contador de códigos usados
+    const blocked = await other.post("/api/office/mfa/verify", { data: { code: totpAt(secret, usedStep + 1) } });
+    expect(blocked.status()).toBe(403);
+    expect((await blocked.json()).data.codigo).toBe("MFA_BLOQUEADA");
+    // a sessão que já estava aberta continua, mas não consegue autorizar nada que peça código
+    expect((await admin.get("/api/office/overview")).status()).toBe(200);
+    const audit = (await (await admin.get("/api/office/audit?limit=10")).json()).rows as { action: string; result: string; detail: Record<string, unknown> }[];
+    expect(audit.filter((r) => r.action === "mfa.codigo" && r.result === "negado").length).toBeGreaterThanOrEqual(6);
+    expect(audit.find((r) => r.detail.motivo === "bloqueado por tentativas")?.detail.ip).toBe("10.3.0.2");
+    expect(audit.find((r) => r.detail.erros_seguidos === 5)?.detail.bloqueado_ate).toBeTruthy();
+
+    // passado o bloqueio, o código certo entra, zera o contador e encerra a outra sessão aberta
+    await sql`update office.mfa set locked_until = now() - interval '1 second'`;
+    const ok = await other.post("/api/office/mfa/verify", { data: { code: code() } });
+    expect(ok.status(), await ok.text()).toBe(200);
+    expect(Number((await sql`select failed_count from office.mfa`)[0].failed_count)).toBe(0);
+    expect((await other.get("/api/office/overview")).status()).toBe(200);
+    const first = await admin.get("/api/office/overview");
+    expect(first.status()).toBe(403); // a primeira sessão perdeu a elevação
+    expect((await first.json()).data.codigo).toBe("MFA_NECESSARIA");
+    expect(Number((await sql`select count(*)::int as n from office.elevations`)[0].n)).toBe(1);
+  } finally {
     await sql.end();
   }
 });

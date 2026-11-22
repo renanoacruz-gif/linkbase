@@ -18,6 +18,7 @@ import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
 import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
 import { registerOffice } from "./office";
+import { isCreatorEmail } from "./office-access";
 import { officeCron } from "./office-engine";
 import { fold, normalizeUrl } from "@/lib/text";
 import { PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
@@ -184,7 +185,7 @@ on("GET", "admin/overview", async (ctx) => {
     sql`select u.id, u.email, u.name, u.created_at, u.plan, u.plan_expires_at, u.plan_source, u.email_verified_at, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
   ]);
   const waitlist = await sql`select w.id, w.email, w.source, w.utm, w.created_at, w.invited_at, exists (select 1 from users u where u.email = w.email) as joined from waitlist w order by w.created_at desc limit 300`;
-  return json({ invites, users, waitlist, emailReset: emailEnabled() });
+  return json({ invites, users, waitlist, emailReset: emailEnabled(), office: isCreatorEmail(ctx.user.email) });
 });
 on("PATCH", "admin/users/:id/plan", async (ctx) => {
   await requireAdmin(ctx.user);

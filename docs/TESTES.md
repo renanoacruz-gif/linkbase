@@ -84,8 +84,15 @@ Também em `tests/access.spec.ts`: exclusão de conta (exige senha e confirmaç�
 Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolados por conta, Ollama/URL local só para o administrador, URL base livre ignorada em provedores oficiais.
 
 
-## LinkBase Office (`tests/office.spec.ts`)
+## LinkBase Office (`tests/office.spec.ts`, `tests/office-github.spec.ts`, `tests/office-closed.spec.ts`)
 
-Requer banco novo e `ALLOW_SIGNUP=false`. 9 fluxos: acesso (sem sessão 401, conta comum 403, token da extensão 403, administrador sem segundo fator 403); segundo fator (vetores da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, bloqueio); início vazio e máquina de estados com evidência obrigatória para concluir; aprovação de nível 2 e 3 e escopo travado depois de autorizado; dependências (ciclo recusado, ordem respeitada) e mudança de responsável; trilha de auditoria íntegra, sem segredo, com o banco recusando alteração e exclusão; agentes (começam sem dados, coleta só de leitura com origem e período, fonte ausente não vira número, permissão por agente, batimento do agendador); orquestração (três disparos simultâneos do agendador geram um ciclo e nenhuma coleta repetida, etapa interrompida é retomada, trava válida é respeitada, permissão conferida na execução, achados que abrem e fecham sozinhos, encadeamento com liberação); interface em 6 larguras sem rolagem horizontal.
+15 fluxos em três execuções com ambientes diferentes (tabela em `docs/OFFICE.md` → Testes).
 
-`tests/office-github.spec.ts` (3 fluxos, GitHub conectado às fixtures): métricas da API com origem e sem vazar o token; API fora do ar registra erro e mantém o último retrato válido; ciclo com a fonte fora do ar espera entre tentativas, esgota em 3, fecha parcial, abre achado e o resolve quando normaliza. Variáveis e detalhes: `docs/OFFICE.md`.
+- **Blindagem:** sem login, com outra conta (mesmo administradora do app), com token da extensão ou com cabeçalho `Authorization`, a API responde o mesmo 404 de uma rota inexistente e a página `/office` responde 404; escrita sem `Origin` é recusada; sem `OWNER_EMAIL` o Office não existe; tentativa de outra conta fica registrada e vira alerta.
+- **Segundo fator:** vetores da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, uma sessão por vez, bloqueio depois de 5 códigos errados (nem o código certo entra).
+- **Tarefas:** início vazio, máquina de estados, evidência obrigatória, aprovação de nível 2 e 3, escopo travado, dependências sem ciclo, mudança de responsável.
+- **Auditoria:** cadeia íntegra, sem segredo, banco recusa alteração e exclusão, adulteração detectada.
+- **Agentes:** começam sem dados, coleta só de leitura com origem e período, fonte ausente não vira número, permissão por agente, GitHub conectado sem vazar o token, erro não zera o último retrato.
+- **Orquestração:** disparo simultâneo gera um ciclo e nenhuma coleta repetida, tentativas com espera, etapa interrompida retomada, permissão conferida na execução, achados que abrem e fecham sozinhos, encadeamento.
+- **Isolamento:** migração do Office com falha não derruba o app nem o agendador; corrigida a causa, a execução seguinte aplica.
+- **Interface:** 6 larguras sem rolagem horizontal.

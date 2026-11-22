@@ -1,12 +1,12 @@
 # LinkBase Office
 
-Módulo administrativo em `/office`, separado da experiência dos usuários. Só o administrador (`OWNER_EMAIL`) entra, e só depois do segundo fator. Estado: **Fases 2 (fundação), 3 (agentes e dados reais) e 4 (orquestração) na branch `feat/office`**. Diagnóstico e plano das 7 fases: documento `linkbase-office-diagnostico-v1` do projeto.
+Módulo administrativo em `/office`, separado da experiência dos usuários. Só o criador entra (primeiro e-mail de `OWNER_EMAIL`), e só depois do segundo fator. Para qualquer outra pessoa o Office responde como se não existisse. Estado: **Fases 2 (fundação), 3 (agentes e dados reais) e 4 (orquestração) na branch `feat/office`**. Diagnóstico e plano das 7 fases: documento `linkbase-office-diagnostico-v1` do projeto.
 
 ## O que a Fase 2 entrega
 
 | Parte | Onde | O que faz |
 |---|---|---|
-| Schema `office` | `db/migrations/010_office.sql` | Tabelas próprias; nada é gravado nas tabelas dos usuários |
+| Schema `office` | `db/office/*.sql` | Tabelas próprias; nada é gravado nas tabelas dos usuários. Migrações separadas das do app (ver Blindagem) |
 | Segundo fator | `src/server/totp.ts`, `office.mfa`, `office.elevations` | TOTP (RFC 6238) com `node:crypto`; segredo cifrado com `APP_SECRET`; cada código vale uma vez |
 | Departamentos | `office.departments` | 12 salas com agente, missão, responsabilidades, indicadores, limites e fontes |
 | Tarefas | `office.tasks`, `task_deps`, `task_evidence` | Máquina de estados, níveis de autonomia, dependências, evidências |
@@ -51,7 +51,7 @@ Limite conhecido: um deploy substituído em menos de 6 horas, sem nenhuma coleta
 
 ## Orquestração (Fase 4)
 
-Código: `src/server/office-engine.ts`. Tabelas: `office.cycles`, `office.cycle_steps`, `office.findings` (migração 012).
+Código: `src/server/office-engine.ts`. Tabelas: `office.cycles`, `office.cycle_steps`, `office.findings` (`db/office/012_office_orchestration.sql`).
 
 **Ciclos.** A cada execução de `/api/cron` o motor grava o batimento, abre o ciclo de coleta da janela (`OFFICE_COLLECT_HOURS`, padrão 6 h) e processa as etapas, uma por agente e ferramenta, com orçamento de 8 segundos. Também dá para executar um ciclo pelo Centro de Operações → Ciclos.
 
@@ -87,15 +87,33 @@ Uma etapa que falha não segura as outras: as demais concluem e a que falhou esp
 
 Relatórios por departamento, ciclo de prestação de contas de 72 h, reunião de diretoria (Fase 5) e inteligência executiva (Fase 6). Lançamentos financeiros, roadmap de desenvolvimento e sala de segurança com status atestado (2ª onda). O Office não envia aviso por e-mail nem push: os achados aparecem quando você abre a Recepção.
 
-## Acesso
+## Blindagem e acesso
 
-1. Sessão do app (cookie). Token da extensão não alcança o Office.
-2. Administrador (`requireAdmin`). Conta comum recebe 403.
-3. Sessão elevada: código TOTP válido cria uma elevação presa àquela sessão por `OFFICE_SESSION_MIN` minutos (padrão 30). Outra sessão do mesmo administrador não herda.
+Todas as rotas `office/*` passam por um único portão (`gate` em `src/server/office.ts`); não há como registrar uma rota do Office sem ele.
+
+| Camada | Regra |
+|---|---|
+| Quem é o criador | Só o **primeiro** e-mail de `OWNER_EMAIL`. Outros e-mails da lista administram o app, mas não entram no Office. Sem `OWNER_EMAIL`, o Office não existe para ninguém (não vale a regra da "primeira conta") |
+| Conta presa | `office.mfa` aceita uma única linha: o Office fica preso à conta que ativou o segundo fator, mesmo que `OWNER_EMAIL` mude depois |
+| Invisível para os outros | Sem login, com outra conta, com token da extensão ou com qualquer cabeçalho `Authorization`: a API responde o mesmo 404 de uma rota inexistente. A página `/office` é entregue pelo servidor só à sessão do criador; para os demais responde 404 |
+| Segundo fator | TOTP. A entrada vale `OFFICE_SESSION_MIN` minutos (padrão 30), presa àquela sessão |
+| Uma sessão por vez | Entrar numa sessão encerra a elevação de qualquer outra |
+| Bloqueio por tentativas | 5 códigos errados seguidos bloqueiam por 15 minutos; 10, por 1 hora; depois, 24 horas a cada 5. Bloqueado, nem o código certo entra |
+| Escrita | Exige o cabeçalho `Origin` do próprio site (o restante do app aceita a ausência dele) |
+| Tentativa de outra conta | Fica no registro de atividades como `acesso.negado`, com IP e navegador (até 5 por hora por conta), e vira alerta crítico na Recepção |
+| Entradas e erros de código | Registrados com IP e navegador |
+| Sem cache nem indexação | Página dinâmica (`no-store`) com `noindex`; fora do modo offline e do IndexedDB |
+| Isolamento do app | As migrações do Office ficam em `db/office` e são aplicadas só quando o criador abre o Office ou quando o agendador roda. Se falharem, o Office fica indisponível e o LinkBase continua funcionando |
+
+Limites da blindagem:
+- O atalho "Abrir o Office" só aparece para o criador, mas o código da interface é um arquivo estático do site: quem souber o endereço exato do arquivo consegue baixá-lo. Ele não contém dado nenhum.
+- Tentativas feitas antes de o Office ser aberto pela primeira vez (ou de o agendador rodar) não são registradas: as tabelas ainda não existem.
+- Quem tiver acesso de administrador à Netlify ou ao banco está acima desta blindagem. A proteção dessas contas (2FA) é a pendência A1 do protocolo de segurança.
+- Não há política de conteúdo (CSP) específica para a página.
 
 Primeira entrada: confirmar a senha, cadastrar a chave no aplicativo autenticador (inserção manual ou link `otpauth://`) e confirmar um código. A chave é exibida uma única vez.
 
-**Perdeu o aparelho.** Não há redefinição pela interface, de propósito. Com acesso ao banco: `delete from office.mfa where user_id = '<id do administrador>';` e refazer a ativação. É uma alteração no banco de produção (nível 3).
+**Perdeu o aparelho.** Não há redefinição pela interface, de propósito. Com acesso ao banco: `delete from office.mfa;` e refazer a ativação. É uma alteração no banco de produção (nível 3).
 
 ## Tarefas
 
@@ -122,9 +140,13 @@ Cada linha guarda data, autor, ação, alvo, resultado, evidência e o hash da l
 
 ## Testes
 
-`tests/office.spec.ts` (9 fluxos): banco novo, `ALLOW_SIGNUP=false`, sem variáveis `OFFICE_GITHUB_*`. Com `DATABASE_URL` no ambiente do teste, o fluxo 6 tenta adulterar o registro direto no banco; com `CRON_SECRET` igual ao do servidor, o fluxo 7 verifica o batimento do agendador. O fluxo 8 (orquestração) exige os dois: simula disparo simultâneo, interrupção e perda de permissão.
+| Arquivo | Fluxos | Ambiente do servidor |
+|---|---|---|
+| `tests/office.spec.ts` | 9 | banco novo, `ALLOW_SIGNUP=false`, `OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"`, `CRON_SECRET`, sem `OFFICE_GITHUB_*` |
+| `tests/office-github.spec.ts` | 4 | banco novo, `OWNER_EMAIL=renan@exemplo.com`, fixtures no ar, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh` |
+| `tests/office-closed.spec.ts` | 2 | banco novo, **sem** `OWNER_EMAIL`, `CRON_SECRET` |
 
-`tests/office-github.spec.ts` (3 fluxos; o 3º exige `DATABASE_URL` para adiantar a espera entre tentativas): banco novo, servidor de fixtures no ar e, no servidor, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh`.
+No ambiente do teste: `DATABASE_URL` (os testes simulam interrupção, perda de permissão, bloqueio e falha de migração alterando o banco de teste) e `CRON_SECRET` igual ao do servidor.
 
 ```bash
 BASE_URL=http://127.0.0.1:3000 DATABASE_URL=postgres://…/linkbase_test CRON_SECRET=… npx playwright test tests/office.spec.ts

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { b32encode, stepAt, totpAt } from "../src/server/totp";
 
-// LinkBase Office — Fases 2 e 3. Requer banco novo, ALLOW_SIGNUP=false e nenhuma variável OFFICE_GITHUB_* (o GitHub conectado é testado em office-github.spec.ts).
+// LinkBase Office — Fases 2 a 4. Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
+// (a convidada vira administradora do app, mas não é a criadora) e nenhuma variável OFFICE_GITHUB_* (o GitHub conectado é testado em office-github.spec.ts).
 // Com CRON_SECRET igual ao do servidor, o teste 7 também verifica o batimento do agendador. O teste 8 (orquestração) exige DATABASE_URL e CRON_SECRET.
 // Com DATABASE_URL no ambiente do teste, o teste 6 também tenta adulterar o registro direto no banco.
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
@@ -56,28 +57,54 @@ test.beforeAll(async () => {
   expect(g.status(), await g.text()).toBe(201);
 });
 
-test("1. acesso: sem sessão 401, conta comum 403, token da extensão 403, administrador sem segundo fator 403", async () => {
-  expect((await anon.get("/api/office/status")).status()).toBe(401);
-  expect((await anon.get("/api/office/overview")).status()).toBe(401);
-  for (const path of ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia"]) expect((await guest.get(`/api/office/${path}`)).status(), path).toBe(403);
-  expect((await guest.post("/api/office/tasks", { data: { department_id: "engenharia", title: "x" } })).status()).toBe(403);
-  expect((await guest.post("/api/office/mfa/setup", { data: { password: GUEST.password } })).status()).toBe(403);
-  expect((await guest.post("/api/office/mfa/verify", { data: { code: "000000" } })).status()).toBe(403);
-
-  // token da extensão (até do administrador) não alcança o Office
-  const tok = await (await admin.post("/api/ext/tokens", { data: { name: "Navegador" } })).json();
-  const ext = await pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { authorization: `Bearer ${tok.token}` } });
-  expect((await ext.get("/api/office/status")).status()).toBe(403);
-  expect((await ext.get("/api/office/overview")).status()).toBe(403);
-
-  // administrador com sessão válida, mas sem segundo fator
+test("1. blindagem: só o criador alcança o Office; para qualquer outro, com ou sem login, as rotas respondem 404 como se não existissem", async () => {
+  const paths = ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia", "cycles"];
+  // o criador abre o Office uma vez: é isso (ou o agendador) que cria as tabelas onde as tentativas dos outros ficam registradas
   expect(await (await admin.get("/api/office/status")).json()).toMatchObject({ mfa: "ausente", elevated: false });
-  for (const path of ["overview", "tasks", "audit", "audit/verify"]) {
+  const missing = await (await anon.get("/api/office/rota-que-nao-existe")).text();
+  // sem sessão: mesma resposta de uma rota inexistente
+  for (const path of paths) {
+    const r = await anon.get(`/api/office/${path}`);
+    expect(r.status(), path).toBe(404);
+    expect(await r.text()).toBe(missing);
+  }
+  // a convidada é administradora do app (segundo e-mail de OWNER_EMAIL), mas não é a criadora: 404 em tudo
+  const ga = await guest.get("/api/admin/overview");
+  expect(ga.status()).toBe(200);
+  expect((await ga.json()).office).toBe(false);
+  for (const path of paths) {
+    const r = await guest.get(`/api/office/${path}`);
+    expect(r.status(), path).toBe(404);
+    expect(await r.text()).toBe(missing);
+  }
+  for (const [path, data] of [["tasks", { department_id: "engenharia", title: "x" }], ["mfa/setup", { password: GUEST.password }], ["mfa/verify", { code: "000000" }], ["mfa/confirm", { code: "000000" }], ["collect", {}], ["cycles", {}], ["lock", {}]] as const)
+    expect((await guest.post(`/api/office/${path}`, { data })).status(), path).toBe(404);
+
+  // token da extensão, até o do criador e com permissão de análise, não entra
+  for (const scopes of [["captura"], ["captura", "analise"]]) {
+    const tok = await (await admin.post("/api/ext/tokens", { data: { name: "Navegador", scopes } })).json();
+    const ext = await pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { authorization: `Bearer ${tok.token}` } });
+    for (const path of ["status", "overview"]) expect((await ext.get(`/api/office/${path}`)).status(), `${scopes} ${path}`).toBe(404);
+  }
+  // sessão do criador com um cabeçalho Authorization qualquer também não
+  expect((await admin.get("/api/office/status", { headers: { authorization: "Bearer qualquer-coisa" } })).status()).toBe(404);
+
+  // criador com sessão válida, mas sem segundo fator: vê só o estado; o resto pede o segundo fator
+  expect((await (await admin.get("/api/admin/overview")).json()).office).toBe(true);
+  expect(await (await admin.get("/api/office/status")).json()).toMatchObject({ mfa: "ausente", elevated: false });
+  for (const path of ["overview", "tasks", "audit", "audit/verify", "cycles"]) {
     const r = await admin.get(`/api/office/${path}`);
     expect(r.status(), path).toBe(403);
     expect(await codigo(r)).toBe("MFA_NECESSARIA");
   }
   expect((await admin.post("/api/office/tasks", { data: { department_id: "engenharia", title: "x" } })).status()).toBe(403);
+
+  // escrita sem o cabeçalho Origin do próprio site é recusada, mesmo com a sessão do criador
+  const noOrigin = await pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { "x-forwarded-for": ip() } });
+  expect((await noOrigin.post("/api/auth/login", { data: ADMIN })).ok()).toBeTruthy();
+  expect((await noOrigin.get("/api/office/status")).status()).toBe(200);
+  expect((await noOrigin.post("/api/office/lock")).status()).toBe(403);
+  expect((await noOrigin.post("/api/office/lock", { headers: { origin: "https://outro-site.exemplo" } })).status()).toBe(403);
 });
 
 test("2. segundo fator: vetor da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, bloqueio", async () => {
@@ -278,9 +305,12 @@ test("6. trilha de auditoria: íntegra, sem segredo, e o banco recusa alteraçã
   expect(log.total).toBeGreaterThan(30);
   expect(log.rows).toHaveLength(log.total);
   const actions = new Set(log.rows.map((r: { action: string }) => r.action));
-  for (const a of ["mfa.configurar", "mfa.ativar", "mfa.codigo", "office.entrar", "office.bloquear", "tarefa.criar", "tarefa.autorizar", "tarefa.rejeitar", "tarefa.responsavel", "tarefa.dependencia", "tarefa.evidencia"]) expect(actions.has(a), a).toBe(true);
+  for (const a of ["acesso.negado", "mfa.configurar", "mfa.ativar", "mfa.codigo", "office.entrar", "office.bloquear", "tarefa.criar", "tarefa.autorizar", "tarefa.rejeitar", "tarefa.responsavel", "tarefa.dependencia", "tarefa.evidencia"]) expect(actions.has(a), a).toBe(true);
   expect(log.rows.filter((r: { action: string; result: string }) => r.action === "mfa.codigo").every((r: { result: string }) => r.result === "negado")).toBe(true);
   expect(JSON.stringify(log)).not.toContain(secret);
+  const negados = log.rows.filter((r: { action: string }) => r.action === "acesso.negado") as { result: string; detail: { motivo: string; ip: string } }[];
+  expect(negados).toHaveLength(5); // a convidada tentou mais vezes; o registro é limitado a 5 por hora por conta
+  expect(negados.every((r) => r.result === "negado" && r.detail.motivo === "conta não é a do criador" && r.detail.ip.startsWith("10.2."))).toBe(true);
 
   const v1 = await (await admin.get("/api/office/audit/verify")).json();
   expect(v1).toEqual({ ok: true, checked: log.total, broken_at: null });
@@ -335,7 +365,7 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
   }
   expect((await admin.post("/api/office/collect", { data: { tool_id: "banco.contas" } })).status()).toBe(400);
   expect((await admin.post("/api/office/collect", { data: { department_id: "inexistente" } })).status()).toBe(400);
-  expect((await guest.post("/api/office/collect", { data: {} })).status()).toBe(403);
+  expect((await guest.post("/api/office/collect", { data: {} })).status()).toBe(404);
 
   // coleta geral: fontes conectadas geram métricas; GitHub não conectado não gera execução nem número
   const res = (await (await admin.post("/api/office/collect", { data: {} })).json()).results as { department_id: string; tool_id: string; status: string; metrics: number }[];
@@ -469,6 +499,8 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
     expect((await cycle(id)).cycle.status).toBe("completo");
     expect((await findings()).some((f) => f.kind === "coleta.negada")).toBe(false);
 
+    // tentativa de outra conta virou alerta crítico para o criador
+    expect((await findings()).find((f) => f.kind === "acesso.negado")).toMatchObject({ severity: "critico" });
     // e) achados: atraso (aberto pelo agendador), decisão parada há mais de 72 h, inconsistência entre métricas
     expect((await findings()).some((f) => f.kind === "tarefa.atrasada")).toBe(true);
     const dec = await task({ department_id: "financeiro", title: "Aprovar orçamento de anúncios", level: 2 });
@@ -527,19 +559,25 @@ test("9. interface: portaria, salas, tarefa e largura em celular e computador", 
   await expect(po).toHaveURL(/\/login\?next=%2Foffice/);
   await out.close();
 
-  // conta comum: área restrita
+  // outra conta, mesmo administradora do app: a página responde 404 e não entrega nada do Office
   const gc = await browser.newContext();
   expect((await gc.request.post(`${APP}/api/auth/login`, { data: GUEST, headers: { origin: APP } })).ok()).toBeTruthy();
   const pg = await gc.newPage();
-  await pg.goto(`${APP}/office`);
-  await expect(pg.getByText("Área restrita ao administrador do LinkBase.")).toBeVisible();
+  const resp = await pg.goto(`${APP}/office`);
+  expect(resp?.status()).toBe(404);
+  expect(await pg.content()).not.toMatch(/Recepção|Mesa do CEO|segundo fator|of-gate/);
+  const real = await pg.goto(`${APP}/pagina-que-nao-existe`);
+  expect(real?.status()).toBe(404);
   await gc.close();
 
-  // administrador: portaria pede o código; depois abre a Recepção
+  // criador: a página vem sem cache e sem indexação; a portaria pede o código; depois abre a Recepção
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   expect((await ctx.request.post(`${APP}/api/auth/login`, { data: ADMIN, headers: { origin: APP } })).ok()).toBeTruthy();
   const page = await ctx.newPage();
-  await page.goto(`${APP}/office`);
+  const own = await page.goto(`${APP}/office`);
+  expect(own?.status()).toBe(200);
+  expect(own?.headers()["cache-control"]).toContain("no-store");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.getByRole("heading", { name: "Confirme que é você" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Entrar no Office" })).toBeDisabled();
   await page.locator("#office-code").fill(await freshCode());

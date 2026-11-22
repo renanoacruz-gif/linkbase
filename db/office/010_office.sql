@@ -1,14 +1,19 @@
 -- LinkBase Office (Fase 2 — fundação): módulo administrativo em schema próprio, separado dos dados dos usuários.
 create schema if not exists office;
 
--- Segundo fator do administrador (TOTP, RFC 6238). Segredo cifrado com APP_SECRET; last_step impede reuso do código.
+-- Segundo fator do criador (TOTP, RFC 6238). Segredo cifrado com APP_SECRET; last_step impede reuso do código.
+-- failed_count e locked_until bloqueiam o Office depois de códigos errados em sequência.
 create table if not exists office.mfa (
   user_id uuid primary key references public.users(id) on delete cascade,
   secret_enc text not null,
   confirmed_at timestamptz,
   last_step bigint not null default 0,
+  failed_count int not null default 0,
+  locked_until timestamptz,
   created_at timestamptz not null default now()
 );
+-- Uma única linha: o Office fica preso à conta que ativou o segundo fator. Nenhuma outra conta consegue ativar o dela.
+create unique index if not exists office_mfa_single on office.mfa ((true));
 
 -- Sessão elevada: o Office só abre para uma sessão que passou pelo segundo fator, por tempo curto.
 create table if not exists office.elevations (

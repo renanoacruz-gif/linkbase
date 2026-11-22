@@ -1,0 +1,821 @@
+"use client";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { api, bus, HttpError, toast } from "@/client/api";
+import { Icon, Logo } from "@/components/icons";
+import { Dialog, Seg, fmtDate } from "@/components/ui";
+
+// ---------- Tipos e rótulos ----------
+type St = "backlog" | "planejada" | "autorizada" | "em_execucao" | "em_validacao" | "concluida" | "bloqueada" | "cancelada" | "falha";
+type Task = { id: string; code: string; department_id: string; department: string; title: string; description: string | null; objective: string | null; priority: string; level: number; status: St; resume_status: St | null; due_at: string | null; next_action: string | null; updated_at: string; evidence_count: number; open_deps: number };
+type Dept = { id: string; ord: number; name: string; agent_name: string; agent_role: string; wave: number; open: number; blocked: number; overdue: number; awaiting: number };
+type DeptFull = Dept & { mission: string; responsibilities: string[]; indicators: string[]; limits: string; sources_note: string };
+type Log = { id: string; at: string; actor_kind: string; action: string; tool?: string | null; target: string | null; result: string; evidence?: string | null; detail: Record<string, unknown> };
+type Metric = { department_id: string; tool_id: string; key: string; label: string; indicator: string | null; value: number | null; text_value: string | null; unit: string | null; kind: "real" | "estimativa" | "hipotese"; source: string; period_start: string | null; period_end: string | null; collected_at: string; prev_value: number | null; prev_at: string | null };
+type ToolInfo = { id: string; name: string; source: string; integration: string; connected: boolean; needs: string };
+type Run = { id: string; tool_id: string; trigger: string; status: "ok" | "erro"; finished_at: string; duration_ms: number; error: string | null; metrics_count: number };
+type Integration = { id: string; name: string; connected: boolean; needs: string };
+type Finding = { id: string; kind: string; severity: "info" | "atencao" | "critico"; department_id: string | null; task_id: string | null; title: string; detail: string; first_seen_at: string };
+type Cycle = { id: string; window_key: string; trigger: "manual" | "agendado"; status: "em_andamento" | "completo" | "parcial"; started_at: string; finished_at: string | null; ok: number; erro: number; negado: number; sem_fonte: number; pendentes: number };
+type Step = { id: string; department: string; tool_id: string; status: string; attempts: number; run_after: string; last_error: string | null };
+type Overview = { departments: Dept[]; totals: Record<string, number>; desk: Record<"approvals" | "validations" | "blocked" | "overdue" | "failed", Task[]>; activity: Log[]; headline: Metric[]; integrations: Integration[]; findings: Finding[] };
+type Status = { mfa: "ausente" | "pendente" | "ativa"; elevated: boolean; expires_at: string | null; session_minutes: number };
+type Detail = { task: Task; deps: Pick<Task, "id" | "code" | "title" | "status">[]; dependents: Pick<Task, "id" | "code" | "title" | "status">[]; evidence: { id: string; kind: string; ref: string; note: string | null; created_at: string }[]; history: Log[]; allowed: St[] };
+
+const FLOW: St[] = ["backlog", "planejada", "autorizada", "em_execucao", "em_validacao", "concluida"];
+const SIDE: St[] = ["bloqueada", "falha", "cancelada"];
+const ST: Record<St, string> = { backlog: "Backlog", planejada: "Planejada", autorizada: "Autorizada", em_execucao: "Em execução", em_validacao: "Em validação", concluida: "Concluída", bloqueada: "Bloqueada", cancelada: "Cancelada", falha: "Falha" };
+const ST_TONE: Record<St, string> = { backlog: "", planejada: "", autorizada: "lime", em_execucao: "lime", em_validacao: "warn", concluida: "good", bloqueada: "bad", cancelada: "", falha: "bad" };
+const PRIO: Record<string, string> = { critica: "Crítica", alta: "Alta", media: "Média", baixa: "Baixa" };
+const LEVEL: Record<number, string> = { 1: "Nível 1 · autônomo", 2: "Nível 2 · aprovação", 3: "Nível 3 · crítico" };
+const ACTION: Record<string, string> = {
+  "tarefa.criar": "Tarefa criada", "tarefa.transicao": "Mudança de estado", "tarefa.autorizar": "Autorização do CEO", "tarefa.rejeitar": "Rejeição do CEO", "tarefa.editar": "Edição",
+  "tarefa.responsavel": "Mudança de responsável", "tarefa.evidencia": "Evidência anexada", "tarefa.dependencia": "Dependência criada", "tarefa.dependencia.remover": "Dependência removida",
+  "mfa.configurar": "Segundo fator: configuração iniciada", "mfa.ativar": "Segundo fator ativado", "mfa.codigo": "Código do segundo fator recusado", "office.entrar": "Entrada no Office", "office.bloquear": "Office bloqueado", "coleta.executar": "Coleta de dados",
+  "ciclo.abrir": "Ciclo aberto", "ciclo.concluir": "Ciclo concluído", "achado.abrir": "Cobrança do orquestrador", "achado.resolver": "Achado resolvido", "tarefa.liberada": "Liberada: dependência concluída",
+};
+const VIEWS = [
+  { id: "recepcao", label: "Recepção", icon: "home" },
+  { id: "diretoria", label: "Diretoria", icon: "star" },
+  { id: "salas", label: "Salas", icon: "grid" },
+  { id: "operacoes", label: "Operações", icon: "list" },
+  { id: "arquivo", label: "Arquivo", icon: "folder" },
+];
+const LATER = [["Sala de Reuniões", "Fase 5"], ["Inteligência", "Fase 6"], ["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
+const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
+const overdue = (t: Task) => !!t.due_at && !["concluida", "cancelada"].includes(t.status) && new Date(t.due_at) < new Date();
+
+function logText(l: Log) {
+  const d = l.detail || {};
+  const parts: string[] = [];
+  if (d.de && d.para) parts.push(`${ST[d.de as St] || d.de} → ${ST[d.para as St] || d.para}`);
+  if (d.depende_de) parts.push(`depende de ${d.depende_de}`);
+  if (d.dependia_de) parts.push(`dependia de ${d.dependia_de}`);
+  if (Array.isArray(d.campos)) parts.push(`campos: ${d.campos.join(", ")}`);
+  if (d.tipo) parts.push(String(d.tipo));
+  if (d.observacao) parts.push(`"${d.observacao}"`);
+  if (d.titulo) parts.push(String(d.titulo));
+  if (d.concluida) parts.push(`${d.concluida} concluída`);
+  if (d.estado) parts.push(`${d.estado}: ${d.ok ?? 0} ok, ${d.erro ?? 0} com erro, ${d.sem_fonte ?? 0} sem fonte`);
+  if (l.action === "coleta.executar") parts.push([l.tool, d.metricas !== undefined ? `${d.metricas} métricas` : "", d.erro || d.motivo || ""].filter(Boolean).join(" · "));
+  return parts.join(" · ");
+}
+
+// Sessão do Office expirada no meio do uso: volta para a portaria.
+async function call<T = Record<string, unknown>>(path: string, opts?: Parameters<typeof api>[1]) {
+  try {
+    return await api<T>(path, opts);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 403 && (e.data as { codigo?: string } | undefined)?.codigo === "MFA_NECESSARIA") bus.emit("office-locked");
+    throw e;
+  }
+}
+const fail = (e: unknown) => toast((e as Error).message || "Não foi possível concluir.", { error: true });
+
+function useLoad<T>(path: string | null, rev: number) {
+  const [data, setData] = useState<T | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    call<T>(path).then((d) => live && setData(d), fail);
+    return () => { live = false; };
+  }, [path, rev]);
+  return data;
+}
+
+function useHash() {
+  const [h, setH] = useState("");
+  useEffect(() => {
+    const read = () => setH(location.hash.slice(1));
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  return h;
+}
+
+const Seal = ({ tone, children }: { tone?: string; children: ReactNode }) => <span className={`seal ${tone || ""}`}>{children}</span>;
+
+function fmtVal(v: number | null, text: string | null, unit: string | null) {
+  if (v === null || v === undefined) {
+    if (!text) return "—";
+    if (/^\d{4}-\d\d-\d\dT/.test(text)) return fmtDate(text, WHEN);
+    return /^[0-9a-f]{40}$/.test(text) ? text.slice(0, 7) : text;
+  }
+  if (unit === "bytes" && v === 0) return "0 MB";
+  if (unit === "bytes") return v >= 1024 ** 3 ? `${(v / 1024 ** 3).toFixed(2)} GB` : `${(v / 1024 ** 2).toFixed(1)} MB`;
+  if (unit === "USD") return `US$ ${v.toFixed(2)}`;
+  return `${v.toLocaleString("pt-BR")}${unit ? ` ${unit}` : ""}`;
+}
+const KIND: Record<string, string> = { estimativa: "Estimativa", hipotese: "Hipótese" };
+function change(m: Metric) {
+  if (m.value === null || m.prev_value === null || m.prev_value === m.value) return "";
+  const pct = m.prev_value ? ` (${m.value > m.prev_value ? "+" : ""}${(((m.value - m.prev_value) / Math.abs(m.prev_value)) * 100).toFixed(0)}%)` : "";
+  return ` · antes ${fmtVal(m.prev_value, null, m.unit)}${pct}`;
+}
+const period = (m: Metric) => (m.period_start && m.period_end ? ` · período ${fmtDate(m.period_start, { day: "2-digit", month: "short" })} a ${fmtDate(m.period_end, { day: "2-digit", month: "short" })}` : "");
+
+function MetricRow({ m }: { m: Metric }) {
+  return (
+    <div className="of-metric">
+      <span>{m.label}{m.kind !== "real" && <> <Seal tone="warn">{KIND[m.kind]}</Seal></>}</span>
+      <b className="num">{fmtVal(m.value, m.text_value, m.unit)}</b>
+      <small>{m.source}{period(m)} · coletado {fmtDate(m.collected_at, WHEN)}{change(m)}</small>
+    </div>
+  );
+}
+
+function useCollect(mutated: () => void) {
+  const [busy, setBusy] = useState(false);
+  const run = async (department_id?: string) => {
+    setBusy(true);
+    try {
+      const { results } = await call<{ results: { status: string }[] }>("office/collect", { body: department_id ? { department_id } : {} });
+      const ok = results.filter((r) => r.status === "ok").length, err = results.filter((r) => r.status === "erro").length, off = results.filter((r) => r.status === "nao_conectado").length;
+      toast(`${ok} ${ok === 1 ? "coleta concluída" : "coletas concluídas"}${err ? `, ${err} com erro` : ""}${off ? `, ${off} sem fonte conectada` : ""}.`, { error: err > 0 });
+      mutated();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return { busy, run };
+}
+
+// ---------- Página ----------
+export default function OfficeApp() {
+  const [st, setSt] = useState<Status | null>(null);
+  const [denied, setDenied] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<{ id: number; msg: string; error?: boolean }[]>([]);
+  // 404 aqui significa sessão encerrada ou conta sem acesso: recarrega uma vez (o servidor manda para o login ou responde 404) e, se persistir, não mostra nada do Office.
+  const refresh = useCallback(() => api<Status>("office/status").then((d) => { try { sessionStorage.removeItem("office.reload"); } catch { /* sem armazenamento */ } setSt(d); }, (e) => {
+    let again = false;
+    try { again = e instanceof HttpError && e.status === 404 && !sessionStorage.getItem("office.reload"); if (again) sessionStorage.setItem("office.reload", "1"); } catch { /* sem armazenamento */ }
+    if (again) location.reload(); else setDenied("Página não disponível.");
+  }), []);
+  useEffect(() => {
+    refresh();
+    const off = [
+      bus.on("office-locked", () => refresh()),
+      bus.on("toast", (t) => {
+        const tt = t as { id: number; msg: string; error?: boolean };
+        setToasts((l) => [...l.slice(-2), tt]);
+        setTimeout(() => setToasts((l) => l.filter((x) => x.id !== tt.id)), 5200);
+      }),
+    ];
+    return () => off.forEach((f) => f());
+  }, [refresh]);
+
+  return (
+    <div className="office">
+      {denied ? (
+        <div className="of-gate"><div className="card"><Logo size={32} /><h1>LinkBase Office</h1><p>{denied}</p><a className="btn" href="/">Voltar ao LinkBase</a></div></div>
+      ) : !st ? (
+        <div className="of-gate"><span className="spinner" aria-label="Carregando" /></div>
+      ) : !st.elevated ? (
+        <Gate st={st} onDone={refresh} />
+      ) : (
+        <Office st={st} onLock={() => api("office/lock", { method: "POST" }).then(refresh, fail)} onExpire={refresh} />
+      )}
+      <div className="toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast${t.error ? " err" : ""}`}><Icon name={t.error ? "warning" : "check"} size={18} /><span>{t.msg}</span></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Portaria: segundo fator ----------
+function Gate({ st, onDone }: { st: Status; onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const enroll = st.mfa !== "ativa";
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); } catch (e) { fail(e); setCode(""); } finally { setBusy(false); }
+  };
+  const start = () => run(async () => setSetup(await api<{ secret: string; uri: string }>("office/mfa/setup", { body: { password } })));
+  const enter = () => run(async () => { await api(enroll ? "office/mfa/confirm" : "office/mfa/verify", { body: { code } }); onDone(); });
+  const codeField = (
+    <label className="field">
+      <span>Código de 6 dígitos do aplicativo autenticador</span>
+      <input id="office-code" className="input of-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} autoFocus
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => e.key === "Enter" && code.length === 6 && enter()} />
+    </label>
+  );
+  return (
+    <div className="of-gate">
+      <div className="card">
+        <div className="row-gap"><Logo size={30} /><Seal tone="lime">Office</Seal></div>
+        {!enroll ? (
+          <>
+            <h1>Confirme que é você</h1>
+            <p>O escritório guarda decisões e informações estratégicas. A entrada pede o segundo fator e vale por {st.session_minutes} minutos.</p>
+            {codeField}
+            <button className="btn primary block" disabled={busy || code.length !== 6} onClick={enter}>Entrar no Office</button>
+          </>
+        ) : !setup ? (
+          <>
+            <h1>Ative o segundo fator</h1>
+            <p>Antes da primeira entrada, vincule um aplicativo autenticador (Google Authenticator, 1Password, Authy). Confirme sua senha para começar.</p>
+            <label className="field"><span>Sua senha do LinkBase</span>
+              <input id="office-password" className="input" type="password" autoComplete="current-password" value={password} autoFocus onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && password && start()} />
+            </label>
+            <button className="btn primary block" disabled={busy || !password} onClick={start}>Gerar chave</button>
+          </>
+        ) : (
+          <>
+            <h1>Cadastre a chave no aplicativo</h1>
+            <p>No autenticador, escolha inserir chave manualmente (tipo: baseada em tempo) e digite:</p>
+            <div className="of-secret" aria-label="Chave do segundo fator">{setup.secret.match(/.{1,4}/g)?.join(" ")}</div>
+            <div className="row-gap">
+              <button className="btn sm" onClick={() => navigator.clipboard.writeText(setup.secret).then(() => toast("Chave copiada."), () => toast("Não foi possível copiar. Selecione e copie.", { error: true }))}><Icon name="copy" /> Copiar chave</button>
+              <a className="btn sm" href={setup.uri}><Icon name="external" /> Abrir no autenticador</a>
+            </div>
+            <p className="muted">A chave aparece só agora. Depois de confirmar, ela não é exibida de novo.</p>
+            {codeField}
+            <button className="btn primary block" disabled={busy || code.length !== 6} onClick={enter}>Confirmar e entrar</button>
+          </>
+        )}
+        <a className="btn ghost sm" href="/">Voltar ao LinkBase</a>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Escritório ----------
+function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onExpire: () => void }) {
+  const hash = useHash();
+  const view = hash.startsWith("sala-") ? "salas" : VIEWS.some((x) => x.id === hash) ? hash : "recepcao";
+  const [rev, setRev] = useState(0);
+  const mutated = useCallback(() => setRev((n) => n + 1), []);
+  const [open, setOpen] = useState<string | null>(null);
+  const [creating, setCreating] = useState<string | null>(null); // departamento pré-selecionado ("" = nenhum)
+  const ov = useLoad<Overview>("office/overview", rev);
+
+  const [left, setLeft] = useState("");
+  useEffect(() => {
+    const tick = () => {
+      const ms = new Date(st.expires_at || 0).getTime() - Date.now();
+      if (ms <= 0) return onExpire();
+      setLeft(`${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [st.expires_at, onExpire]);
+
+  const ctx = { rev, mutated, openTask: setOpen, newTask: setCreating };
+  return (
+    <div className="app">
+      <aside className="side">
+        <a className="brand" href="#recepcao"><span className="mark"><Logo size={28} /></span><span>LinkBase<small>Office</small></span></a>
+        <nav className="nav" aria-label="Salas do escritório">
+          {VIEWS.map((x) => (
+            <a key={x.id} href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}>
+              <Icon name={x.icon} /><span className="txt">{x.id === "diretoria" ? "Sala da Diretoria" : x.id === "salas" ? "Departamentos" : x.id === "operacoes" ? "Centro de Operações" : x.id === "arquivo" ? "Arquivo Corporativo" : x.label}</span>
+              {x.id === "diretoria" && ov && ov.desk.approvals.length + ov.desk.validations.length > 0 && <span className="count alert">{ov.desk.approvals.length + ov.desk.validations.length}</span>}
+            </a>
+          ))}
+          <div className="nav-group later-h">Próximas fases</div>
+          {LATER.map(([label, phase]) => <div key={label} className="later"><span>{label}</span><Seal>{phase}</Seal></div>)}
+        </nav>
+        <div className="side-foot nav">
+          <a href="/"><Icon name="chevronLeft" /><span className="txt">Voltar ao LinkBase</span></a>
+        </div>
+      </aside>
+      <div className="main">
+        <div className="of-top">
+          <Icon name="lock" size={15} /><span><span className="hide-m">Sessão do Office expira em </span><b aria-label="Tempo restante da sessão do Office">{left}</b></span>
+          <span className="spacer" />
+          <a className="btn ghost sm m-only" href="/">LinkBase</a>
+          <button className="btn sm" onClick={onLock}><Icon name="lock" /> Bloquear</button>
+        </div>
+        <main className="content">
+          {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
+            : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} /> : <Archive rev={rev} />}
+        </main>
+      </div>
+      <nav className="tabbar" aria-label="Salas do escritório">
+        {VIEWS.map((x) => <a key={x.id} href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}><Icon name={x.icon} /><span>{x.label}</span></a>)}
+      </nav>
+      {open && <TaskDialog id={open} rev={rev} mutated={mutated} openTask={setOpen} onClose={() => setOpen(null)} />}
+      {creating !== null && ov && <NewTask depts={ov.departments} preset={creating} onClose={() => setCreating(null)} onCreated={(id) => { setCreating(null); mutated(); setOpen(id); }} />}
+    </div>
+  );
+}
+type Ctx = { rev: number; mutated: () => void; openTask: (id: string) => void; newTask: (dept: string) => void };
+
+function TaskList({ tasks, openTask, empty }: { tasks: Task[]; openTask: (id: string) => void; empty: string }) {
+  if (!tasks.length) return <div className="of-none">{empty}</div>;
+  return (
+    <div className="of-tasks">
+      {tasks.map((t) => (
+        <button key={t.id} className="of-task" onClick={() => openTask(t.id)}>
+          <span className="code">{t.code}</span>
+          <span className="ttl">{t.title}</span>
+          <span className="sub">{t.department}{t.next_action ? ` · Próxima ação: ${t.next_action}` : ""}</span>
+          <span className="meta">
+            {overdue(t) && <Seal tone="bad">Atrasada</Seal>}
+            {t.due_at && !overdue(t) && <span className="muted num" style={{ fontSize: 12 }}>até {fmtDate(t.due_at, { day: "2-digit", month: "short" })}</span>}
+            {t.open_deps > 0 && !["concluida", "cancelada"].includes(t.status) && <Seal>Aguarda dependência</Seal>}
+            {t.level > 1 && <Seal tone={t.level === 3 ? "bad" : "warn"}>N{t.level}</Seal>}
+            <Seal tone={ST_TONE[t.status]}>{ST[t.status]}</Seal>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+const Sec = ({ title, n, children }: { title: string; n?: number; children: ReactNode }) => (
+  <section><div className="of-sec"><h2>{title}</h2>{n !== undefined && <span className="count">{n}</span>}</div>{children}</section>
+);
+const openCount = (ov: Overview) => ov.departments.reduce((a, d) => a + d.open, 0);
+
+function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
+  const col = useCollect(mutated);
+  const waiting = ov.desk.approvals.length + ov.desk.validations.length;
+  const [checking, setChecking] = useState(false);
+  const recheck = () => { setChecking(true); call("office/findings/evaluate", { method: "POST" }).then(mutated, fail).finally(() => setChecking(false)); };
+  const ceo = ov.departments.find((d) => d.id === "diretoria");
+  const orq = ov.departments.find((d) => d.id === "orquestracao");
+  const rest = ov.departments.filter((d) => d.id !== "diretoria" && d.id !== "orquestracao");
+  const dot = (d: Dept) => (d.blocked || d.overdue ? "err" : d.awaiting ? "wait" : d.open ? "ok" : "");
+  return (
+    <div className="stack-l">
+      <div className="page-head"><div><h1>Recepção</h1><p className="sub">Situação do escritório agora. Os números vêm das tarefas registradas aqui.</p></div></div>
+      <div className="of-kpis">
+        <a className="of-kpi" href="#operacoes"><b>{openCount(ov)}</b>Tarefas abertas</a>
+        <a className={`of-kpi${waiting ? " warn" : ""}`} href="#diretoria"><b>{waiting}</b>Aguardando você</a>
+        <a className={`of-kpi${ov.desk.blocked.length ? " bad" : ""}`} href="#diretoria"><b>{ov.desk.blocked.length}</b>Bloqueadas</a>
+        <a className={`of-kpi${ov.desk.overdue.length ? " bad" : ""}`} href="#diretoria"><b>{ov.desk.overdue.length}</b>Atrasadas</a>
+      </div>
+      <section>
+        <div className="of-sec"><h2>Alertas</h2><span className="count">{ov.findings.length}</span><span className="spacer" /><button className="btn sm" disabled={checking} onClick={recheck}><Icon name="refresh" /> Reavaliar</button></div>
+        {ov.findings.length ? <div className="stack">{ov.findings.map((f) => (
+          <a key={f.id} className={`notice ${f.severity === "info" ? "" : f.severity === "critico" ? "bad" : "warn"}`} href={f.task_id ? "#operacoes" : f.department_id ? `#sala-${f.department_id}` : "#operacoes"} onClick={(e) => { if (f.task_id) { e.preventDefault(); openTask(f.task_id); } }}>
+            <Icon name={f.severity === "info" ? "info" : "warning"} /><span><b>{f.title}</b><small className="of-needs">{f.detail} Desde {fmtDate(f.first_seen_at, WHEN)}.</small></span>
+          </a>
+        ))}</div> : <div className="of-none">Nada pede sua atenção agora.</div>}
+      </section>
+      <section>
+        <div className="of-sec"><h2>Indicadores</h2><span className="spacer" /><button className="btn sm" disabled={col.busy} onClick={() => col.run()}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button></div>
+        {ov.headline.length ? <div className="of-metrics panel">{ov.headline.map((m) => <MetricRow key={m.department_id + m.key} m={m} />)}</div>
+          : <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> Nenhuma coleta foi feita ainda. Os agentes só consultam números agregados; nada é estimado quando falta fonte.</span></div>}
+      </section>
+      <Sec title="Fontes de dados" n={ov.integrations.filter((i) => i.connected).length}>
+        <div className="panel">{ov.integrations.map((i) => (
+          <div key={i.id} className="of-ind"><span>{i.name}{!i.connected && <small className="of-needs">{i.needs}</small>}</span><Seal tone={i.connected ? "good" : ""}>{i.connected ? "Conectado" : "Não conectado"}</Seal></div>
+        ))}</div>
+      </Sec>
+      <Sec title="Organograma">
+        <div className="of-org">
+          <a className="node ceo" href="#sala-diretoria">CEO<small>{ceo?.name}</small></a>
+          <span className="stem" />
+          <a className="node" href="#sala-orquestracao">{orq?.agent_name}<small>{orq?.name}</small></a>
+          <span className="stem" />
+          <div className="branch">
+            {rest.map((d) => <a key={d.id} className="node" href={`#sala-${d.id}`} title={d.name}>{dot(d) && <span className={`statusdot dot ${dot(d)}`} />}{d.agent_name}<small>{d.name}</small></a>)}
+          </div>
+        </div>
+      </Sec>
+      <Sec title="Atividade recente"><Timeline rows={ov.activity} empty="Nenhuma atividade registrada." /></Sec>
+    </div>
+  );
+}
+
+function Timeline({ rows, empty }: { rows: Log[]; empty: string }) {
+  if (!rows.length) return <div className="of-none">{empty}</div>;
+  return (
+    <ol className="of-time">
+      {rows.map((l) => (
+        <li key={l.id} className={l.result}>
+          <div><b>{ACTION[l.action] || l.action}</b>{l.target ? ` · ${l.target}` : ""}<span>{fmtDate(l.at, WHEN)}{logText(l) ? ` · ${logText(l)}` : ""}</span></div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Board({ ov, openTask }: { ov: Overview } & Ctx) {
+  return (
+    <div className="stack-l">
+      <div className="page-head"><div><h1>Mesa do CEO</h1><p className="sub">O que depende de você. Autorizar tarefa de nível 2 ou 3 pede um código novo do segundo fator.</p></div></div>
+      <Sec title="Aguardando sua autorização" n={ov.desk.approvals.length}><TaskList tasks={ov.desk.approvals} openTask={openTask} empty="Nenhuma decisão pendente." /></Sec>
+      <Sec title="Aguardando validação" n={ov.desk.validations.length}><TaskList tasks={ov.desk.validations} openTask={openTask} empty="Nenhuma entrega esperando validação." /></Sec>
+      <Sec title="Bloqueadas" n={ov.desk.blocked.length}><TaskList tasks={ov.desk.blocked} openTask={openTask} empty="Nenhuma tarefa bloqueada." /></Sec>
+      <Sec title="Atrasadas" n={ov.desk.overdue.length}><TaskList tasks={ov.desk.overdue} openTask={openTask} empty="Nenhuma tarefa atrasada." /></Sec>
+      <Sec title="Com falha" n={ov.desk.failed.length}><TaskList tasks={ov.desk.failed} openTask={openTask} empty="Nenhuma falha registrada." /></Sec>
+      <Sec title="Resumo da empresa">
+        <div className="notice"><Icon name="info" /><span>Os números coletados estão na Recepção e em cada sala. Metas, comparação entre ciclos e relatório consolidado dependem do ciclo de 72 h (Fase 5). Receita: sem fonte, a cobrança não está integrada.</span></div>
+      </Sec>
+    </div>
+  );
+}
+
+function Rooms({ ov }: { ov: Overview }) {
+  return (
+    <div className="stack-l">
+      <div className="page-head"><div><h1>Departamentos</h1><p className="sub">Doze salas, cada uma com um agente responsável, limites de autonomia e tarefas.</p></div></div>
+      <div className="of-rooms">
+        {ov.departments.map((d) => (
+          <a key={d.id} className="of-room" href={`#sala-${d.id}`}>
+            <span className="n">{String(d.ord).padStart(2, "0")}</span>
+            <span className="t">{d.name}</span>
+            <span className="s">{d.agent_name} · {d.agent_role}</span>
+            <footer>
+              <Seal>{d.open} {d.open === 1 ? "aberta" : "abertas"}</Seal>
+              {d.awaiting > 0 && <Seal tone="warn">{d.awaiting} com você</Seal>}
+              {d.blocked > 0 && <Seal tone="bad">{d.blocked} bloqueada{d.blocked > 1 ? "s" : ""}</Seal>}
+              {d.overdue > 0 && <Seal tone="bad">{d.overdue} atrasada{d.overdue > 1 ? "s" : ""}</Seal>}
+              {d.wave === 1 && <Seal tone="lime">1ª onda</Seal>}
+            </footer>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Room({ id, rev, mutated, openTask, newTask }: { id: string } & Ctx) {
+  const data = useLoad<{ department: DeptFull; tasks: Task[]; tools: ToolInfo[]; metrics: Metric[]; runs: Run[] }>(`office/departments/${encodeURIComponent(id)}`, rev);
+  const col = useCollect(mutated);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const d = data.department;
+  const live = data.tools.some((t) => t.connected);
+  const extra = data.metrics.filter((m) => !m.indicator || !d.indicators.includes(m.indicator));
+  const toolName = (tid: string) => data.tools.find((t) => t.id === tid)?.name || tid;
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div>
+          <a className="btn ghost sm" href="#salas" style={{ marginLeft: -10, marginBottom: 6 }}><Icon name="chevronLeft" /> Departamentos</a>
+          <h1>{d.name}</h1>
+          <p className="sub">{d.mission}</p>
+        </div>
+        <div className="actions">
+          {live && <button className="btn" disabled={col.busy} onClick={() => col.run(d.id)}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button>}
+          <button className="btn primary" onClick={() => newTask(d.id)}><Icon name="plus" /> Nova tarefa</button>
+        </div>
+      </div>
+      <div className="grid2">
+        <div className="panel stack">
+          <header><h2 style={{ fontSize: 17 }}>{d.agent_name}</h2><span className="muted">{d.agent_role}</span><span className="spacer" />{live ? <Seal tone="lime">Só consulta</Seal> : <Seal tone="warn">Execução não disponível</Seal>}</header>
+          <p className="muted" style={{ fontSize: 13.5 }}>{live ? "O agente só consulta: coleta números agregados com as ferramentas abaixo e não altera nada. As tarefas da sala são movidas por você." : data.tools.length ? "As ferramentas deste agente dependem de fontes ainda não conectadas. As tarefas da sala são movidas por você." : "Este agente ainda não tem ferramentas. As tarefas desta sala são movidas por você."}</p>
+          {data.tools.length > 0 && <div><div className="label">Ferramentas autorizadas</div><div style={{ marginTop: 4 }}>{data.tools.map((t) => (
+            <div key={t.id} className="of-ind"><span>{t.name}<small className="of-needs">{t.connected ? t.source : t.needs}</small></span><Seal tone={t.connected ? "good" : ""}>{t.connected ? "Conectado" : "Não conectado"}</Seal></div>
+          ))}</div></div>}
+          <div><div className="label">Responsabilidades</div><ul className="of-list" style={{ marginTop: 6 }}>{d.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></div>
+          <div><div className="label">Limites de autonomia</div><p style={{ margin: "6px 0 0", fontSize: 14 }}>{d.limits}</p></div>
+        </div>
+        <div className="panel stack">
+          <header><h2 style={{ fontSize: 17 }}>Indicadores</h2></header>
+          <div>{d.indicators.map((i) => {
+            const ms = data.metrics.filter((m) => m.indicator === i);
+            return ms.length ? <div key={i} className="of-group"><div className="label">{i}</div>{ms.map((m) => <MetricRow key={m.key} m={m} />)}</div> : <div key={i} className="of-ind"><span>{i}</span><Seal>Sem dados</Seal></div>;
+          })}</div>
+          {extra.length > 0 && <div className="of-group"><div className="label">Outros</div>{extra.map((m) => <MetricRow key={m.key} m={m} />)}</div>}
+          <div><div className="label">Fontes de dados</div><p style={{ margin: "6px 0 0", fontSize: 14 }}>{d.sources_note}</p></div>
+        </div>
+      </div>
+      {data.tools.length > 0 && (
+        <Sec title="Últimas coletas" n={data.runs.length}>
+          {data.runs.length ? <div className="panel">{data.runs.map((r) => (
+            <div key={r.id} className="of-ind"><span>{toolName(r.tool_id)}<small className="of-needs">{fmtDate(r.finished_at, WHEN)} · {r.duration_ms} ms · {r.status === "ok" ? `${r.metrics_count} métricas` : r.error}</small></span><Seal tone={r.status === "ok" ? "good" : "bad"}>{r.status}</Seal></div>
+          ))}</div> : <div className="of-none">Nenhuma coleta feita nesta sala.</div>}
+        </Sec>
+      )}
+      <Sec title="Tarefas da sala" n={data.tasks.length}><TaskList tasks={data.tasks} openTask={openTask} empty="Nenhuma tarefa nesta sala." /></Sec>
+    </div>
+  );
+}
+
+function Operations({ ov, rev, mutated, openTask, newTask }: { ov: Overview } & Ctx) {
+  const [tab, setTab] = useState<"tarefas" | "ciclos">("tarefas");
+  const [status, setStatus] = useState<St | "">("");
+  const [dept, setDept] = useState("");
+  const [chain, setChain] = useState(false);
+  const q = new URLSearchParams();
+  if (status) q.set("status", status);
+  if (dept) q.set("dept", dept);
+  const data = useLoad<{ tasks: Task[] }>(tab === "tarefas" ? `office/tasks?${q}` : null, rev);
+  const step = (s: St) => <button key={s} aria-pressed={status === s} onClick={() => setStatus(status === s ? "" : s)}><b>{ov.totals[s] || 0}</b>{ST[s]}</button>;
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div><h1>Centro de Operações</h1><p className="sub">Tarefas no fluxo de estados e ciclos de coleta dos agentes. Uma tarefa só é concluída com evidência verificável.</p></div>
+        <div className="actions">
+          <Seg label="Visão" value={tab} onChange={setTab} options={[{ value: "tarefas", label: "Tarefas" }, { value: "ciclos", label: "Ciclos" }]} />
+          {tab === "tarefas" && <><button className="btn" onClick={() => setChain(true)}><Icon name="merge" /> Novo encadeamento</button><button className="btn primary" onClick={() => newTask("")}><Icon name="plus" /> Nova tarefa</button></>}
+        </div>
+      </div>
+      {tab === "ciclos" ? <Cycles rev={rev} mutated={mutated} /> : (
+        <>
+          <div className="of-pipe" role="group" aria-label="Filtrar por estado">{FLOW.map(step)}<span className="sep" />{SIDE.map(step)}</div>
+          <div className="row-gap">
+            <select id="office-filter-dept" className="select" aria-label="Departamento" style={{ maxWidth: 320 }} value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="">Todos os departamentos</option>
+              {ov.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            {(status || dept) && <button className="btn ghost sm" onClick={() => { setStatus(""); setDept(""); }}>Limpar filtros</button>}
+          </div>
+          {data ? <TaskList tasks={data.tasks} openTask={openTask} empty={status || dept ? "Nenhuma tarefa com esses filtros." : "Nenhuma tarefa registrada. Crie a primeira em Nova tarefa."} /> : <div className="skeleton" style={{ height: 80 }} />}
+        </>
+      )}
+      {chain && <NewChain depts={ov.departments} onClose={() => setChain(false)} onCreated={() => { setChain(false); mutated(); }} />}
+    </div>
+  );
+}
+
+const CYCLE: Record<string, [string, string]> = { completo: ["Completo", "good"], parcial: ["Parcial", "bad"], em_andamento: ["Em andamento", "warn"] };
+const STEP: Record<string, [string, string]> = { ok: ["ok", "good"], erro: ["erro", "bad"], negado: ["barrada", "bad"], nao_conectado: ["sem fonte", ""], pendente: ["pendente", "warn"], executando: ["executando", "lime"] };
+
+function Cycles({ rev, mutated }: { rev: number; mutated: () => void }) {
+  const data = useLoad<{ cycles: Cycle[]; interval_hours: number }>("office/cycles", rev);
+  const [open, setOpen] = useState<string | null>(null);
+  const detail = useLoad<{ steps: Step[] }>(open ? `office/cycles/${open}` : null, rev);
+  const [busy, setBusy] = useState(false);
+  const run = (path: string, ok: string) => { setBusy(true); call(path, { method: "POST" }).then(() => { toast(ok); mutated(); }, fail).finally(() => setBusy(false)); };
+  if (!data) return <div className="skeleton" style={{ height: 80 }} />;
+  const pending = data.cycles.some((c) => c.pendentes > 0);
+  return (
+    <div className="stack">
+      <div className="row-gap">
+        <span className="muted" style={{ fontSize: 13.5 }}>O agendador abre um ciclo a cada {data.interval_hours} h. Etapa com erro tenta de novo até 3 vezes; etapa interrompida é retomada.</span>
+        <span className="spacer" style={{ flex: 1 }} />
+        {pending && <button className="btn" disabled={busy} onClick={() => run("office/cycles/resume", "Etapas pendentes processadas.")}>Retomar pendentes</button>}
+        <button className="btn primary" disabled={busy} onClick={() => run("office/cycles", "Ciclo executado.")}><Icon name="refresh" /> Executar ciclo agora</button>
+      </div>
+      {!data.cycles.length ? <div className="of-none">Nenhum ciclo executado. O primeiro abre na próxima execução do agendador, ou agora pelo botão.</div> : (
+        <div className="of-tasks">
+          {data.cycles.map((c) => (
+            <div key={c.id}>
+              <button className="of-task" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                <span className="code">{c.trigger === "agendado" ? "Agendado" : "Manual"}</span>
+                <span className="ttl">{fmtDate(c.started_at, WHEN)}</span>
+                <span className="sub">{c.ok} ok · {c.erro} com erro · {c.sem_fonte} sem fonte{c.negado ? ` · ${c.negado} barrada` : ""}{c.pendentes ? ` · ${c.pendentes} pendente` : ""}</span>
+                <span className="meta"><Seal tone={CYCLE[c.status][1]}>{CYCLE[c.status][0]}</Seal></span>
+              </button>
+              {open === c.id && detail && <div className="of-steps">{detail.steps.map((st) => (
+                <div key={st.id} className="of-ind"><span>{st.department} · {st.tool_id}<small className="of-needs">{st.attempts} {st.attempts === 1 ? "tentativa" : "tentativas"}{st.last_error ? ` · ${st.last_error}` : ""}{st.status === "pendente" ? ` · nova tentativa a partir de ${fmtDate(st.run_after, WHEN)}` : ""}</small></span><Seal tone={STEP[st.status]?.[1]}>{STEP[st.status]?.[0] || st.status}</Seal></div>
+              ))}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewChain({ depts, onClose, onCreated }: { depts: Dept[]; onClose: () => void; onCreated: () => void }) {
+  const [title, setTitle] = useState("");
+  const [level, setLevel] = useState("1");
+  const [steps, setSteps] = useState([{ department_id: "", title: "" }, { department_id: "", title: "" }]);
+  const [busy, setBusy] = useState(false);
+  const edit = (i: number, k: "department_id" | "title", val: string) => setSteps(steps.map((s, n) => (n === i ? { ...s, [k]: val } : s)));
+  const ready = title.trim() && steps.every((s) => s.department_id && s.title.trim());
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { tasks } = await call<{ tasks: { code: string }[] }>("office/chains", { body: { title, level: Number(level), steps } });
+      toast(`Encadeamento criado: ${tasks.map((t) => t.code).join(" → ")}.`);
+      onCreated();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog title="Novo encadeamento" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !ready} onClick={save}>Criar tarefas encadeadas</button></>}>
+      <div className="stack">
+        <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>Cada etapa vira uma tarefa no backlog da sala escolhida e só pode começar depois que a anterior for concluída.</p>
+        <label className="field"><span>Assunto</span><input id="office-chain-title" className="input" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="field"><span>Nível de autonomia das etapas</span><select id="office-chain-level" className="select" value={level} onChange={(e) => setLevel(e.target.value)}><option value="1">1 · baixo risco</option><option value="2">2 · aprovação</option><option value="3">3 · crítico</option></select></label>
+        {steps.map((s, i) => (
+          <div key={i} className="form-grid" style={{ alignItems: "end" }}>
+            <label className="field"><span>Etapa {i + 1}: sala</span><select id={`office-chain-dept-${i}`} className="select" value={s.department_id} onChange={(e) => edit(i, "department_id", e.target.value)}><option value="">Escolha</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <label className="field"><span>O que essa sala faz</span><input id={`office-chain-step-${i}`} className="input" value={s.title} onChange={(e) => edit(i, "title", e.target.value)} /></label>
+          </div>
+        ))}
+        <div className="row-gap">
+          {steps.length < 8 && <button className="btn sm" onClick={() => setSteps([...steps, { department_id: "", title: "" }])}><Icon name="plus" /> Etapa</button>}
+          {steps.length > 2 && <button className="btn ghost sm" onClick={() => setSteps(steps.slice(0, -1))}>Remover última</button>}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function Archive({ rev }: { rev: number }) {
+  const [rows, setRows] = useState<Log[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [check, setCheck] = useState<{ ok: boolean; checked: number; broken_at: number | null } | null>(null);
+  const load = useCallback((before?: string) => call<{ rows: Log[]; total: number }>(`office/audit?limit=50${before ? `&before=${before}` : ""}`).then((d) => { setRows((l) => (before && l ? [...l, ...d.rows] : d.rows)); setTotal(d.total); }, fail), []);
+  useEffect(() => { load(); }, [load, rev]);
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div><h1>Arquivo Corporativo</h1><p className="sub">Registro de atividades. Cada linha é gravada uma única vez e assina a anterior: alteração ou exclusão quebra a cadeia.</p></div>
+        <div className="actions">
+          {check && <Seal tone={check.ok ? "good" : "bad"}>{check.ok ? `Íntegro · ${check.checked} registros` : `Cadeia quebrada no registro ${check.broken_at}`}</Seal>}
+          <button className="btn" onClick={() => call<NonNullable<typeof check>>("office/audit/verify").then(setCheck, fail)}><Icon name="check" /> Verificar integridade</button>
+        </div>
+      </div>
+      {!rows ? <div className="skeleton" style={{ height: 80 }} /> : !rows.length ? <div className="of-none">Nenhum registro.</div> : (
+        <div className="table-wrap of-wide">
+          <table className="of-table">
+            <thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alvo</th><th>Resultado</th><th>Detalhe</th></tr></thead>
+            <tbody>
+              {rows.map((l) => (
+                <tr key={l.id}>
+                  <td className="when">{fmtDate(l.at, { ...WHEN, second: "2-digit" })}</td>
+                  <td>{l.actor_kind === "ceo" ? "CEO" : l.actor_kind === "agente" ? "Agente" : "Sistema"}</td>
+                  <td>{ACTION[l.action] || l.action}</td>
+                  <td>{l.target || "—"}</td>
+                  <td><Seal tone={l.result === "ok" ? "good" : "bad"}>{l.result}</Seal></td>
+                  <td className="muted">{logText(l)}{l.evidence ? `${logText(l) ? " · " : ""}${l.evidence}` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows && rows.length > 0 && <div className="of-narrow"><Timeline rows={rows} empty="" /></div>}
+      {rows && rows.length < total && <button className="btn" onClick={() => load(rows[rows.length - 1].id)}>Carregar mais ({total - rows.length})</button>}
+      <div className="notice"><Icon name="info" /><span>Relatórios de departamento e decisões de ciclo passam a ser arquivados aqui na Fase 5.</span></div>
+    </div>
+  );
+}
+
+// ---------- Tarefa ----------
+function actionLabel(t: Task, to: St) {
+  if (t.status === "bloqueada" && to === t.resume_status) return "Retomar";
+  if (to === "planejada") return t.status === "falha" ? "Replanejar" : "Planejar";
+  if (to === "autorizada") return t.level >= 2 ? "Autorizar" : "Autorizar (nível 1)";
+  if (to === "backlog") return t.level >= 2 ? "Rejeitar" : "Voltar ao backlog";
+  if (to === "em_execucao") return t.status === "em_validacao" ? "Devolver para execução" : "Iniciar execução";
+  return { em_validacao: "Enviar para validação", concluida: "Concluir", bloqueada: "Bloquear", falha: "Registrar falha", cancelada: "Cancelar tarefa" }[to as string] || ST[to];
+}
+
+function TaskDialog({ id, rev, mutated, openTask, onClose }: { id: string; rev: number; mutated: () => void; openTask: (id: string) => void; onClose: () => void }) {
+  const d = useLoad<Detail>(`office/tasks/${id}`, rev);
+  const [to, setTo] = useState<St | null>(null);
+  const [note, setNote] = useState("");
+  const [code, setCode] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [dep, setDep] = useState("");
+  const [ev, setEv] = useState({ kind: "link", ref: "", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState<Record<string, string> | null>(null);
+  const depts = useLoad<Overview>(edit ? "office/overview" : null, 0)?.departments;
+  useEffect(() => { setTo(null); setNote(""); setCode(""); setConfirm(""); setEdit(null); }, [id, d?.task.status]);
+  if (!d || d.task.id !== id) return <Dialog title="Tarefa" onClose={onClose}><div className="skeleton" style={{ height: 80 }} /></Dialog>;
+  const t = d.task;
+  const scopeOpen = t.status === "backlog" || t.status === "planejada";
+  const closed = t.status === "concluida" || t.status === "cancelada";
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try { await fn(); if (ok) toast(ok); mutated(); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const needNote = !!to && (["bloqueada", "cancelada", "falha"].includes(to) || (to === "backlog" && t.level >= 2));
+  const needCode = to === "autorizada" && t.level >= 2;
+  const needConfirm = needCode && t.level === 3;
+  const ready = !!to && (!needNote || note.trim()) && (!needCode || code.length === 6) && (!needConfirm || confirm.trim() === t.code);
+  const move = () => run(() => call(`office/tasks/${t.id}/transition`, { body: { to, note, code, confirm } }), `${t.code}: ${ST[to as St]}.`);
+  const startEdit = () => setEdit({ title: t.title, objective: t.objective || "", description: t.description || "", level: String(t.level), department_id: t.department_id, priority: t.priority, due: t.due_at ? new Date(t.due_at).toLocaleDateString("sv-SE") : "", next_action: t.next_action || "" });
+  const ed = (k: string) => ({ value: edit?.[k] ?? "", onChange: (e: { target: { value: string } }) => setEdit({ ...edit, [k]: e.target.value }) });
+  // Envia só o que mudou; campos de escopo ficam travados depois da autorização.
+  const saveEdit = () => run(async () => {
+    if (!edit) return;
+    const body: Record<string, unknown> = {};
+    if (scopeOpen) {
+      if (edit.title !== t.title) body.title = edit.title;
+      if (edit.objective !== (t.objective || "")) body.objective = edit.objective;
+      if (edit.description !== (t.description || "")) body.description = edit.description;
+      if (Number(edit.level) !== t.level) body.level = Number(edit.level);
+      if (edit.department_id !== t.department_id) body.department_id = edit.department_id;
+    }
+    if (edit.priority !== t.priority) body.priority = edit.priority;
+    const due = edit.due ? new Date(`${edit.due}T23:59:59`).toISOString() : null;
+    if (edit.due !== (t.due_at ? new Date(t.due_at).toLocaleDateString("sv-SE") : "")) body.due_at = due;
+    if (edit.next_action !== (t.next_action || "")) body.next_action = edit.next_action;
+    if (Object.keys(body).length) await call(`office/tasks/${t.id}`, { method: "PATCH", body });
+    setEdit(null);
+  }, "Tarefa atualizada.");
+  return (
+    <Dialog wide onClose={onClose} label={`Tarefa ${t.code}`} title={<span className="row-gap"><span className="muted" style={{ font: "13px ui-monospace, Menlo, monospace" }}>{t.code}</span>{t.title}</span>}>
+      <div className="stack-l">
+        <div className="stack">
+          <div className="row-gap">
+            <Seal tone={ST_TONE[t.status]}>{ST[t.status]}</Seal><Seal tone={t.level === 3 ? "bad" : t.level === 2 ? "warn" : ""}>{LEVEL[t.level]}</Seal><Seal>Prioridade {PRIO[t.priority]}</Seal>
+            <a className="seal" href={`#sala-${t.department_id}`} onClick={onClose}>{t.department}</a>
+            {overdue(t) && <Seal tone="bad">Atrasada</Seal>}
+          </div>
+          <dl className="kv">
+            {t.objective && <><dt>Objetivo</dt><dd>{t.objective}</dd></>}
+            {t.description && <><dt>Descrição</dt><dd>{t.description}</dd></>}
+            <dt>Prazo</dt><dd>{t.due_at ? fmtDate(t.due_at) : "Sem prazo"}</dd>
+            <dt>Próxima ação</dt><dd>{t.next_action || "Não definida"}</dd>
+          </dl>
+          {!closed && !edit && <div><button className="btn sm" onClick={startEdit}><Icon name="edit" /> Editar</button></div>}
+          {edit && (
+            <div className="of-act">
+              {!scopeOpen && <span className="notice"><Icon name="lock" />Título, objetivo, descrição, nível e departamento ficam travados depois da autorização.</span>}
+              <label className="field"><span>Título</span><input id="office-edit-title" className="input" disabled={!scopeOpen} maxLength={200} {...ed("title")} /></label>
+              <label className="field"><span>Objetivo</span><input id="office-edit-objective" className="input" disabled={!scopeOpen} {...ed("objective")} /></label>
+              <label className="field"><span>Descrição</span><textarea id="office-edit-description" className="textarea" style={{ minHeight: 64 }} disabled={!scopeOpen} {...ed("description")} /></label>
+              <div className="form-grid">
+                <label className="field"><span>Departamento</span><select id="office-edit-dept" className="select" disabled={!scopeOpen} {...ed("department_id")}>{(depts || [{ id: t.department_id, name: t.department }]).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                <label className="field"><span>Nível de autonomia</span><select id="office-edit-level" className="select" disabled={!scopeOpen} {...ed("level")}><option value="1">1 · baixo risco</option><option value="2">2 · aprovação</option><option value="3">3 · crítico</option></select></label>
+                <label className="field"><span>Prioridade</span><select id="office-edit-priority" className="select" {...ed("priority")}>{Object.entries(PRIO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+                <label className="field"><span>Prazo</span><input id="office-edit-due" className="input" type="date" {...ed("due")} /></label>
+              </div>
+              <label className="field"><span>Próxima ação</span><input id="office-edit-next" className="input" {...ed("next_action")} /></label>
+              <div className="row-gap"><button className="btn primary" disabled={busy || !edit.title?.trim()} onClick={saveEdit}>Salvar</button><button className="btn ghost" onClick={() => setEdit(null)}>Desistir</button></div>
+            </div>
+          )}
+        </div>
+
+        {!closed && (
+          <section>
+            <div className="of-sec"><h2>Mover</h2></div>
+            <div className="row-gap">{d.allowed.map((s) => <button key={s} className={`btn sm${to === s ? " primary" : ""}${s === "cancelada" ? " danger" : ""}`} onClick={() => setTo(to === s ? null : s)}>{actionLabel(t, s)}</button>)}</div>
+            {to && (
+              <div className="of-act" style={{ marginTop: 10 }}>
+                <b>{ST[t.status]} → {ST[to]}</b>
+                {to === "concluida" && t.evidence_count === 0 && <span className="notice warn"><Icon name="warning" />Anexe um link ou registro como evidência antes de concluir.</span>}
+                {to === "em_execucao" && t.open_deps > 0 && <span className="notice warn"><Icon name="warning" />{t.open_deps} dependência(s) ainda não concluída(s).</span>}
+                <label className="field"><span>{needNote ? "Motivo (obrigatório)" : "Observação (opcional)"}</span><textarea id="office-move-note" className="textarea" style={{ minHeight: 64 }} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+                {needCode && <label className="field"><span>Código novo do segundo fator</span><input id="office-move-code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} /><span className="hint">Cada código vale uma vez. Se acabou de usar um, espere o próximo.</span></label>}
+                {needConfirm && <label className="field"><span>Tarefa crítica: digite {t.code} para confirmar</span><input id="office-move-confirm" className="input" value={confirm} onChange={(e) => setConfirm(e.target.value.toUpperCase())} /></label>}
+                <div className="row-gap"><button className="btn primary" disabled={busy || !ready} onClick={move}>Confirmar</button><button className="btn ghost" onClick={() => setTo(null)}>Desistir</button></div>
+              </div>
+            )}
+          </section>
+        )}
+
+        <section>
+          <div className="of-sec"><h2>Evidências</h2><span className="count">{d.evidence.length}</span></div>
+          {d.evidence.length ? <div>{d.evidence.map((e) => (
+            <div key={e.id} className="of-evi">
+              <span><Seal>{e.kind}</Seal> {e.kind === "link" ? <a href={e.ref} target="_blank" rel="noreferrer noopener">{e.ref}</a> : e.ref}</span>
+              <span className="muted" style={{ fontSize: 12.5 }}>{fmtDate(e.created_at, WHEN)}{e.note ? ` · ${e.note}` : ""}</span>
+            </div>
+          ))}</div> : <div className="of-none">Nenhuma evidência. Sem link ou registro, a tarefa não pode ser concluída.</div>}
+          {!closed && (
+            <div className="form-grid" style={{ marginTop: 10, alignItems: "end" }}>
+              <label className="field"><span>Tipo</span><select id="office-ev-kind" className="select" value={ev.kind} onChange={(e) => setEv({ ...ev, kind: e.target.value })}><option value="link">Link</option><option value="registro">Registro (commit, deploy, documento)</option><option value="nota">Nota (não comprova sozinha)</option></select></label>
+              <label className="field"><span>{ev.kind === "link" ? "Endereço" : ev.kind === "registro" ? "Identificador" : "Texto"}</span><input id="office-ev-ref" className="input" value={ev.ref} onChange={(e) => setEv({ ...ev, ref: e.target.value })} /></label>
+              <button className="btn" disabled={busy || !ev.ref.trim()} onClick={() => run(async () => { await call(`office/tasks/${t.id}/evidence`, { body: ev }); setEv({ kind: ev.kind, ref: "", note: "" }); }, "Evidência anexada.")}><Icon name="plus" /> Anexar</button>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <div className="of-sec"><h2>Dependências</h2><span className="count">{d.deps.length}</span></div>
+          {d.deps.length ? <div className="of-tasks">{d.deps.map((x) => (
+            <div key={x.id} className="of-task" style={{ cursor: "default" }}>
+              <span className="code">{x.code}</span><button className="btn ghost sm" style={{ justifyContent: "flex-start" }} onClick={() => openTask(x.id)}>{x.title}</button>
+              <span className="meta"><Seal tone={ST_TONE[x.status]}>{ST[x.status]}</Seal>{scopeOpen && <button className="btn ghost icon sm" aria-label={`Remover dependência ${x.code}`} onClick={() => run(() => call(`office/tasks/${t.id}/deps/${x.id}`, { method: "DELETE" }))}><Icon name="x" /></button>}</span>
+            </div>
+          ))}</div> : <div className="of-none">Esta tarefa não depende de outra.</div>}
+          {d.dependents.length > 0 && <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Aguardam esta tarefa: {d.dependents.map((x) => x.code).join(", ")}.</p>}
+          {scopeOpen && (
+            <div className="row-gap" style={{ marginTop: 10 }}>
+              <input id="office-dep-code" className="input" style={{ maxWidth: 200 }} placeholder="LB-0001" aria-label="Código da tarefa de que esta depende" value={dep} onChange={(e) => setDep(e.target.value.toUpperCase())} />
+              <button className="btn" disabled={busy || !dep.trim()} onClick={() => run(async () => { await call(`office/tasks/${t.id}/deps`, { body: { depends_on: dep.trim() } }); setDep(""); })}>Adicionar dependência</button>
+            </div>
+          )}
+        </section>
+
+        <section><div className="of-sec"><h2>Histórico</h2><span className="count">{d.history.length}</span></div><Timeline rows={d.history} empty="Sem histórico." /></section>
+      </div>
+    </Dialog>
+  );
+}
+
+function NewTask({ depts, preset, onClose, onCreated }: { depts: Dept[]; preset: string; onClose: () => void; onCreated: (id: string) => void }) {
+  const [f, setF] = useState({ department_id: preset, title: "", objective: "", description: "", priority: "media", level: "1", due: "", next_action: "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { task } = await call<{ task: Task }>("office/tasks", { body: { ...f, level: Number(f.level), due_at: f.due ? new Date(`${f.due}T23:59:59`).toISOString() : null } });
+      toast(`${task.code} criada no backlog.`);
+      onCreated(task.id);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog title="Nova tarefa" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !f.title.trim() || !f.department_id} onClick={save}>Criar no backlog</button></>}>
+      <div className="stack">
+        <label className="field"><span>Departamento</span><select id="office-new-dept" className="select" value={f.department_id} onChange={set("department_id")}><option value="">Escolha a sala</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        <label className="field"><span>Título</span><input id="office-new-title" className="input" value={f.title} onChange={set("title")} maxLength={200} /></label>
+        <label className="field"><span>Objetivo</span><input id="office-new-objective" className="input" value={f.objective} onChange={set("objective")} placeholder="O resultado esperado" /></label>
+        <label className="field"><span>Descrição</span><textarea id="office-new-description" className="textarea" style={{ minHeight: 80 }} value={f.description} onChange={set("description")} /></label>
+        <div className="form-grid">
+          <label className="field"><span>Nível de autonomia</span><select id="office-new-level" className="select" value={f.level} onChange={set("level")}><option value="1">1 · baixo risco, sem aprovação</option><option value="2">2 · exige sua aprovação</option><option value="3">3 · crítico</option></select></label>
+          <label className="field"><span>Prioridade</span><select id="office-new-priority" className="select" value={f.priority} onChange={set("priority")}>{Object.entries(PRIO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="field"><span>Prazo</span><input id="office-new-due" className="input" type="date" value={f.due} onChange={set("due")} /></label>
+        </div>
+        <label className="field"><span>Próxima ação</span><input id="office-new-next" className="input" value={f.next_action} onChange={set("next_action")} /></label>
+      </div>
+    </Dialog>
+  );
+}

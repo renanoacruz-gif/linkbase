@@ -1,8 +1,10 @@
 // LinkBase Office — rotas: segundo fator, tarefas, evidências, coletas dos agentes, ciclos e achados (Fases 2 a 4).
-// Tudo aqui exige administrador; fora das rotas de segundo fator, exige também sessão elevada por TOTP.
+// Só o criador entra (primeiro e-mail de OWNER_EMAIL, preso à conta que ativou o segundo fator), sempre por sessão de navegador.
+// Para qualquer outra pessoa, com ou sem login, estas rotas respondem 404, como se não existissem.
 import { sql } from "./db";
 import { ApiError, json, readJson, v } from "./http";
-import { requireAdmin } from "./access";
+import { isCreatorEmail } from "./office-access";
+import { ensureOfficeMigrated } from "./office-migrate";
 import { decrypt, encrypt, rateLimit, sha, verifyPassword, SESSION_COOKIE, type User } from "./auth";
 import { matchStep, newSecret, otpauthUri } from "./totp";
 import { integrationById, toolById } from "./office-tools";
@@ -10,7 +12,8 @@ import { audit, auditTx, verifyChain, type Q } from "./office-audit";
 import { collect, collectHours, cycleSummary, evaluateFindings, integrations, latestMetrics, HEADLINE, openCycle, processSteps } from "./office-engine";
 import type { Ctx } from "./routes";
 
-type On = (method: string, path: string, handler: (ctx: Ctx) => Promise<Response>) => unknown;
+type Handler = (ctx: Ctx) => Promise<Response>;
+type On = (method: string, path: string, handler: Handler, opts?: { public?: boolean; scope?: "any" }) => unknown;
 
 export const STATUSES = ["backlog", "planejada", "autorizada", "em_execucao", "em_validacao", "concluida", "bloqueada", "cancelada", "falha"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -39,29 +42,70 @@ function sessionId(req: Request) {
 
 // ---------------- Segundo fator e sessão elevada ----------------
 
+const notFound = () => new ApiError(404, "Rota não encontrada.");
+const clientOf = (req: Request) => ({ ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "desconhecido", agente: (req.headers.get("user-agent") || "").slice(0, 120) });
+
+// Outra conta tentou alcançar o Office: fica registrado (no máximo 5 registros por hora por conta) e vira alerta para o criador.
+async function denied(ctx: Ctx, motivo: string) {
+  try {
+    // Antes do criador abrir o Office pela primeira vez (ou do agendador rodar) as tabelas não existem: não há onde registrar.
+    if (!(await sql`select to_regclass('office.audit_log') as t`)[0].t) return;
+    await rateLimit("office-negado:" + ctx.user.id, 5, 3600);
+    await audit({ actorKind: "sistema", actor: ctx.user.id, action: "acesso.negado", target: ctx.url.pathname.slice(0, 120), result: "negado", detail: { motivo, ...clientOf(ctx.req) } });
+  } catch { /* limite de registros atingido: a resposta continua 404 */ }
+}
+
+// Portão único de todas as rotas do Office.
+async function gate(ctx: Ctx, level: "criador" | "office") {
+  // Só sessão de navegador: token da extensão ou qualquer cabeçalho Authorization não entra.
+  if (!ctx.user || ctx.req.headers.get("authorization")) throw notFound();
+  if (!isCreatorEmail(ctx.user.email)) { await denied(ctx, "conta não é a do criador"); throw notFound(); }
+  if (!["GET", "HEAD"].includes(ctx.req.method)) {
+    // Escrita exige o cabeçalho Origin do próprio site (o restante do app aceita a ausência dele).
+    const origin = ctx.req.headers.get("origin"), host = ctx.req.headers.get("x-forwarded-host") || ctx.req.headers.get("host");
+    let same = false;
+    try { same = !!origin && !!host && new URL(origin).host === host; } catch { /* origem malformada */ }
+    if (!same) throw new ApiError(403, "Origem não permitida.");
+  }
+  await ensureOfficeMigrated();
+  // O Office fica preso à conta que ativou o segundo fator, mesmo que OWNER_EMAIL mude depois.
+  const [pin] = await sql`select user_id from office.mfa limit 1`;
+  if (pin && pin.user_id !== ctx.user.id) { await denied(ctx, "segundo fator pertence a outra conta"); throw notFound(); }
+  if (level === "office") {
+    const [e] = await sql`select 1 from office.elevations where session_id = ${sessionId(ctx.req)} and expires_at > now()`;
+    if (!e) throw new ApiError(403, "Confirme o segundo fator para abrir o Office.", { codigo: "MFA_NECESSARIA" });
+  }
+}
+
 // Valida e consome um código TOTP: cada código vale uma única vez (last_step só avança).
-async function consumeCode(user: User, code: unknown, pending = false) {
+// Cinco erros seguidos bloqueiam o Office por 15 minutos; dez, por 1 hora; daí em diante, 24 horas a cada cinco.
+async function consumeCode(ctx: Ctx, code: unknown, pending = false) {
+  const user = ctx.user;
   await rateLimit("office-totp:" + user.id, 10, 300);
-  const [m] = await sql`select secret_enc, confirmed_at from office.mfa where user_id = ${user.id}`;
+  const [m] = await sql`select secret_enc, confirmed_at, locked_until, locked_until > now() as locked from office.mfa where user_id = ${user.id}`;
   if (!m || (!pending && !m.confirmed_at)) throw new ApiError(403, "Segundo fator não configurado.", { codigo: "MFA_AUSENTE" });
+  if (m.locked) {
+    await audit({ actor: user.id, action: "mfa.codigo", result: "negado", detail: { motivo: "bloqueado por tentativas", ...clientOf(ctx.req) } });
+    throw new ApiError(403, "Office bloqueado por excesso de códigos errados. Tente de novo mais tarde.", { codigo: "MFA_BLOQUEADA", ate: m.locked_until });
+  }
   const step = matchStep(decrypt(m.secret_enc) || "", String(code ?? "").replace(/\s/g, ""));
-  const used = step !== null && (await sql`update office.mfa set last_step = ${step}, confirmed_at = coalesce(confirmed_at, now()) where user_id = ${user.id} and last_step < ${step} returning 1`).length > 0;
+  const used = step !== null && (await sql`update office.mfa set last_step = ${step}, failed_count = 0, locked_until = null, confirmed_at = coalesce(confirmed_at, now()) where user_id = ${user.id} and last_step < ${step} returning 1`).length > 0;
   if (!used) {
-    await audit({ actor: user.id, action: "mfa.codigo", result: "negado" });
+    const [f] = await sql`update office.mfa set failed_count = failed_count + 1,
+        locked_until = case when (failed_count + 1) % 5 <> 0 then locked_until when failed_count + 1 = 5 then now() + interval '15 minutes' when failed_count + 1 = 10 then now() + interval '1 hour' else now() + interval '24 hours' end
+      where user_id = ${user.id} returning failed_count, locked_until`;
+    await audit({ actor: user.id, action: "mfa.codigo", result: "negado", detail: { erros_seguidos: f.failed_count, ...(f.locked_until ? { bloqueado_ate: new Date(f.locked_until).toISOString() } : {}), ...clientOf(ctx.req) } });
     throw new ApiError(403, "Código inválido ou já usado. Aguarde o próximo código do aplicativo autenticador.", { codigo: "MFA_CODIGO" });
   }
 }
 
+// Uma entrada por vez: abrir o Office numa sessão encerra a elevação de qualquer outra.
 async function elevate(req: Request) {
-  const [e] = await sql`insert into office.elevations (session_id, expires_at) values (${sessionId(req)}, now() + ${sessionMinutes() + " minutes"}::interval)
+  const sid = sessionId(req);
+  await sql`delete from office.elevations where session_id <> ${sid}`;
+  const [e] = await sql`insert into office.elevations (session_id, expires_at) values (${sid}, now() + ${sessionMinutes() + " minutes"}::interval)
                         on conflict (session_id) do update set expires_at = excluded.expires_at returning expires_at`;
   return e.expires_at as Date;
-}
-
-async function requireOffice(ctx: Ctx) {
-  await requireAdmin(ctx.user);
-  const [e] = await sql`select 1 from office.elevations where session_id = ${sessionId(ctx.req)} and expires_at > now()`;
-  if (!e) throw new ApiError(403, "Confirme o segundo fator para abrir o Office.", { codigo: "MFA_NECESSARIA" });
 }
 
 // ---------------- Tarefas ----------------
@@ -109,7 +153,7 @@ async function transition(ctx: Ctx) {
   if (approving) {
     // Nível 3: além do código novo, o CEO confirma digitando o identificador da tarefa. Nada crítico é autorizado por implicação.
     if (peek.level === 3 && String(b.confirm ?? "").trim() !== peek.code) throw new ApiError(400, `Para autorizar uma tarefa crítica, digite ${peek.code}.`, { codigo: "CONFIRMACAO_OBRIGATORIA" });
-    await consumeCode(ctx.user, b.code);
+    await consumeCode(ctx, b.code);
   }
 
   const task = await sql.begin(async (tx) => {
@@ -141,16 +185,20 @@ async function transition(ctx: Ctx) {
   return json({ task });
 }
 
-export function registerOffice(on: On) {
+export function registerOffice(register: On) {
+  // Toda rota passa pelo portão antes do próprio código; não existe forma de registrar uma rota do Office sem ele.
+  // "public" e "scope any" só tiram a rota das checagens genéricas do roteador (que responderiam 401 ou 403 e revelariam a rota):
+  // quem decide o acesso é o portão.
+  const guarded = (level: "criador" | "office") => (method: string, path: string, handler: Handler) =>
+    register(method, path, async (ctx) => { await gate(ctx, level); return handler(ctx); }, { public: true, scope: "any" });
+  const open = guarded("criador"), on = guarded("office");
   // --- segundo fator ---
-  on("GET", "office/status", async (ctx) => {
-    await requireAdmin(ctx.user);
+  open("GET", "office/status", async (ctx) => {
     const [m] = await sql`select confirmed_at from office.mfa where user_id = ${ctx.user.id}`;
     const [e] = await sql`select expires_at from office.elevations where session_id = ${sessionId(ctx.req)} and expires_at > now()`;
     return json({ mfa: !m ? "ausente" : m.confirmed_at ? "ativa" : "pendente", elevated: !!e, expires_at: e?.expires_at ?? null, session_minutes: sessionMinutes() });
   });
-  on("POST", "office/mfa/setup", async (ctx) => {
-    await requireAdmin(ctx.user);
+  open("POST", "office/mfa/setup", async (ctx) => {
     await rateLimit("office-setup:" + ctx.user.id, 5, 900);
     const b = await readJson(ctx.req);
     const [u] = await sql`select password_hash from users where id = ${ctx.user.id}`;
@@ -159,25 +207,22 @@ export function registerOffice(on: On) {
     if (m?.confirmed_at) throw new ApiError(409, "O segundo fator já está ativo.");
     const secret = newSecret();
     await sql`insert into office.mfa (user_id, secret_enc) values (${ctx.user.id}, ${encrypt(secret)}) on conflict (user_id) do update set secret_enc = excluded.secret_enc, last_step = 0, created_at = now()`;
-    await audit({ actor: ctx.user.id, action: "mfa.configurar" });
+    await audit({ actor: ctx.user.id, action: "mfa.configurar", detail: clientOf(ctx.req) });
     return json({ secret, uri: otpauthUri(secret, ctx.user.email) });
   });
-  on("POST", "office/mfa/confirm", async (ctx) => {
-    await requireAdmin(ctx.user);
-    await consumeCode(ctx.user, (await readJson(ctx.req)).code, true);
+  open("POST", "office/mfa/confirm", async (ctx) => {
+    await consumeCode(ctx, (await readJson(ctx.req)).code, true);
     const expires_at = await elevate(ctx.req);
-    await audit({ actor: ctx.user.id, action: "mfa.ativar" });
+    await audit({ actor: ctx.user.id, action: "mfa.ativar", detail: clientOf(ctx.req) });
     return json({ ok: true, expires_at });
   });
-  on("POST", "office/mfa/verify", async (ctx) => {
-    await requireAdmin(ctx.user);
-    await consumeCode(ctx.user, (await readJson(ctx.req)).code);
+  open("POST", "office/mfa/verify", async (ctx) => {
+    await consumeCode(ctx, (await readJson(ctx.req)).code);
     const expires_at = await elevate(ctx.req);
-    await audit({ actor: ctx.user.id, action: "office.entrar" });
+    await audit({ actor: ctx.user.id, action: "office.entrar", detail: clientOf(ctx.req) });
     return json({ ok: true, expires_at });
   });
-  on("POST", "office/lock", async (ctx) => {
-    await requireAdmin(ctx.user);
+  open("POST", "office/lock", async (ctx) => {
     const gone = await sql`delete from office.elevations where session_id = ${sessionId(ctx.req)} returning 1`;
     if (gone.length) await audit({ actor: ctx.user.id, action: "office.bloquear" });
     return json({ ok: true });
@@ -185,7 +230,6 @@ export function registerOffice(on: On) {
 
   // --- visão geral: Recepção e Mesa do CEO ---
   on("GET", "office/overview", async (ctx) => {
-    await requireOffice(ctx);
     const [departments, totals, approvals, validations, blocked, overdue, failed, activity] = await Promise.all([
       sql`select d.id, d.ord, d.name, d.agent_name, d.agent_role, d.wave,
             count(t.id) filter (where t.status not in ('concluida', 'cancelada'))::int as open,
@@ -207,7 +251,6 @@ export function registerOffice(on: On) {
     return json({ departments, totals: Object.fromEntries(totals.map((r) => [r.status, r.n])), desk: { approvals, validations, blocked, overdue, failed }, activity, headline, integrations: integrations(), findings });
   });
   on("GET", "office/departments/:id", async (ctx) => {
-    await requireOffice(ctx);
     const [dept] = await sql`select * from office.departments where id = ${ctx.params.id}`;
     if (!dept) throw new ApiError(404, "Departamento não encontrado.");
     const tasks = await sql`select ${taskCols()} from office.tasks t join office.departments d on d.id = t.department_id where t.department_id = ${dept.id} order by t.updated_at desc limit 200`;
@@ -223,7 +266,6 @@ export function registerOffice(on: On) {
 
   // --- coletas dos agentes ---
   on("POST", "office/collect", async (ctx) => {
-    await requireOffice(ctx);
     await rateLimit("office-collect:" + ctx.user.id, 30, 3600);
     const b = await readJson(ctx.req);
     const dept = b.department_id ? (await department(b.department_id)).id as string : null;
@@ -242,11 +284,9 @@ export function registerOffice(on: On) {
 
   // --- orquestração: ciclos, achados e encadeamentos ---
   on("GET", "office/cycles", async (ctx) => {
-    await requireOffice(ctx);
     return json({ cycles: await cycleSummary(sql`true`), interval_hours: collectHours() });
   });
   on("GET", "office/cycles/:id", async (ctx) => {
-    await requireOffice(ctx);
     const [cycle] = await cycleSummary(sql`c.id = ${v.uuid(ctx.params.id)}`, 1);
     if (!cycle) throw new ApiError(404, "Ciclo não encontrado.");
     const steps = await sql`select st.id, st.department_id, d.name as department, st.tool_id, st.status, st.attempts, st.run_after, st.last_error, st.finished_at
@@ -255,7 +295,6 @@ export function registerOffice(on: On) {
   });
   // Ciclo manual: a chave é o minuto, então dois cliques seguidos não abrem dois ciclos.
   on("POST", "office/cycles", async (ctx) => {
-    await requireOffice(ctx);
     await rateLimit("office-cycle:" + ctx.user.id, 20, 3600);
     const { id, created } = await openCycle("manual", `manual:${Math.floor(Date.now() / 60_000)}`);
     await processSteps(20_000);
@@ -264,19 +303,16 @@ export function registerOffice(on: On) {
   });
   // Retoma etapas pendentes ou interrompidas de ciclos em andamento, sem abrir ciclo novo.
   on("POST", "office/cycles/resume", async (ctx) => {
-    await requireOffice(ctx);
     await rateLimit("office-cycle:" + ctx.user.id, 20, 3600);
     const processed = await processSteps(20_000);
     await evaluateFindings();
     return json({ processed });
   });
   on("POST", "office/findings/evaluate", async (ctx) => {
-    await requireOffice(ctx);
     return json(await evaluateFindings());
   });
   // Encadeamento entre departamentos: cada etapa vira uma tarefa que depende da anterior.
   on("POST", "office/chains", async (ctx) => {
-    await requireOffice(ctx);
     const b = await readJson(ctx.req);
     const title = v.req(b.title, 160, "Título");
     const raw = Array.isArray(b.steps) ? (b.steps as Record<string, unknown>[]) : [];
@@ -302,7 +338,6 @@ export function registerOffice(on: On) {
 
   // --- tarefas ---
   on("GET", "office/tasks", async (ctx) => {
-    await requireOffice(ctx);
     const dept = ctx.url.searchParams.get("dept");
     const status = v.oneOf<Status>(ctx.url.searchParams.get("status"), STATUSES, "status");
     const tasks = await sql`select ${taskCols()} from office.tasks t join office.departments d on d.id = t.department_id
@@ -311,7 +346,6 @@ export function registerOffice(on: On) {
     return json({ tasks });
   });
   on("POST", "office/tasks", async (ctx) => {
-    await requireOffice(ctx);
     const b = await readJson(ctx.req);
     const dept = await department(b.department_id);
     const task = await sql.begin(async (tx) => {
@@ -324,7 +358,6 @@ export function registerOffice(on: On) {
     return json({ task }, 201);
   });
   on("GET", "office/tasks/:id", async (ctx) => {
-    await requireOffice(ctx);
     const [task] = await sql`select ${taskCols()} from office.tasks t join office.departments d on d.id = t.department_id where t.id = ${v.uuid(ctx.params.id)}`;
     if (!task) throw new ApiError(404, "Tarefa não encontrada.");
     const [deps, dependents, evidence, history] = await Promise.all([
@@ -336,7 +369,6 @@ export function registerOffice(on: On) {
     return json({ task, deps, dependents, evidence, history, allowed: allowed(task as unknown as Task) });
   });
   on("PATCH", "office/tasks/:id", async (ctx) => {
-    await requireOffice(ctx);
     const b = await readJson(ctx.req);
     const task = await sql.begin(async (tx) => {
       const t = await taskById(tx, ctx.params.id, true);
@@ -367,13 +399,11 @@ export function registerOffice(on: On) {
     return json({ task });
   });
   on("POST", "office/tasks/:id/transition", async (ctx) => {
-    await requireOffice(ctx);
     const res = await transition(ctx);
     ctx.defer(evaluateFindings); // a mudança pode abrir ou fechar um achado
     return res;
   });
   on("POST", "office/tasks/:id/evidence", async (ctx) => {
-    await requireOffice(ctx);
     const b = await readJson(ctx.req);
     const kind = v.oneOf<"link" | "registro" | "nota">(b.kind, ["link", "registro", "nota"], "Tipo");
     if (!kind) throw new ApiError(400, "Tipo de evidência: link, registro ou nota.");
@@ -394,7 +424,6 @@ export function registerOffice(on: On) {
     return json({ evidence }, 201);
   });
   on("POST", "office/tasks/:id/deps", async (ctx) => {
-    await requireOffice(ctx);
     const b = await readJson(ctx.req);
     const code = v.req(b.depends_on, 40, "Dependência").toUpperCase();
     await sql.begin(async (tx) => {
@@ -411,7 +440,6 @@ export function registerOffice(on: On) {
     return json({ ok: true }, 201);
   });
   on("DELETE", "office/tasks/:id/deps/:dep", async (ctx) => {
-    await requireOffice(ctx);
     await sql.begin(async (tx) => {
       const t = await taskById(tx, ctx.params.id, true);
       if (t.status !== "backlog" && t.status !== "planejada") throw new ApiError(409, "Dependências só mudam antes da autorização.", { codigo: "ESCOPO_TRAVADO" });
@@ -423,7 +451,6 @@ export function registerOffice(on: On) {
 
   // --- Arquivo Corporativo: registro de atividades ---
   on("GET", "office/audit", async (ctx) => {
-    await requireOffice(ctx);
     const before = Number(ctx.url.searchParams.get("before")) || null;
     const limit = Math.min(200, Math.max(1, Number(ctx.url.searchParams.get("limit")) || 50));
     const rows = await sql`select id, at, actor_kind, action, tool, target, result, evidence, detail from office.audit_log ${before ? sql`where id < ${before}` : sql``} order by id desc limit ${limit}`;
@@ -431,7 +458,6 @@ export function registerOffice(on: On) {
     return json({ rows, total: n });
   });
   on("GET", "office/audit/verify", async (ctx) => {
-    await requireOffice(ctx);
     return json(await verifyChain());
   });
 }

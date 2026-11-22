@@ -2,6 +2,7 @@
 // e achados do orquestrador. Nada aqui altera dados do LinkBase: as ferramentas só leem.
 import { sql } from "./db";
 import { auditTx, audit } from "./office-audit";
+import { ensureOfficeMigrated } from "./office-migrate";
 import { INTEGRATIONS, integrationById, noteBuild, toolById, type Metric } from "./office-tools";
 
 const MAX_ATTEMPTS = 3;
@@ -146,6 +147,8 @@ async function currentFindings(): Promise<Finding[]> {
   }
   const [h] = await sql`select last_at, last_at < now() - ${collectHours() * 2 + 1 + " hours"}::interval as parado from office.heartbeats where name = 'cron'`;
   if (h?.parado) out.push({ fingerprint: "agendador.parado", kind: "agendador.parado", severity: "critico", department_id: "operacoes", title: "O agendador não executa há mais de dois intervalos", detail: `Última execução: ${day(h.last_at)}.` });
+  const [acc] = await sql`select count(*)::int as n, max(at) as ultima from office.audit_log where action = 'acesso.negado' and at > now() - ${STALE_HOURS + " hours"}::interval`;
+  if (acc.n > 0) out.push({ fingerprint: "acesso.negado", kind: "acesso.negado", severity: "critico", department_id: "seguranca", title: `Outra conta tentou abrir o Office (${acc.n} ${acc.n === 1 ? "registro" : "registros"} em ${STALE_HOURS} h)`, detail: `Última tentativa: ${day(acc.ultima)}. Veja o Arquivo Corporativo.` });
   // Consistência entre métricas do retrato mais recente.
   const m = Object.fromEntries((await latestMetrics(sql`m.key in ${sql(["contas", "contas_ativas_3d", "contas_cobradas", "fila_erros", "fila_espera_min", "versao", "gh_ultimo_commit"])}`)).map((x) => [x.key, x]));
   const num = (k: string) => (m[k]?.value ?? null) as number | null;
@@ -184,6 +187,7 @@ export async function evaluateFindings() {
 
 // Chamado por /api/cron: batimento, ciclo de coleta da janela e cobrança de pendências. Quem chama trata a falha: o agendador nunca para por causa do Office.
 export async function officeCron(budgetMs = 8000) {
+  await ensureOfficeMigrated();
   await sql`insert into office.heartbeats (name, last_at) values ('cron', now()) on conflict (name) do update set last_at = now(), beats = office.heartbeats.beats + 1`;
   await noteBuild();
   await openCycle("agendado", `agendado:${Math.floor(Date.now() / (collectHours() * 3_600_000))}`);
