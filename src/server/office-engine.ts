@@ -4,6 +4,7 @@ import { sql } from "./db";
 import { auditTx, audit } from "./office-audit";
 import { ensureOfficeMigrated } from "./office-migrate";
 import { INTEGRATIONS, integrationById, noteBuild, toolById, type Metric } from "./office-tools";
+import { applyRetention, consolidate, generateReport, reportSettings } from "./office-reports";
 
 const MAX_ATTEMPTS = 3;
 const BACKOFF_S = [60, 300]; // espera antes da 2ª e da 3ª tentativa
@@ -60,15 +61,19 @@ export const integrations = () => INTEGRATIONS.map((i) => ({ id: i.id, name: i.n
 // ---------------- Ciclos ----------------
 
 // Abre o ciclo da janela, ou devolve o que já existe: dois disparos na mesma janela não criam dois ciclos.
-export async function openCycle(trigger: "manual" | "agendado", key: string) {
+// Coleta: uma etapa por agente e ferramenta. Prestação de contas: uma etapa por departamento (o relatório dele), com o período coberto.
+export async function openCycle(trigger: "manual" | "agendado", key: string, report?: { start: Date; end: Date }) {
+  const kind = report ? "prestacao" : "coleta";
   return sql.begin(async (tx) => {
-    const [c] = await tx`insert into office.cycles (kind, window_key, trigger) values ('coleta', ${key}, ${trigger}) on conflict (kind, window_key) do nothing returning id`;
+    const [c] = await tx`insert into office.cycles (kind, window_key, trigger, period_start, period_end) values (${kind}, ${key}, ${trigger}, ${report?.start ?? null}, ${report?.end ?? null})
+                         on conflict (kind, window_key) do nothing returning id`;
     if (!c) {
-      const [e] = await tx`select id from office.cycles where kind = 'coleta' and window_key = ${key}`;
+      const [e] = await tx`select id from office.cycles where kind = ${kind} and window_key = ${key}`;
       return { id: e.id as string, created: false };
     }
-    await tx`insert into office.cycle_steps (cycle_id, department_id, tool_id) select ${c.id}, department_id, tool_id from office.agent_tools`;
-    await auditTx(tx, { actorKind: "agente", actor: "orquestracao", action: "ciclo.abrir", target: key, evidence: `ciclo ${c.id}`, detail: { origem: trigger } });
+    if (report) await tx`insert into office.cycle_steps (cycle_id, department_id, tool_id) select ${c.id}, id, 'relatorio' from office.departments`;
+    else await tx`insert into office.cycle_steps (cycle_id, department_id, tool_id) select ${c.id}, department_id, tool_id from office.agent_tools`;
+    await auditTx(tx, { actorKind: "agente", actor: "orquestracao", action: report ? "reuniao.abrir" : "ciclo.abrir", target: key, evidence: `ciclo ${c.id}`, detail: { origem: trigger, ...(report ? { de: report.start.toISOString(), ate: report.end.toISOString() } : {}) } });
     return { id: c.id as string, created: true };
   });
 }
@@ -89,6 +94,16 @@ export async function processSteps(budgetMs: number) {
     const end = (status: string, extra: { error?: string | null; run_id?: string | null; retryIn?: number } = {}) => sql`
       update office.cycle_steps set status = ${status}, locked_until = null, last_error = ${extra.error ?? null}, run_id = coalesce(${extra.run_id ?? null}, run_id),
         run_after = now() + ${(extra.retryIn ?? 0) + " seconds"}::interval, finished_at = ${status === "pendente" ? null : new Date()} where id = ${s.id}`;
+    const cyc = (await sql`select trigger, kind from office.cycles where id = ${s.cycle_id}`)[0];
+    if (cyc.kind === "prestacao") {
+      // Etapa de relatório: mesmas regras de tentativa e espera das coletas.
+      if (s.attempts > MAX_ATTEMPTS) { await end("erro", { error: "Geração interrompida repetidas vezes." }); continue; }
+      try { await generateReport(s.cycle_id, s.department_id); await end("ok"); } catch (e) {
+        const error = String((e as Error).message || e).slice(0, 300);
+        if (s.attempts < MAX_ATTEMPTS) await end("pendente", { error, retryIn: BACKOFF_S[s.attempts - 1] ?? 300 }); else await end("erro", { error });
+      }
+      continue;
+    }
     // A permissão é conferida na hora de executar: se saiu da lista do agente depois de aberto o ciclo, a etapa é barrada.
     const [perm] = await sql`select 1 from office.agent_tools where department_id = ${s.department_id} and tool_id = ${s.tool_id}`;
     if (!perm) {
@@ -97,7 +112,7 @@ export async function processSteps(budgetMs: number) {
       continue;
     }
     if (s.attempts > MAX_ATTEMPTS) { await end("erro", { error: "Execução interrompida repetidas vezes." }); continue; }
-    const trig = (await sql`select trigger from office.cycles where id = ${s.cycle_id}`)[0].trigger as "manual" | "agendado";
+    const trig = cyc.trigger as "manual" | "agendado";
     const r = await runTool(s.department_id, s.tool_id, trig);
     if (!r || r.status === "nao_conectado") await end("nao_conectado", { error: r?.needs ?? "Ferramenta desconhecida." });
     else if (r.status === "ok") await end("ok", { run_id: r.run_id });
@@ -109,8 +124,13 @@ export async function processSteps(budgetMs: number) {
     update office.cycles c set finished_at = now(),
       status = case when exists (select 1 from office.cycle_steps st where st.cycle_id = c.id and st.status in ('erro', 'negado')) then 'parcial' else 'completo' end
     where c.status = 'em_andamento' and not exists (select 1 from office.cycle_steps st where st.cycle_id = c.id and st.status in ('pendente', 'executando'))
-    returning c.id, c.window_key, c.status`;
+    returning c.id, c.window_key, c.status, c.kind`;
   for (const c of closed) {
+    if (c.kind === "prestacao") {
+      const [f] = await sql`select count(*)::int as n from office.cycle_steps where cycle_id = ${c.id} and status = 'erro'`;
+      await consolidate(c.id, f.n);
+      continue;
+    }
     const [n] = await sql`select count(*) filter (where status = 'ok')::int as ok, count(*) filter (where status = 'erro')::int as erro, count(*) filter (where status = 'negado')::int as negado, count(*) filter (where status = 'nao_conectado')::int as sem_fonte from office.cycle_steps where cycle_id = ${c.id}`;
     await audit({ actorKind: "agente", actor: "orquestracao", action: "ciclo.concluir", target: c.window_key, result: c.status === "completo" ? "ok" : "erro", evidence: `ciclo ${c.id}`, detail: { estado: c.status, ...n } });
   }
@@ -118,7 +138,7 @@ export async function processSteps(budgetMs: number) {
 }
 
 export const cycleSummary = (where: ReturnType<typeof sql>, limit = 20) => sql`
-  select c.id, c.window_key, c.trigger, c.status, c.started_at, c.finished_at,
+  select c.id, c.kind, c.window_key, c.trigger, c.status, c.started_at, c.finished_at, c.period_start, c.period_end, c.summary,
     count(st.id) filter (where st.status = 'ok')::int as ok, count(st.id) filter (where st.status = 'erro')::int as erro, count(st.id) filter (where st.status = 'negado')::int as negado,
     count(st.id) filter (where st.status = 'nao_conectado')::int as sem_fonte, count(st.id) filter (where st.status in ('pendente', 'executando'))::int as pendentes
   from office.cycles c left join office.cycle_steps st on st.cycle_id = c.id where ${where} group by c.id order by c.started_at desc limit ${limit}`;
@@ -142,7 +162,8 @@ async function currentFindings(): Promise<Finding[]> {
   // Etapas que esgotaram as tentativas ou foram barradas, olhando o ciclo mais recente de cada agente e ferramenta.
   const steps = await sql`select distinct on (st.department_id, st.tool_id) st.department_id, st.tool_id, st.status, st.last_error from office.cycle_steps st join office.cycles c on c.id = st.cycle_id order by st.department_id, st.tool_id, c.started_at desc`;
   for (const s of steps) {
-    if (s.status === "erro") out.push({ fingerprint: `coleta.falha:${s.department_id}:${s.tool_id}`, kind: "coleta.falha", severity: "atencao", department_id: s.department_id, title: `A coleta ${s.tool_id} falhou ${MAX_ATTEMPTS} vezes`, detail: String(s.last_error || "Sem detalhe.") });
+    if (s.status === "erro" && s.tool_id === "relatorio") out.push({ fingerprint: `relatorio.falha:${s.department_id}`, kind: "relatorio.falha", severity: "atencao", department_id: s.department_id, title: `O relatório de ${s.department_id} não foi gerado depois de ${MAX_ATTEMPTS} tentativas`, detail: String(s.last_error || "Sem detalhe.") });
+    else if (s.status === "erro") out.push({ fingerprint: `coleta.falha:${s.department_id}:${s.tool_id}`, kind: "coleta.falha", severity: "atencao", department_id: s.department_id, title: `A coleta ${s.tool_id} falhou ${MAX_ATTEMPTS} vezes`, detail: String(s.last_error || "Sem detalhe.") });
     if (s.status === "negado") out.push({ fingerprint: `coleta.negada:${s.department_id}:${s.tool_id}`, kind: "coleta.negada", severity: "critico", department_id: s.department_id, title: `Etapa barrada: ${s.tool_id} não é permitida para este agente`, detail: "A lista de ferramentas do agente mudou depois de aberto o ciclo." });
   }
   const [h] = await sql`select last_at, last_at < now() - ${collectHours() * 2 + 1 + " hours"}::interval as parado from office.heartbeats where name = 'cron'`;
@@ -185,7 +206,16 @@ export async function evaluateFindings() {
   });
 }
 
-// Chamado por /api/cron: batimento, ciclo de coleta da janela e cobrança de pendências. Quem chama trata a falha: o agendador nunca para por causa do Office.
+// Período que a próxima prestação de contas agendada cobre, ou null se ainda não fechou um intervalo desde o início configurado.
+export async function reportWindow() {
+  const cfg = await reportSettings();
+  const anchor = new Date(cfg.anchor).getTime(), span = cfg.hours * 3_600_000;
+  const n = Math.floor((Date.now() - anchor) / span);
+  return { cfg, n, next_due: new Date(anchor + (Math.max(n, 0) + 1) * span), due: n >= 1 ? { key: `prestacao:${cfg.anchor}:${n}`, start: new Date(anchor + (n - 1) * span), end: new Date(anchor + n * span) } : null };
+}
+
+// Chamado por /api/cron: batimento, ciclo de coleta da janela, cobrança de pendências e, quando fecha o intervalo, a prestação de contas.
+// Quem chama trata a falha: o agendador nunca para por causa do Office. Gerar relatório não autoriza nem executa nenhuma ação.
 export async function officeCron(budgetMs = 8000) {
   await ensureOfficeMigrated();
   await sql`insert into office.heartbeats (name, last_at) values ('cron', now()) on conflict (name) do update set last_at = now(), beats = office.heartbeats.beats + 1`;
@@ -193,4 +223,10 @@ export async function officeCron(budgetMs = 8000) {
   await openCycle("agendado", `agendado:${Math.floor(Date.now() / (collectHours() * 3_600_000))}`);
   await processSteps(budgetMs);
   await evaluateFindings();
+  const { due } = await reportWindow();
+  if (due) {
+    await openCycle("agendado", due.key, { start: due.start, end: due.end });
+    await processSteps(budgetMs);
+  }
+  await applyRetention().catch((e) => console.error("[office] retenção", e));
 }

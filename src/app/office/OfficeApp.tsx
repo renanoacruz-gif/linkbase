@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, bus, HttpError, toast } from "@/client/api";
 import { Icon, Logo } from "@/components/icons";
 import { Dialog, Seg, fmtDate } from "@/components/ui";
@@ -31,16 +31,21 @@ const ACTION: Record<string, string> = {
   "tarefa.criar": "Tarefa criada", "tarefa.transicao": "Mudança de estado", "tarefa.autorizar": "Autorização do CEO", "tarefa.rejeitar": "Rejeição do CEO", "tarefa.editar": "Edição",
   "tarefa.responsavel": "Mudança de responsável", "tarefa.evidencia": "Evidência anexada", "tarefa.dependencia": "Dependência criada", "tarefa.dependencia.remover": "Dependência removida",
   "mfa.configurar": "Segundo fator: configuração iniciada", "mfa.ativar": "Segundo fator ativado", "mfa.codigo": "Código do segundo fator recusado", "office.entrar": "Entrada no Office", "office.bloquear": "Office bloqueado", "coleta.executar": "Coleta de dados",
-  "ciclo.abrir": "Ciclo aberto", "ciclo.concluir": "Ciclo concluído", "achado.abrir": "Cobrança do orquestrador", "achado.resolver": "Achado resolvido", "tarefa.liberada": "Liberada: dependência concluída",
+  "ciclo.abrir": "Ciclo aberto", "ciclo.concluir": "Ciclo concluído", "reuniao.abrir": "Prestação de contas aberta", "reuniao.consolidar": "Prestação de contas consolidada", "relatorio.gerar": "Relatório gerado",
+  "reuniao.configurar": "Ciclo de prestação de contas reconfigurado", "reuniao.nota": "Encaminhamento registrado", "acesso.negado": "Outra conta tentou abrir o Office", "achado.abrir": "Cobrança do orquestrador", "achado.resolver": "Achado resolvido", "tarefa.liberada": "Liberada: dependência concluída",
 };
 const VIEWS = [
-  { id: "recepcao", label: "Recepção", icon: "home" },
-  { id: "diretoria", label: "Diretoria", icon: "star" },
-  { id: "salas", label: "Salas", icon: "grid" },
-  { id: "operacoes", label: "Operações", icon: "list" },
-  { id: "arquivo", label: "Arquivo", icon: "folder" },
+  { id: "recepcao", label: "Recepção", long: "Recepção", icon: "home" },
+  { id: "diretoria", label: "Diretoria", long: "Sala da Diretoria", icon: "star" },
+  { id: "inteligencia", label: "Inteligência", long: "Inteligência", icon: "sparkles" },
+  { id: "reunioes", label: "Reuniões", long: "Sala de Reuniões", icon: "clock" },
+  { id: "salas", label: "Salas", long: "Departamentos", icon: "grid" },
+  { id: "operacoes", label: "Operações", long: "Centro de Operações", icon: "list" },
+  { id: "arquivo", label: "Arquivo", long: "Arquivo Corporativo", icon: "folder" },
 ];
-const LATER = [["Sala de Reuniões", "Fase 5"], ["Inteligência", "Fase 6"], ["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
+// No celular a barra inferior tem cinco lugares: a Inteligência abre pela pergunta no topo da Recepção e o Arquivo fica no fim dela e da Sala de Reuniões.
+const TABS = VIEWS.filter((x) => x.id !== "arquivo" && x.id !== "inteligencia");
+const LATER = [["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
 const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
 const overdue = (t: Task) => !!t.due_at && !["concluida", "cancelada"].includes(t.status) && new Date(t.due_at) < new Date();
 
@@ -245,7 +250,7 @@ function Gate({ st, onDone }: { st: Status; onDone: () => void }) {
 // ---------- Escritório ----------
 function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onExpire: () => void }) {
   const hash = useHash();
-  const view = hash.startsWith("sala-") ? "salas" : VIEWS.some((x) => x.id === hash) ? hash : "recepcao";
+  const view = hash.startsWith("sala-") ? "salas" : hash.startsWith("reuniao-") ? "reunioes" : VIEWS.some((x) => x.id === hash) ? hash : "recepcao";
   const [rev, setRev] = useState(0);
   const mutated = useCallback(() => setRev((n) => n + 1), []);
   const [open, setOpen] = useState<string | null>(null);
@@ -272,7 +277,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
         <nav className="nav" aria-label="Salas do escritório">
           {VIEWS.map((x) => (
             <a key={x.id} href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}>
-              <Icon name={x.icon} /><span className="txt">{x.id === "diretoria" ? "Sala da Diretoria" : x.id === "salas" ? "Departamentos" : x.id === "operacoes" ? "Centro de Operações" : x.id === "arquivo" ? "Arquivo Corporativo" : x.label}</span>
+              <Icon name={x.icon} /><span className="txt">{x.long}</span>
               {x.id === "diretoria" && ov && ov.desk.approvals.length + ov.desk.validations.length > 0 && <span className="count alert">{ov.desk.approvals.length + ov.desk.validations.length}</span>}
             </a>
           ))}
@@ -292,11 +297,13 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
         </div>
         <main className="content">
           {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
-            : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} /> : <Archive rev={rev} />}
+            : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} />
+            : view === "inteligencia" ? <Intelligence ov={ov} {...ctx} />
+            : view === "reunioes" ? (hash.startsWith("reuniao-") ? <Meeting id={hash.slice(8)} ov={ov} {...ctx} /> : <Meetings {...ctx} />) : <Archive rev={rev} />}
         </main>
       </div>
       <nav className="tabbar" aria-label="Salas do escritório">
-        {VIEWS.map((x) => <a key={x.id} href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}><Icon name={x.icon} /><span>{x.label}</span></a>)}
+        {TABS.map((x) => <a key={x.id} href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}><Icon name={x.icon} /><span>{x.label}</span></a>)}
       </nav>
       {open && <TaskDialog id={open} rev={rev} mutated={mutated} openTask={setOpen} onClose={() => setOpen(null)} />}
       {creating !== null && ov && <NewTask depts={ov.departments} preset={creating} onClose={() => setCreating(null)} onCreated={(id) => { setCreating(null); mutated(); setOpen(id); }} />}
@@ -331,10 +338,22 @@ const Sec = ({ title, n, children }: { title: string; n?: number; children: Reac
 );
 const openCount = (ov: Overview) => ov.departments.reduce((a, d) => a + d.open, 0);
 
+function FindingList({ findings, openTask }: { findings: Finding[]; openTask: (id: string) => void }) {
+  if (!findings.length) return <div className="of-none">Nada pede sua atenção agora.</div>;
+  return (
+    <div className="stack">{findings.map((f) => (
+      <a key={f.id} className={`notice ${f.severity === "info" ? "" : f.severity === "critico" ? "bad" : "warn"}`} href={f.task_id ? "#operacoes" : f.department_id ? `#sala-${f.department_id}` : "#operacoes"} onClick={(e) => { if (f.task_id) { e.preventDefault(); openTask(f.task_id); } }}>
+        <Icon name={f.severity === "info" ? "info" : "warning"} /><span><b>{f.title}</b><small className="of-needs">{f.detail} Desde {fmtDate(f.first_seen_at, WHEN)}.</small></span>
+      </a>
+    ))}</div>
+  );
+}
+
 function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   const col = useCollect(mutated);
   const waiting = ov.desk.approvals.length + ov.desk.validations.length;
   const [checking, setChecking] = useState(false);
+  const [ask, setAsk] = useState("");
   const recheck = () => { setChecking(true); call("office/findings/evaluate", { method: "POST" }).then(mutated, fail).finally(() => setChecking(false)); };
   const ceo = ov.departments.find((d) => d.id === "diretoria");
   const orq = ov.departments.find((d) => d.id === "orquestracao");
@@ -343,6 +362,10 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   return (
     <div className="stack-l">
       <div className="page-head"><div><h1>Recepção</h1><p className="sub">Situação do escritório agora. Os números vêm das tarefas registradas aqui.</p></div></div>
+      <form className="of-ask" onSubmit={(e) => { e.preventDefault(); pendingAsk = ask.trim(); location.hash = "inteligencia"; }}>
+        <input id="office-ask-home" className="input" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Pergunte: o que priorizar nos próximos três dias?" aria-label="Pergunta para a Inteligência do LinkBase" />
+        <button className="btn"><Icon name="sparkles" /> Perguntar</button>
+      </form>
       <div className="of-kpis">
         <a className="of-kpi" href="#operacoes"><b>{openCount(ov)}</b>Tarefas abertas</a>
         <a className={`of-kpi${waiting ? " warn" : ""}`} href="#diretoria"><b>{waiting}</b>Aguardando você</a>
@@ -351,11 +374,7 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
       </div>
       <section>
         <div className="of-sec"><h2>Alertas</h2><span className="count">{ov.findings.length}</span><span className="spacer" /><button className="btn sm" disabled={checking} onClick={recheck}><Icon name="refresh" /> Reavaliar</button></div>
-        {ov.findings.length ? <div className="stack">{ov.findings.map((f) => (
-          <a key={f.id} className={`notice ${f.severity === "info" ? "" : f.severity === "critico" ? "bad" : "warn"}`} href={f.task_id ? "#operacoes" : f.department_id ? `#sala-${f.department_id}` : "#operacoes"} onClick={(e) => { if (f.task_id) { e.preventDefault(); openTask(f.task_id); } }}>
-            <Icon name={f.severity === "info" ? "info" : "warning"} /><span><b>{f.title}</b><small className="of-needs">{f.detail} Desde {fmtDate(f.first_seen_at, WHEN)}.</small></span>
-          </a>
-        ))}</div> : <div className="of-none">Nada pede sua atenção agora.</div>}
+        <FindingList findings={ov.findings} openTask={openTask} />
       </section>
       <section>
         <div className="of-sec"><h2>Indicadores</h2><span className="spacer" /><button className="btn sm" disabled={col.busy} onClick={() => col.run()}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button></div>
@@ -379,6 +398,7 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
         </div>
       </Sec>
       <Sec title="Atividade recente"><Timeline rows={ov.activity} empty="Nenhuma atividade registrada." /></Sec>
+      <a className="btn m-only" href="#arquivo"><Icon name="folder" /> Abrir o Arquivo Corporativo</a>
     </div>
   );
 }
@@ -643,7 +663,319 @@ function Archive({ rev }: { rev: number }) {
   );
 }
 
+// ---------- Sala de Reuniões: prestação de contas ----------
+type MeetingRow = { id: string; trigger: "manual" | "agendado"; status: "em_andamento" | "completo" | "parcial"; started_at: string; period_start: string; period_end: string; pendentes: number; erro: number; summary: { completos: string[]; parciais: string[]; sem_dados: string[]; nao_gerados: string[] } | null };
+type RInd = { indicator: string | null; key: string; label: string; value: number | null; text: string | null; unit: string | null; kind: string; source: string; collected_at: string; prev_value: number | null; change_pct: number | null; in_period: boolean };
+type RTask = { code: string; title: string; status?: St; priority?: string; due_at?: string | null; overdue?: boolean; reason?: string | null; concluded_at?: string; evidence?: string[]; objective?: string | null; action?: string; owner?: string; level?: number; kind?: string; why?: string | null };
+type RContent = {
+  department: { id: string; name: string; agent_name: string; agent_role: string }; period: { start: string; end: string }; summary: string;
+  quality: { indicators_total: number; indicators_with_data: number; stale: number; tools_total: number; tools_connected: number; tools_failing: number; tools_silent: number };
+  operations: { id: number; at: string; who: string; action: string; target: string; result: string; evidence: string | null; detail: Record<string, unknown> }[];
+  collections: { tool: string; name: string; ok: number; erro: number; evidence: string | null }[];
+  indicators: RInd[]; missing_indicators: string[]; deliveries: RTask[]; pending: RTask[]; opportunities: RTask[]; plan: RTask[]; decisions: RTask[];
+  risks: { severity: string; title: string; detail: string; since: string }[];
+  scorecard: { delivered: number; on_time: number; late: number; findings_opened: number; findings_resolved: number } | null;
+  sources: { tool: string; name: string; source: string; connected: boolean; needs: string | null; runs_ok: number; runs_erro: number }[]; audit: { first: number; last: number; count: number } | null;
+};
+type Rep = { id: string; department_id: string; status: "completo" | "parcial" | "sem_dados"; generated_at: string; content: RContent };
+const REP: Record<string, [string, string]> = { completo: ["Completo", "good"], parcial: ["Parcial", "warn"], sem_dados: ["Sem dados", ""], em_andamento: ["Em andamento", "warn"] };
+const DAY: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short" };
+const span = (a: string, b: string) => `${fmtDate(a, WHEN)} a ${fmtDate(b, WHEN)}`;
+const None = ({ children }: { children: ReactNode }) => <div className="of-none">{children}</div>;
+
+function RIndRow({ i }: { i: RInd }) {
+  return (
+    <div className="of-metric">
+      <span>{i.label}{i.kind !== "real" && <> <Seal tone="warn">{KIND[i.kind]}</Seal></>}{!i.in_period && <> <Seal>Sem coleta no período</Seal></>}</span>
+      <b className="num">{fmtVal(i.value, i.text, i.unit)}</b>
+      <small>{i.source} · coletado {fmtDate(i.collected_at, WHEN)}{i.prev_value !== null && i.prev_value !== i.value ? ` · ciclo anterior ${fmtVal(i.prev_value, null, i.unit)}${i.change_pct !== null ? ` (${i.change_pct > 0 ? "+" : ""}${i.change_pct}%)` : ""}` : i.prev_value !== null ? " · igual ao ciclo anterior" : ""}</small>
+    </div>
+  );
+}
+const RTaskRow = ({ t, right, sub }: { t: RTask; right?: ReactNode; sub?: ReactNode }) => (
+  <div className="of-ind"><span><span className="muted" style={{ font: "12px ui-monospace, Menlo, monospace" }}>{t.code}</span> {t.action || t.title}{sub && <small className="of-needs">{sub}</small>}</span>{right}</div>
+);
+
+function Meetings({ rev, mutated }: Ctx) {
+  const data = useLoad<{ meetings: MeetingRow[]; settings: { anchor: string; hours: number; reports_months: number; metrics_months: number }; next_due: string }>("office/meetings", rev);
+  const [busy, setBusy] = useState(false);
+  const [cfg, setCfg] = useState<{ anchor: string; hours: string } | null>(null);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const run = () => { setBusy(true); call<{ meeting: MeetingRow }>("office/meetings", { method: "POST" }).then((r) => { toast("Prestação de contas gerada."); mutated(); location.hash = `reuniao-${r.meeting.id}`; }, fail).finally(() => setBusy(false)); };
+  const save = () => { if (!cfg) return; setBusy(true); call("office/meetings/settings", { method: "PUT", body: { anchor: new Date(cfg.anchor).toISOString(), hours: Number(cfg.hours) } }).then(() => { toast("Ciclo reconfigurado."); setCfg(null); mutated(); }, fail).finally(() => setBusy(false)); };
+  const local = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div><h1>Sala de Reuniões</h1><p className="sub">Prestação de contas a cada {data.settings.hours} horas. Próxima: a partir de {fmtDate(data.next_due, WHEN)}, na primeira execução do agendador depois desse horário.</p></div>
+        <div className="actions">
+          <button className="btn" onClick={() => setCfg(cfg ? null : { anchor: local(data.settings.anchor), hours: String(data.settings.hours) })}><Icon name="settings" /> Configurar ciclo</button>
+          <button className="btn primary" disabled={busy} onClick={run}><Icon name="refresh" /> {busy ? "Gerando" : "Gerar agora"}</button>
+        </div>
+      </div>
+      {cfg && (
+        <div className="of-act">
+          <div className="form-grid">
+            <label className="field"><span>Início da contagem</span><input id="office-cycle-anchor" className="input" type="datetime-local" value={cfg.anchor} onChange={(e) => setCfg({ ...cfg, anchor: e.target.value })} /></label>
+            <label className="field"><span>Intervalo em horas (6 a 720)</span><input id="office-cycle-hours" className="input" inputMode="numeric" value={cfg.hours} onChange={(e) => setCfg({ ...cfg, hours: e.target.value.replace(/\D/g, "") })} /></label>
+          </div>
+          <span className="muted" style={{ fontSize: 13 }}>Retenção: relatórios por {data.settings.reports_months} meses; retratos de métricas e coletas por {data.settings.metrics_months} meses. O registro de atividades não é apagado.</span>
+          <div className="row-gap"><button className="btn primary" disabled={busy || !cfg.anchor || !cfg.hours} onClick={save}>Salvar</button><button className="btn ghost" onClick={() => setCfg(null)}>Desistir</button></div>
+        </div>
+      )}
+      <div className="notice"><Icon name="info" /><span>Gerar a prestação de contas só consolida registros. Não autoriza nem executa nenhuma tarefa: o que depende de você continua esperando na Mesa do CEO.</span></div>
+      <Sec title="Reuniões" n={data.meetings.length}>
+        {data.meetings.length ? <div className="of-tasks">{data.meetings.map((m) => (
+          <a key={m.id} className="of-task" href={`#reuniao-${m.id}`}>
+            <span className="code">{m.trigger === "agendado" ? "Agendada" : "Manual"}</span>
+            <span className="ttl">{span(m.period_start, m.period_end)}</span>
+            <span className="sub">{m.summary ? `${m.summary.completos.length} completos · ${m.summary.parciais.length} parciais · ${m.summary.sem_dados.length} sem dados${m.summary.nao_gerados.length ? ` · ${m.summary.nao_gerados.length} não gerados` : ""}` : `${m.pendentes} relatórios pendentes`}</span>
+            <span className="meta"><Seal tone={REP[m.status][1]}>{m.status === "completo" ? "Completa" : m.status === "parcial" ? "Parcial" : "Em andamento"}</Seal></span>
+          </a>
+        ))}</div> : <None>Nenhuma prestação de contas gerada ainda.</None>}
+      </Sec>
+      <a className="btn m-only" href="#arquivo"><Icon name="folder" /> Abrir o Arquivo Corporativo</a>
+    </div>
+  );
+}
+
+function Block({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return <section className="of-block"><div className="of-sec"><span className="of-num">{String(n).padStart(2, "0")}</span><h2>{title}</h2></div>{children}</section>;
+}
+
+function Meeting({ id, ov, rev, mutated, openTask }: { id: string; ov: Overview } & Ctx) {
+  const data = useLoad<{ cycle: MeetingRow; reports: Rep[]; notes: { id: string; department_id: string | null; body: string; created_at: string }[]; decisions: Task[]; steps: { department_id: string; status: string; attempts: number; last_error: string | null }[] }>(`office/meetings/${id}`, rev);
+  const [rep, setRep] = useState<Rep | null>(null);
+  const [note, setNote] = useState({ body: "", department_id: "" });
+  const [busy, setBusy] = useState(false);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const { cycle: c, reports } = data;
+  const by = (d: string) => reports.find((r) => r.department_id === d)?.content;
+  const all = <T,>(f: (r: RContent) => T[]) => reports.flatMap((r) => f(r.content).map((x) => ({ ...x, dept: r.content.department.name })));
+  const deliveries = all((r) => r.deliveries), plan = all((r) => r.plan), changed = all((r) => r.indicators.filter((i) => i.prev_value !== null && i.prev_value !== i.value));
+  const critical = [...all((r) => r.pending.filter((p) => p.overdue || p.status === "bloqueada" || p.status === "falha")).map((p) => ({ key: p.code, text: `${p.code} ${p.title}`, sub: `${p.dept} · ${ST[p.status as St]}${p.overdue ? " · em atraso" : ""}${p.reason ? ` · ${p.reason}` : ""}` })),
+    ...all((r) => r.risks.filter((k) => k.severity === "critico")).map((k) => ({ key: k.title, text: k.title, sub: `${k.dept} · ${k.detail}` }))];
+  const tech = [...(by("engenharia")?.risks || []), ...(by("operacoes")?.risks || []), ...(by("orquestracao")?.risks || [])];
+  const failed = all((r) => r.collections.filter((x) => x.erro > 0));
+  const rank: Record<string, number> = { critica: 0, alta: 1, media: 2, baixa: 3 };
+  const inds = (d: string, keep?: (i: RInd) => boolean) => (by(d)?.indicators || []).filter((i) => !keep || keep(i));
+  const list = (items: RInd[], empty: string) => (items.length ? <div className="panel of-metrics">{items.map((i) => <RIndRow key={i.key} i={i} />)}</div> : <None>{empty}</None>);
+  const addNote = () => { setBusy(true); call(`office/meetings/${c.id}/notes`, { body: note }).then(() => { setNote({ body: "", department_id: "" }); mutated(); }, fail).finally(() => setBusy(false)); };
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div>
+          <a className="btn ghost sm" href="#reunioes" style={{ marginLeft: -10, marginBottom: 6 }}><Icon name="chevronLeft" /> Sala de Reuniões</a>
+          <h1>Reunião de Diretoria</h1>
+          <p className="sub">Período: {span(c.period_start, c.period_end)}. {c.trigger === "agendado" ? "Gerada pelo agendador" : "Gerada por você"} em {fmtDate(c.started_at, WHEN)}.</p>
+        </div>
+        <div className="actions"><Seal tone={REP[c.status][1]}>{c.status === "completo" ? "Prestação completa" : c.status === "parcial" ? "Prestação parcial" : "Em andamento"}</Seal></div>
+      </div>
+      {data.steps.length > 0 && <div className="notice warn"><Icon name="warning" /><span>{data.steps.length} relatório(s) não gerado(s) ainda: {data.steps.map((x) => `${x.department_id} (${x.status}, ${x.attempts} tentativa${x.attempts === 1 ? "" : "s"}${x.last_error ? `: ${x.last_error}` : ""})`).join("; ")}. Use Centro de Operações → Ciclos → Retomar pendentes.</span></div>}
+
+      <Block n={1} title="Resumo geral do LinkBase">
+        {c.summary && <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>Relatórios: {c.summary.completos.length} {c.summary.completos.length === 1 ? "completo" : "completos"}, {c.summary.parciais.length} {c.summary.parciais.length === 1 ? "parcial" : "parciais"}, {c.summary.sem_dados.length} sem dados.{c.summary.sem_dados.length ? ` Não forneceram dados: ${c.summary.sem_dados.join(", ")}.` : ""}</p>}
+        <div className="of-rooms">{reports.map((r) => (
+          <button key={r.id} className="of-room" style={{ minHeight: 0 }} onClick={() => setRep(r)}>
+            <span className="t" style={{ fontSize: 15 }}>{r.content.department.name}</span>
+            <span className="s">{r.content.summary}</span>
+            <footer><Seal tone={REP[r.status][1]}>{REP[r.status][0]}</Seal><Seal>{r.content.quality.indicators_with_data}/{r.content.quality.indicators_total} indicadores</Seal></footer>
+          </button>
+        ))}</div>
+      </Block>
+      <Block n={2} title="Principais entregas do ciclo">
+        {deliveries.length ? <div className="panel">{deliveries.map((d) => <RTaskRow key={d.code} t={d} sub={`${d.dept} · concluída ${fmtDate(d.concluded_at, WHEN)} · evidência: ${(d.evidence || []).join("; ")}`} right={<Seal tone="good">Concluída</Seal>} />)}</div> : <None>Nenhuma entrega concluída no período.</None>}
+      </Block>
+      <Block n={3} title="Evolução dos indicadores">{list(changed, "Nenhum indicador mudou em relação ao ciclo anterior, ou este é o primeiro ciclo.")}</Block>
+      <Block n={4} title="Situação financeira">
+        {inds("financeiro").length ? list(inds("financeiro"), "") : <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> Não há cobrança integrada nem lançamentos: receita, despesa e caixa não têm fonte.</span></div>}
+      </Block>
+      <Block n={5} title="Custos operacionais">{list(inds("finops"), "Sem coleta de custos no período.")}</Block>
+      <Block n={6} title="Crescimento do produto">{list(inds("diretoria", (i) => /^(contas|lista_espera)/.test(i.key)), "Sem coleta de contas no período.")}<p className="muted" style={{ fontSize: 13, margin: "8px 0 0" }}>Uso do produto e visitas: sem fonte conectada.</p></Block>
+      <Block n={7} title="Problemas técnicos">
+        {tech.length || failed.length ? <div className="panel">{tech.map((k) => <div key={k.title} className="of-ind"><span>{k.title}<small className="of-needs">{k.detail}</small></span><Seal tone={k.severity === "info" ? "" : "bad"}>{k.severity}</Seal></div>)}
+          {failed.map((f) => <div key={f.dept + f.tool} className="of-ind"><span>{f.name}<small className="of-needs">{f.dept} · {f.erro} coleta(s) com erro</small></span><Seal tone="bad">erro</Seal></div>)}</div> : <None>Nenhum problema técnico registrado no período.</None>}
+      </Block>
+      <Block n={8} title="Situação da segurança">
+        {list(inds("seguranca"), "Sem registro no período.")}
+        {(by("seguranca")?.risks || []).map((k) => <div key={k.title} className="notice bad" style={{ marginTop: 8 }}><Icon name="warning" /><span><b>{k.title}</b><small className="of-needs">{k.detail}</small></span></div>)}
+        <p className="muted" style={{ fontSize: 13, margin: "8px 0 0" }}>Auditoria de segurança: não conectada. O registro dela é isolado por decisão sua; esta sala mostra só o que o próprio Office registrou.</p>
+      </Block>
+      <Block n={9} title="Pendências críticas">
+        {critical.length ? <div className="panel">{critical.map((x) => <div key={x.key} className="of-ind"><span>{x.text}<small className="of-needs">{x.sub}</small></span><Seal tone="bad">Crítica</Seal></div>)}</div> : <None>Nenhuma pendência crítica no fechamento do período.</None>}
+      </Block>
+      <Block n={10} title="Decisões que exigem sua aprovação">
+        <TaskList tasks={data.decisions} openTask={openTask} empty="Nenhuma decisão pendente agora." />
+        <p className="muted" style={{ fontSize: 13, margin: "8px 0 0" }}>Lista ao vivo. No fechamento do período havia {all((r) => r.decisions).length}. Abrir a tarefa para autorizar pede um código novo do segundo fator.</p>
+      </Block>
+      <Block n={11} title="Plano dos próximos três dias">
+        {plan.length ? <div className="panel">{plan.sort((a, b) => rank[a.priority || "media"] - rank[b.priority || "media"]).map((t) => <RTaskRow key={t.code} t={t} sub={`${t.dept} · responsável: ${t.owner} · ${t.due_at ? `prazo ${fmtDate(t.due_at, DAY)}` : "sem prazo"}`} right={<Seal tone={t.priority === "critica" ? "bad" : t.priority === "alta" ? "warn" : ""}>{PRIO[t.priority || "media"]}</Seal>} />)}</div> : <None>Nenhuma ação planejada. Crie tarefas nas salas ou no Centro de Operações.</None>}
+      </Block>
+
+      <Sec title="Perguntas e encaminhamentos" n={data.notes.length}>
+        {data.notes.length > 0 && <div className="panel" style={{ marginBottom: 10 }}>{data.notes.map((x) => <div key={x.id} className="of-ind"><span>{x.body}<small className="of-needs">{fmtDate(x.created_at, WHEN)}{x.department_id ? ` · ${ov.departments.find((d) => d.id === x.department_id)?.name}` : ""}</small></span></div>)}</div>}
+        <div className="of-act">
+          <label className="field"><span>Pergunta, cobrança ou decisão para registrar</span><textarea id="office-note-body" className="textarea" style={{ minHeight: 64 }} value={note.body} onChange={(e) => setNote({ ...note, body: e.target.value })} /></label>
+          <div className="row-gap">
+            <select id="office-note-dept" className="select" aria-label="Departamento" style={{ maxWidth: 300 }} value={note.department_id} onChange={(e) => setNote({ ...note, department_id: e.target.value })}><option value="">Toda a diretoria</option>{ov.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+            <button className="btn primary" disabled={busy || !note.body.trim()} onClick={addNote}>Registrar</button>
+          </div>
+          <span className="muted" style={{ fontSize: 13 }}>O registro fica nesta reunião. Para virar trabalho com responsável e prazo, crie uma tarefa na sala.</span>
+        </div>
+      </Sec>
+      {rep && <ReportDialog rep={rep} onClose={() => setRep(null)} />}
+    </div>
+  );
+}
+
+function ReportDialog({ rep, onClose }: { rep: Rep; onClose: () => void }) {
+  const r = rep.content, q = r.quality;
+  const H = ({ n, t }: { n: number; t: string }) => <div className="of-sec" style={{ marginTop: 4 }}><span className="of-num">{n}</span><h2 style={{ fontSize: 15 }}>{t}</h2></div>;
+  return (
+    <Dialog wide onClose={onClose} label={`Relatório de ${r.department.name}`} title={`Relatório de departamento: ${r.department.name}`}>
+      <div className="stack">
+        <dl className="kv">
+          <dt>Agente responsável</dt><dd>{r.department.agent_name} · {r.department.agent_role}</dd>
+          <dt>Período analisado</dt><dd>{span(r.period.start, r.period.end)}</dd>
+          <dt>Status do relatório</dt><dd><Seal tone={REP[rep.status][1]}>{REP[rep.status][0]}</Seal></dd>
+          <dt>Qualidade dos dados</dt><dd>{q.indicators_with_data} de {q.indicators_total} indicadores com dados · {q.tools_connected} de {q.tools_total} ferramentas conectadas{q.tools_failing ? ` · ${q.tools_failing} com falha` : ""}{q.tools_silent ? ` · ${q.tools_silent} sem coleta no período` : ""}{q.stale ? ` · ${q.stale} indicadores sem coleta no período` : ""}</dd>
+        </dl>
+        <H n={1} t="Resumo executivo" /><p style={{ margin: 0, fontSize: 14 }}>{r.summary}</p>
+        <H n={2} t="Operações realizadas" />
+        {r.collections.length || r.operations.length ? <div>
+          {r.collections.map((c) => <div key={c.tool} className="of-ind"><span>{c.name}: {c.ok} coleta(s) concluída(s){c.erro ? `, ${c.erro} com erro` : ""}<small className="of-needs">Responsável: {r.department.agent_name} · evidência: {c.evidence}</small></span></div>)}
+          {r.operations.map((o) => <div key={o.id} className="of-ind"><span>{ACTION[o.action] || o.action} · {o.target}<small className="of-needs">{fmtDate(o.at, WHEN)} · {o.who} · registro nº {o.id}{o.evidence ? ` · ${o.evidence}` : ""}{logText({ ...o, id: String(o.id), actor_kind: "", detail: o.detail }) ? ` · ${logText({ ...o, id: String(o.id), actor_kind: "", detail: o.detail })}` : ""}</small></span></div>)}
+        </div> : <None>Nenhuma operação registrada no período.</None>}
+        <H n={3} t="Indicadores" />
+        {r.indicators.length ? <div>{r.indicators.map((i) => <RIndRow key={i.key} i={i} />)}</div> : <None>Nenhum indicador com dados.</None>}
+        {r.missing_indicators.length > 0 && <div>{r.missing_indicators.map((m) => <div key={m} className="of-ind"><span>{m}</span><Seal>Sem dados</Seal></div>)}</div>}
+        <H n={4} t="Entregas concluídas" />
+        {r.deliveries.length ? <div>{r.deliveries.map((d) => <RTaskRow key={d.code} t={d} sub={`concluída ${fmtDate(d.concluded_at, WHEN)} · evidência: ${(d.evidence || []).join("; ")}`} />)}</div> : <None>Nenhuma entrega concluída no período.</None>}
+        {r.scorecard ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>Placar do período: {r.scorecard.delivered} entrega(s), {r.scorecard.on_time} no prazo, {r.scorecard.late} fora do prazo; {r.scorecard.findings_opened} achado(s) aberto(s), {r.scorecard.findings_resolved} resolvido(s).</p> : <p className="muted" style={{ fontSize: 13, margin: 0 }}>Placar: sem dados para avaliação.</p>}
+        <H n={5} t="Pendências" />
+        {r.pending.length ? <div>{r.pending.map((p) => <RTaskRow key={p.code} t={p} sub={`${ST[p.status as St]}${p.due_at ? ` · prazo ${fmtDate(p.due_at, DAY)}` : ""}${p.reason ? ` · motivo: ${p.reason}` : ""}`} right={p.overdue ? <Seal tone="bad">Atrasada</Seal> : undefined} />)}</div> : <None>Nenhuma pendência.</None>}
+        <H n={6} t="Riscos" />
+        {r.risks.length ? <div>{r.risks.map((k) => <div key={k.title} className="of-ind"><span>{k.title}<small className="of-needs">{k.detail} Desde {fmtDate(k.since, WHEN)}.</small></span><Seal tone={k.severity === "info" ? "" : "bad"}>{k.severity}</Seal></div>)}</div> : <None>Nenhum risco aberto.</None>}
+        <H n={7} t="Oportunidades" />
+        {r.opportunities.length ? <div>{r.opportunities.map((o) => <RTaskRow key={o.code} t={o} sub={o.objective || "Sem objetivo descrito"} />)}</div> : <None>Nenhuma oportunidade registrada no backlog da sala.</None>}
+        <H n={8} t="Plano dos próximos três dias" />
+        {r.plan.length ? <div>{r.plan.map((t) => <RTaskRow key={t.code} t={t} sub={`responsável: ${t.owner} · ${t.due_at ? `prazo ${fmtDate(t.due_at, DAY)}` : "sem prazo"}`} right={<Seal>{PRIO[t.priority || "media"]}</Seal>} />)}</div> : <None>Nenhuma ação planejada.</None>}
+        <H n={9} t="Decisões para o CEO" />
+        {r.decisions.length ? <div>{r.decisions.map((d) => <RTaskRow key={d.code} t={d} sub={`${d.kind === "validacao" ? "aguarda validação" : `aguarda autorização (nível ${d.level})`}${d.why ? ` · motivo: ${d.why}` : ""}`} />)}</div> : <None>Nada dependia da sua decisão no fechamento do período.</None>}
+        <H n={10} t="Fontes e evidências" />
+        {r.sources.length ? <div>{r.sources.map((x) => <div key={x.tool} className="of-ind"><span>{x.name}<small className="of-needs">{x.connected ? `${x.source} · ${x.runs_ok} coleta(s) no período${x.runs_erro ? `, ${x.runs_erro} com erro` : ""}` : x.needs}</small></span><Seal tone={x.connected ? "good" : ""}>{x.connected ? "Conectado" : "Não conectado"}</Seal></div>)}</div> : <None>Este departamento não tem ferramenta de coleta.</None>}
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>{r.audit ? `Registro de atividades: nº ${r.audit.first} a ${r.audit.last} (${r.audit.count} registros de tarefas desta sala).` : "Sem registros de tarefas desta sala no período."} Gerado em {fmtDate(rep.generated_at, WHEN)}.</p>
+      </div>
+    </Dialog>
+  );
+}
+
 // ---------- Tarefa ----------
+// ---------- Inteligência do LinkBase (Fase 6) ----------
+type Fact = { label: string; value?: number | null; text?: string | null; note?: string | null; unit?: string | null; source: string; at?: string | null; at_label?: string; kind?: string; task_id?: string | null; tone?: "bad" | "warn" | "good" };
+type Answer = { id: string; question: string; status: "respondida" | "parcial" | "sem_dados"; summary: string; facts: Fact[]; lists: { title: string; items: string[] }[]; unavailable: { what: string; why: string; kind: string }[]; links: { label: string; href: string }[]; as_of: string };
+type Trend = { key: string; label: string; unit: string | null; source: string; points: number; first: number; last: number; first_at: string; last_at: string; delta: number; change_pct: number | null; direction: "subindo" | "caindo" | "estavel" | null; series: number[] };
+type IntelPanel = { questions: { id: string; question: string }[]; agents: { id: string; name: string; agent_name: string }[]; trends: Trend[]; collections: { total: number; since: string | null } };
+type AskBody = { q?: string; dept?: string; text?: string };
+const ANS: Record<string, [string, string]> = { respondida: ["Respondida", "good"], parcial: ["Parcial", "warn"], sem_dados: ["Sem dados", ""] };
+const GAP: Record<string, string> = { nao_conectado: "Não conectado", sem_coleta: "Sem coleta", sem_fonte: "Sem fonte" };
+const DIR: Record<string, string> = { subindo: "Subindo", caindo: "Caindo", estavel: "Estável" };
+const DOT: Record<string, string> = { bad: "err", warn: "wait", good: "ok" };
+let pendingAsk = ""; // pergunta digitada na Recepção, respondida ao abrir a Inteligência
+
+function Spark({ v }: { v: number[] }) {
+  if (v.length < 2) return null;
+  const min = Math.min(...v), max = Math.max(...v), w = 96, h = 24;
+  const pts = v.map((y, i) => `${((i / (v.length - 1)) * w).toFixed(1)},${(max === min ? h / 2 : h - 2 - ((y - min) / (max - min)) * (h - 4)).toFixed(1)}`).join(" ");
+  return <svg className="of-spark" viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+}
+
+function FactRow({ f, openTask }: { f: Fact; openTask: (id: string) => void }) {
+  const body = (
+    <>
+      <span>{f.tone && <span className={`statusdot ${DOT[f.tone]}`} style={{ display: "inline-block", marginRight: 8, verticalAlign: "middle" }} />}{f.label}{f.kind && KIND[f.kind] && <> <Seal tone="warn">{KIND[f.kind]}</Seal></>}</span>
+      <b className="num">{f.value !== null && f.value !== undefined || f.text ? fmtVal(f.value ?? null, f.text ?? null, f.unit ?? null) : ""}</b>
+      <small>{f.note ? `${f.note} · ` : ""}{f.source}{f.at ? ` · ${f.at_label || "em"} ${fmtDate(f.at, WHEN)}` : ""}</small>
+    </>
+  );
+  return f.task_id ? <button className="of-metric of-fact" onClick={() => openTask(f.task_id!)}>{body}</button> : <div className="of-metric">{body}</div>;
+}
+
+function AnswerCard({ a, openTask }: { a: Answer; openTask: (id: string) => void }) {
+  return (
+    <section className="panel of-answer" aria-live="polite" data-answer={a.id} data-status={a.status}>
+      <header><h2>{a.question}</h2><Seal tone={ANS[a.status][1]}>{ANS[a.status][0]}</Seal></header>
+      <p className="of-lead">{a.summary}</p>
+      {a.facts.length > 0 && <div className="of-metrics">{a.facts.map((f, i) => <FactRow key={i} f={f} openTask={openTask} />)}</div>}
+      {a.lists.map((l) => <div key={l.title} className="of-group"><b>{l.title}</b><ul className="of-list" style={{ marginTop: 8 }}>{l.items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>)}
+      {a.unavailable.length > 0 && (
+        <div className="of-group"><b>Informações indisponíveis</b>
+          {a.unavailable.map((u, i) => <div key={i} className="of-ind"><span>{u.what}<small className="of-needs">{u.why}</small></span><Seal>{GAP[u.kind] || "Sem dados"}</Seal></div>)}
+        </div>
+      )}
+      {a.links.length > 0 && <div className="row-gap" style={{ marginTop: 12 }}>{a.links.map((l) => <a key={l.href + l.label} className="btn sm" href={l.href}>{l.label}</a>)}</div>}
+      <small className="muted" style={{ display: "block", marginTop: 12 }}>Montada em {fmtDate(a.as_of, WHEN)} com os registros existentes. Só leitura: perguntar não autoriza nem executa nada.</small>
+    </section>
+  );
+}
+
+function Intelligence({ ov, rev, openTask }: { ov: Overview } & Ctx) {
+  const data = useLoad<IntelPanel>("office/intel", rev);
+  const [ans, setAns] = useState<Answer | null>(null);
+  const [miss, setMiss] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const last = useRef<AskBody>({ q: "hoje" });
+  const ask = useCallback((body: AskBody) => {
+    last.current = body;
+    setBusy(true);
+    call<{ answer: Answer | null }>("office/intel/ask", { method: "POST", body }).then((r) => { setAns(r.answer); setMiss(r.answer ? "" : body.text || ""); }, fail).finally(() => setBusy(false));
+  }, []);
+  // Ao abrir: responde a pergunta trazida da Recepção, ou "Como está a empresa hoje?". Depois de qualquer mudança, refaz a pergunta atual.
+  useEffect(() => {
+    if (pendingAsk) { last.current = { text: pendingAsk }; setText(pendingAsk); pendingAsk = ""; }
+    ask(last.current);
+  }, [ask, rev]);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const blind = ov.integrations.filter((i) => !i.connected);
+  const moving = data.trends.filter((t) => t.direction);
+  return (
+    <div className="stack-l">
+      <div className="page-head"><div><h1>Inteligência do LinkBase</h1><p className="sub">Respostas montadas só com registros do Office: métricas coletadas, tarefas, alertas e relatórios. Não usa modelo de linguagem, não tem custo por pergunta e não completa lacunas: o que falta aparece como indisponível.</p></div></div>
+      <div className="stack">
+        <form className="of-ask" onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 3) ask({ text: text.trim() }); }}>
+          <input id="office-ask" className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="Pergunte: quanto estamos gastando?" aria-label="Pergunta" />
+          <button className="btn primary" disabled={busy || text.trim().length < 3}><Icon name="search" /> Perguntar</button>
+        </form>
+        <div className="chips of-qs" role="group" aria-label="Perguntas prontas">
+          {data.questions.map((q) => <button key={q.id} className={`chip${ans?.id === q.id ? " on" : ""}`} onClick={() => { setText(""); ask({ q: q.id }); }}>{q.question}</button>)}
+        </div>
+      </div>
+      {miss && <div className="notice warn"><Icon name="info" /><span><b>Sem correspondência.</b> A busca é por palavras-chave e não encontrou pergunta nem agente para "{miss}". Escolha uma das perguntas prontas ou um agente.</span></div>}
+      {ans ? <AnswerCard a={ans} openTask={openTask} /> : !miss && <div className="skeleton" style={{ height: 160 }} />}
+      <Sec title="Perguntar a um agente" n={data.agents.length}>
+        <div className="chips of-qs" role="group" aria-label="Agentes">
+          {data.agents.map((a) => <button key={a.id} className={`chip${ans?.id === `agente:${a.id}` ? " on" : ""}`} title={a.name} onClick={() => { setText(""); ask({ dept: a.id }); }}>{a.agent_name}</button>)}
+        </div>
+      </Sec>
+      <Sec title="Tendências em 30 dias" n={moving.length}>
+        {moving.length ? <div className="panel">{moving.map((t) => (
+          <div key={t.key} className="of-ind of-trend">
+            <span>{t.label}<small className="of-needs">{t.source} · {t.points} coletas, de {fmtDate(t.first_at, WHEN)} a {fmtDate(t.last_at, WHEN)}</small></span>
+            <Spark v={t.series} /><b className="num">{fmtVal(t.first, null, t.unit)} → {fmtVal(t.last, null, t.unit)}</b><Seal>{DIR[t.direction!]}{t.change_pct ? ` ${t.change_pct > 0 ? "+" : ""}${t.change_pct}%` : ""}</Seal>
+          </div>
+        ))}</div> : <None>Sem dados para avaliação.</None>}
+        <small className="of-needs" style={{ marginTop: 8 }}>{data.trends.length - moving.length > 0 ? `${data.trends.length - moving.length} ${data.trends.length - moving.length === 1 ? "métrica coletada ainda não tem" : "métricas coletadas ainda não têm"} histórico suficiente. ` : ""}Tendência só aparece com três coletas ou mais, em pelo menos um dia de intervalo. Não há projeção: o Office compara o que foi medido.</small>
+      </Sec>
+      <Sec title="Riscos abertos" n={ov.findings.length}><FindingList findings={ov.findings} openTask={openTask} /></Sec>
+      <Sec title="Pontos cegos" n={blind.length}>
+        {blind.length ? <div className="panel">{blind.map((i) => <div key={i.id} className="of-ind"><span>{i.name}<small className="of-needs">{i.needs}</small></span><Seal>Não conectado</Seal></div>)}</div> : <None>Todas as fontes previstas estão conectadas.</None>}
+      </Sec>
+      <div className="row-gap"><a className="btn" href="#reunioes"><Icon name="clock" /> Histórico de relatórios</a><a className="btn" href="#arquivo"><Icon name="folder" /> Arquivo Corporativo</a></div>
+    </div>
+  );
+}
+
 function actionLabel(t: Task, to: St) {
   if (t.status === "bloqueada" && to === t.resume_status) return "Retomar";
   if (to === "planejada") return t.status === "falha" ? "Replanejar" : "Planejar";
