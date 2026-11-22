@@ -71,7 +71,7 @@ export async function flushOutbox() {
 }
 
 // Salva um link/mensagem: online → API; offline → fila local.
-export async function saveText(text: string, extra: { kind?: "note"; collection_id?: string; project_id?: string; source?: string } = {}) {
+export async function saveText(text: string, extra: { kind?: "note"; collection_id?: string; project_id?: string; source?: string; intent?: string } = {}) {
   const client_id = crypto.randomUUID();
   if (navigator.onLine) {
     try {

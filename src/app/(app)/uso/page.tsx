@@ -6,7 +6,7 @@ import { fmtDate } from "@/components/ui";
 import { PLAN_NAME, type PlanInfo } from "@/components/PlanUsage";
 
 type Usage = {
-  totals: { items: number; added_30: number; idle: number; acted: number; favorites: number; annotated: number; captured: number; pending: number; broken: number; loose: number; since: string | null };
+  totals: { items: number; added_30: number; idle: number; acted: number; favorites: number; reopened_30: number; annotated: number; captured: number; pending: number; broken: number; loose: number; since: string | null };
   weeks: { week: string; n: number }[];
   sources: { source: string; n: number }[];
   features: { collections: number; projects: number; prompts: number; conversations: number; ai: number; imports: number; tokens: number; ext_last: string | null };
@@ -51,7 +51,7 @@ export default function UsagePage() {
   const on = feats.filter((x) => x.on), off = feats.filter((x) => !x.on);
 
   const idle: { n: number; t: string; d: string; href: string; cta: string }[] = [
-    { n: t.idle, t: "guardados há mais de 30 dias e ainda como “Salvo”", d: "Você guardou, mas não marcou se estudou, testou ou usou.", href: "/biblioteca", cta: "Rever na Biblioteca" },
+    { n: t.idle, t: "guardados há mais de 30 dias e sem uso", d: "Continuam como “Salvo” e você não reabriu no último mês.", href: "/#resgate", cta: "Fazer o resgate da semana" },
     { n: t.loose, t: "fora de coleções e projetos", d: "Soltos na biblioteca: só aparecem se você buscar.", href: "/biblioteca", cta: "Organizar" },
     { n: t.pending, t: "esperando você na Caixa de entrada", d: "Incompletos ou que não puderam ser lidos.", href: "/entrada", cta: "Abrir a Caixa de entrada" },
     { n: t.broken, t: "com link fora do ar", d: "Removidos, inválidos ou indisponíveis na última verificação.", href: "/entrada", cta: "Ver quais são" },
@@ -80,6 +80,7 @@ export default function UsagePage() {
           <div><b>{n(t.added_30)}</b>nos últimos 30 dias</div>
           <div><b>{pct(t.items - t.loose)}%</b>organizados em coleção ou projeto</div>
           <div><b>{pct(t.acted)}%</b>com situação definida</div>
+          <div><b>{n(t.reopened_30)}</b>{t.reopened_30 === 1 ? "reaberto" : "reabertos"} nos últimos 30 dias</div>
         </div>
       </section>
 

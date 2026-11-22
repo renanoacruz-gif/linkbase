@@ -8,6 +8,7 @@ import { ItemRow, SkeletonList, type Item } from "@/components/ItemViews";
 import { Icon } from "@/components/icons";
 import { Empty, callNo } from "@/components/ui";
 import { openAdd, quickSave } from "@/components/Shell";
+import { RescueCard } from "@/components/Rescue";
 import { CATEGORY_BY_SLUG, RELATION_TYPES } from "@/lib/taxonomy";
 import { extractUrls } from "@/lib/text";
 
@@ -78,6 +79,7 @@ export default function HomePage() {
       ) : data ? (
         <div className="home-grid">
           <div className="stack-l">
+            <RescueCard />
             <section>
               <div className="section-head"><h2>Adicionados recentemente</h2><Link className="more" href="/biblioteca">Ver biblioteca</Link></div>
               <div className="list">{data.recent.map((i) => <ItemRow key={i.id} item={i} />)}</div>

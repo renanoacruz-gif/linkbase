@@ -33,6 +33,8 @@ const IMG_ORIGIN: Record<string, string> = { assistente: "enviada pelo assistent
 
 export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
   const router = useRouter();
+  // Registra a reabertura (alimenta "Meu uso" e o resgate semanal). Falha sem conexão é ignorada.
+  useEffect(() => { if (id && navigator.onLine) fetch(`/api/items/${id}/open`, { method: "POST" }).then((r) => r.text()).catch(() => {}); }, [id]);
   const { data, error, loading, reload, setData, fromCache } = useApi<Detail>(id ? `items/${id}` : null, {
     scope: "items",
     offline: async () => {

@@ -289,9 +289,11 @@ on("GET", "usage", async (ctx) => {
   const [[t], weeks, sources, [f]] = await Promise.all([
     sql`select count(*)::int as items,
           count(*) filter (where added_at > now() - interval '30 days')::int as added_30,
-          count(*) filter (where personal_status = 'salvo' and added_at < now() - interval '30 days')::int as idle,
+          count(*) filter (where personal_status = 'salvo' and added_at < now() - interval '30 days' and (last_opened_at is null or last_opened_at < now() - interval '30 days')
+                             and (rescued_at is null or rescued_at < now() - interval '60 days'))::int as idle,
           count(*) filter (where personal_status not in ('salvo','arquivado'))::int as acted,
           count(*) filter (where favorite)::int as favorites,
+          count(*) filter (where last_opened_at > now() - interval '30 days')::int as reopened_30,
           count(*) filter (where coalesce(notes, '') <> '' or coalesce(decision, '') <> '')::int as annotated,
           count(*) filter (where details ? 'capture')::int as captured,
           count(*) filter (where completeness = 'incompleto' or analysis_status in ('erro','parcial') and link_status not in ('disponivel','redirecionado','arquivado'))::int as pending,
@@ -406,6 +408,11 @@ on("POST", "items", async (ctx) => {
   else if (text) entries = parseFreeText(text).entries.map((e) => ({ ...e, client_id: entriesClientId(b.client_id, e) }));
   else if (!b.title) throw new ApiError(400, "Cole um link, uma mensagem ou escreva uma nota.");
   if (!entries.length && b.title) entries = [{ title: v.req(b.title, 300, "Título"), domain: v.str(b.domain, 200) }];
+  const intent = v.str(b.intent, 30);
+  if (intent) {
+    if (!INTENTS.includes(intent)) throw new ApiError(400, `intent: ${INTENTS.join(", ")}.`);
+    entries = entries.map((e) => ({ ...e, personal_status: intent }));
+  }
   const res = await ingest(ctx, entries, v.str(b.source, 40) || "manual");
   const ids = res.created.map((c) => c.id);
   if (b.collection_id && ids.length) await addToCollection(ctx.user.id, v.uuid(b.collection_id), ids);
@@ -432,6 +439,39 @@ on("GET", "items/:id", async (ctx) => {
   ]);
   const { capture: cap, ...rest } = extra;
   return json({ item: { ...item, ...rest, details: cap ? { ...(item.details as object), capture: cap } : item.details }, relations, projects, collections, history, prompts, images });
+});
+
+const INTENTS = ["quero_estudar", "quero_testar", "em_avaliacao"];
+
+// Reabertura da ficha: marca o reuso sem mexer em versão/updated_at (não gera conflito de sincronização).
+on("POST", "items/:id/open", async (ctx) => {
+  await sql`update items set last_opened_at = now(), open_count = open_count + 1 where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and deleted_at is null`;
+  return json({ ok: true });
+});
+
+// Resgate semanal: até 5 itens parados por semana (guardados há 30+ dias, ainda "Salvo", sem reabertura recente).
+const RESCUE_PER_WEEK = 5;
+on("GET", "rescue", async (ctx) => {
+  const uid = ctx.user.id;
+  const [c] = await sql`select count(*) filter (where rescued_at >= date_trunc('week', now()))::int as handled,
+      count(*) filter (where personal_status = 'salvo' and added_at < now() - interval '30 days' and (last_opened_at is null or last_opened_at < now() - interval '30 days')
+                         and (rescued_at is null or rescued_at < now() - interval '60 days'))::int as idle
+    from items where user_id = ${uid} and deleted_at is null`;
+  const left = Math.max(0, RESCUE_PER_WEEK - c.handled);
+  const items = left === 0 ? [] : await sql`select ${LIST_COLS} from items i where i.user_id = ${uid} and i.deleted_at is null and i.personal_status = 'salvo'
+      and i.added_at < now() - interval '30 days' and (i.last_opened_at is null or i.last_opened_at < now() - interval '30 days')
+      and (i.rescued_at is null or i.rescued_at < now() - interval '60 days')
+    order by md5(i.id::text || to_char(now(), 'IYYY-IW')) limit ${left}`;
+  return json({ items, handled: c.handled, idle: c.idle, per_week: RESCUE_PER_WEEK });
+});
+on("POST", "rescue/:id", async (ctx) => {
+  const id = v.uuid(ctx.params.id);
+  const action = v.str((await readJson(ctx.req)).action, 20);
+  const status = action === "using" ? "em_uso" : action === "done" ? "concluido" : action === "archive" ? "arquivado" : action === "keep" ? null : undefined;
+  if (status === undefined) throw new ApiError(400, "action: using, done, keep, archive.");
+  const item = status ? await patchItem(ctx.user.id, id, { personal_status: status }) : await getOwned(ctx.user.id, id);
+  await sql`update items set rescued_at = now() where id = ${id} and user_id = ${ctx.user.id}`;
+  return json({ item });
 });
 
 on("PATCH", "items/:id", async (ctx) => {

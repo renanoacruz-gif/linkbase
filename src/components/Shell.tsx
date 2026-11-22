@@ -383,6 +383,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
 function AddSheet({ preset, onClose }: { preset: string; onClose: () => void }) {
   const [mode, setMode] = useState<"links" | "nota" | "arquivo">("links");
   const [text, setText] = useState(preset);
+  const [intent, setIntent] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -391,7 +392,7 @@ function AddSheet({ preset, onClose }: { preset: string; onClose: () => void }) 
     if (!text.trim()) return;
     setBusy(true);
     try {
-      await quickSave(text, mode === "nota" ? { kind: "note" } : {});
+      await quickSave(text, { ...(mode === "nota" ? { kind: "note" as const } : {}), ...(intent ? { intent } : {}) });
       onClose();
     } catch {
       /* toast já exibido */
@@ -412,11 +413,17 @@ function AddSheet({ preset, onClose }: { preset: string; onClose: () => void }) 
             <button key={m} role="tab" aria-selected={mode === m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "links" ? "Links e mensagens" : m === "nota" ? "Nota" : "Arquivo"}</button>
           ))}
         </div>
-        {mode !== "arquivo" ? (
+        {mode !== "arquivo" ? (<>
           <textarea className="textarea" autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={7} aria-label={mode === "links" ? "Links ou mensagens" : "Nota"}
             placeholder={mode === "links" ? "Cole um link, dezenas de links ou mensagens inteiras do WhatsApp…" : "Escreva uma nota, ideia ou referência sem link…"}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }} />
-        ) : (
+          <div className="row-gap" role="group" aria-label="Para quê você está guardando (opcional)">
+            <span className="label">Para quê? <span className="muted">(opcional)</span></span>
+            {([["quero_estudar", "Estudar"], ["quero_testar", "Testar"], ["em_avaliacao", "Avaliar"]] as const).map(([k, l]) => (
+              <button key={k} type="button" className={`chip${intent === k ? " on" : ""}`} aria-pressed={intent === k} onClick={() => setIntent(intent === k ? "" : k)}>{l}</button>
+            ))}
+          </div>
+        </>) : (
           <div className="stack">
             <p className="muted" style={{ margin: 0 }}>PDFs e documentos ficam privados por padrão e não são enviados a serviços externos sem sua autorização. Arquivos HTML (favoritos), CSV, JSON, Markdown e TXT são importados como listas de links.</p>
             <input ref={fileRef} type="file" multiple hidden accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,.html,.htm" onChange={async (e) => { const f = [...(e.target.files || [])]; if (f.length) { onClose(); await handleFiles(f); } }} />
