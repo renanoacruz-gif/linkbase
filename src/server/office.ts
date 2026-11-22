@@ -1,4 +1,4 @@
-// LinkBase Office — rotas: segundo fator, tarefas, evidências, coletas dos agentes, ciclos e achados (Fases 2 a 4).
+// LinkBase Office — rotas: segundo fator, tarefas, evidências, coletas dos agentes, ciclos, achados, prestação de contas e inteligência (Fases 2 a 6).
 // Só o criador entra (primeiro e-mail de OWNER_EMAIL, preso à conta que ativou o segundo fator), sempre por sessão de navegador.
 // Para qualquer outra pessoa, com ou sem login, estas rotas respondem 404, como se não existissem.
 import { sql } from "./db";
@@ -10,6 +10,7 @@ import { matchStep, newSecret, otpauthUri } from "./totp";
 import { integrationById, toolById } from "./office-tools";
 import { audit, auditTx, verifyChain, type Q } from "./office-audit";
 import { collect, collectHours, cycleSummary, evaluateFindings, integrations, latestMetrics, HEADLINE, openCycle, processSteps, reportWindow } from "./office-engine";
+import { answer, askAgent, match, panel } from "./office-intel";
 import type { Ctx } from "./routes";
 
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -367,6 +368,18 @@ export function registerOffice(register: On) {
       return n;
     });
     return json({ note }, 201);
+  });
+
+  // --- Inteligência do LinkBase: respostas montadas com registros, sem modelo de linguagem. Só leitura: perguntar não autoriza nem executa nada. ---
+  on("GET", "office/intel", async () => json(await panel()));
+  on("POST", "office/intel/ask", async (ctx) => {
+    await rateLimit("office-intel:" + ctx.user.id, 240, 3600);
+    const b = await readJson(ctx.req);
+    const text = v.str(b.text, 300, "Pergunta");
+    const m = b.q ? { q: String(b.q).slice(0, 40) } : b.dept ? { dept: String(b.dept).slice(0, 40) } : text ? await match(text) : null;
+    const a = m?.q ? await answer(m.q) : m?.dept ? await askAgent(m.dept) : null;
+    if (!a && (b.q || b.dept)) throw new ApiError(404, "Pergunta não encontrada.");
+    return json({ answer: a, matched: !!a });
   });
 
   on("POST", "office/findings/evaluate", async (ctx) => {

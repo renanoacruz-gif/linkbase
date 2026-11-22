@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, bus, HttpError, toast } from "@/client/api";
 import { Icon, Logo } from "@/components/icons";
 import { Dialog, Seg, fmtDate } from "@/components/ui";
@@ -37,14 +37,15 @@ const ACTION: Record<string, string> = {
 const VIEWS = [
   { id: "recepcao", label: "Recepção", long: "Recepção", icon: "home" },
   { id: "diretoria", label: "Diretoria", long: "Sala da Diretoria", icon: "star" },
+  { id: "inteligencia", label: "Inteligência", long: "Inteligência", icon: "sparkles" },
   { id: "reunioes", label: "Reuniões", long: "Sala de Reuniões", icon: "clock" },
   { id: "salas", label: "Salas", long: "Departamentos", icon: "grid" },
   { id: "operacoes", label: "Operações", long: "Centro de Operações", icon: "list" },
   { id: "arquivo", label: "Arquivo", long: "Arquivo Corporativo", icon: "folder" },
 ];
-// No celular a barra inferior tem cinco lugares: o Arquivo fica a um toque, no fim da Recepção e da Sala de Reuniões.
-const TABS = VIEWS.filter((x) => x.id !== "arquivo");
-const LATER = [["Inteligência", "Fase 6"], ["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
+// No celular a barra inferior tem cinco lugares: a Inteligência abre pela pergunta no topo da Recepção e o Arquivo fica no fim dela e da Sala de Reuniões.
+const TABS = VIEWS.filter((x) => x.id !== "arquivo" && x.id !== "inteligencia");
+const LATER = [["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
 const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
 const overdue = (t: Task) => !!t.due_at && !["concluida", "cancelada"].includes(t.status) && new Date(t.due_at) < new Date();
 
@@ -297,6 +298,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
         <main className="content">
           {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
             : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} />
+            : view === "inteligencia" ? <Intelligence ov={ov} {...ctx} />
             : view === "reunioes" ? (hash.startsWith("reuniao-") ? <Meeting id={hash.slice(8)} ov={ov} {...ctx} /> : <Meetings {...ctx} />) : <Archive rev={rev} />}
         </main>
       </div>
@@ -336,10 +338,22 @@ const Sec = ({ title, n, children }: { title: string; n?: number; children: Reac
 );
 const openCount = (ov: Overview) => ov.departments.reduce((a, d) => a + d.open, 0);
 
+function FindingList({ findings, openTask }: { findings: Finding[]; openTask: (id: string) => void }) {
+  if (!findings.length) return <div className="of-none">Nada pede sua atenção agora.</div>;
+  return (
+    <div className="stack">{findings.map((f) => (
+      <a key={f.id} className={`notice ${f.severity === "info" ? "" : f.severity === "critico" ? "bad" : "warn"}`} href={f.task_id ? "#operacoes" : f.department_id ? `#sala-${f.department_id}` : "#operacoes"} onClick={(e) => { if (f.task_id) { e.preventDefault(); openTask(f.task_id); } }}>
+        <Icon name={f.severity === "info" ? "info" : "warning"} /><span><b>{f.title}</b><small className="of-needs">{f.detail} Desde {fmtDate(f.first_seen_at, WHEN)}.</small></span>
+      </a>
+    ))}</div>
+  );
+}
+
 function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   const col = useCollect(mutated);
   const waiting = ov.desk.approvals.length + ov.desk.validations.length;
   const [checking, setChecking] = useState(false);
+  const [ask, setAsk] = useState("");
   const recheck = () => { setChecking(true); call("office/findings/evaluate", { method: "POST" }).then(mutated, fail).finally(() => setChecking(false)); };
   const ceo = ov.departments.find((d) => d.id === "diretoria");
   const orq = ov.departments.find((d) => d.id === "orquestracao");
@@ -348,6 +362,10 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   return (
     <div className="stack-l">
       <div className="page-head"><div><h1>Recepção</h1><p className="sub">Situação do escritório agora. Os números vêm das tarefas registradas aqui.</p></div></div>
+      <form className="of-ask" onSubmit={(e) => { e.preventDefault(); pendingAsk = ask.trim(); location.hash = "inteligencia"; }}>
+        <input id="office-ask-home" className="input" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Pergunte: o que priorizar nos próximos três dias?" aria-label="Pergunta para a Inteligência do LinkBase" />
+        <button className="btn"><Icon name="sparkles" /> Perguntar</button>
+      </form>
       <div className="of-kpis">
         <a className="of-kpi" href="#operacoes"><b>{openCount(ov)}</b>Tarefas abertas</a>
         <a className={`of-kpi${waiting ? " warn" : ""}`} href="#diretoria"><b>{waiting}</b>Aguardando você</a>
@@ -356,11 +374,7 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
       </div>
       <section>
         <div className="of-sec"><h2>Alertas</h2><span className="count">{ov.findings.length}</span><span className="spacer" /><button className="btn sm" disabled={checking} onClick={recheck}><Icon name="refresh" /> Reavaliar</button></div>
-        {ov.findings.length ? <div className="stack">{ov.findings.map((f) => (
-          <a key={f.id} className={`notice ${f.severity === "info" ? "" : f.severity === "critico" ? "bad" : "warn"}`} href={f.task_id ? "#operacoes" : f.department_id ? `#sala-${f.department_id}` : "#operacoes"} onClick={(e) => { if (f.task_id) { e.preventDefault(); openTask(f.task_id); } }}>
-            <Icon name={f.severity === "info" ? "info" : "warning"} /><span><b>{f.title}</b><small className="of-needs">{f.detail} Desde {fmtDate(f.first_seen_at, WHEN)}.</small></span>
-          </a>
-        ))}</div> : <div className="of-none">Nada pede sua atenção agora.</div>}
+        <FindingList findings={ov.findings} openTask={openTask} />
       </section>
       <section>
         <div className="of-sec"><h2>Indicadores</h2><span className="spacer" /><button className="btn sm" disabled={col.busy} onClick={() => col.run()}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button></div>
@@ -857,6 +871,111 @@ function ReportDialog({ rep, onClose }: { rep: Rep; onClose: () => void }) {
 }
 
 // ---------- Tarefa ----------
+// ---------- Inteligência do LinkBase (Fase 6) ----------
+type Fact = { label: string; value?: number | null; text?: string | null; note?: string | null; unit?: string | null; source: string; at?: string | null; at_label?: string; kind?: string; task_id?: string | null; tone?: "bad" | "warn" | "good" };
+type Answer = { id: string; question: string; status: "respondida" | "parcial" | "sem_dados"; summary: string; facts: Fact[]; lists: { title: string; items: string[] }[]; unavailable: { what: string; why: string; kind: string }[]; links: { label: string; href: string }[]; as_of: string };
+type Trend = { key: string; label: string; unit: string | null; source: string; points: number; first: number; last: number; first_at: string; last_at: string; delta: number; change_pct: number | null; direction: "subindo" | "caindo" | "estavel" | null; series: number[] };
+type IntelPanel = { questions: { id: string; question: string }[]; agents: { id: string; name: string; agent_name: string }[]; trends: Trend[]; collections: { total: number; since: string | null } };
+type AskBody = { q?: string; dept?: string; text?: string };
+const ANS: Record<string, [string, string]> = { respondida: ["Respondida", "good"], parcial: ["Parcial", "warn"], sem_dados: ["Sem dados", ""] };
+const GAP: Record<string, string> = { nao_conectado: "Não conectado", sem_coleta: "Sem coleta", sem_fonte: "Sem fonte" };
+const DIR: Record<string, string> = { subindo: "Subindo", caindo: "Caindo", estavel: "Estável" };
+const DOT: Record<string, string> = { bad: "err", warn: "wait", good: "ok" };
+let pendingAsk = ""; // pergunta digitada na Recepção, respondida ao abrir a Inteligência
+
+function Spark({ v }: { v: number[] }) {
+  if (v.length < 2) return null;
+  const min = Math.min(...v), max = Math.max(...v), w = 96, h = 24;
+  const pts = v.map((y, i) => `${((i / (v.length - 1)) * w).toFixed(1)},${(max === min ? h / 2 : h - 2 - ((y - min) / (max - min)) * (h - 4)).toFixed(1)}`).join(" ");
+  return <svg className="of-spark" viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+}
+
+function FactRow({ f, openTask }: { f: Fact; openTask: (id: string) => void }) {
+  const body = (
+    <>
+      <span>{f.tone && <span className={`statusdot ${DOT[f.tone]}`} style={{ display: "inline-block", marginRight: 8, verticalAlign: "middle" }} />}{f.label}{f.kind && KIND[f.kind] && <> <Seal tone="warn">{KIND[f.kind]}</Seal></>}</span>
+      <b className="num">{f.value !== null && f.value !== undefined || f.text ? fmtVal(f.value ?? null, f.text ?? null, f.unit ?? null) : ""}</b>
+      <small>{f.note ? `${f.note} · ` : ""}{f.source}{f.at ? ` · ${f.at_label || "em"} ${fmtDate(f.at, WHEN)}` : ""}</small>
+    </>
+  );
+  return f.task_id ? <button className="of-metric of-fact" onClick={() => openTask(f.task_id!)}>{body}</button> : <div className="of-metric">{body}</div>;
+}
+
+function AnswerCard({ a, openTask }: { a: Answer; openTask: (id: string) => void }) {
+  return (
+    <section className="panel of-answer" aria-live="polite" data-answer={a.id} data-status={a.status}>
+      <header><h2>{a.question}</h2><Seal tone={ANS[a.status][1]}>{ANS[a.status][0]}</Seal></header>
+      <p className="of-lead">{a.summary}</p>
+      {a.facts.length > 0 && <div className="of-metrics">{a.facts.map((f, i) => <FactRow key={i} f={f} openTask={openTask} />)}</div>}
+      {a.lists.map((l) => <div key={l.title} className="of-group"><b>{l.title}</b><ul className="of-list" style={{ marginTop: 8 }}>{l.items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>)}
+      {a.unavailable.length > 0 && (
+        <div className="of-group"><b>Informações indisponíveis</b>
+          {a.unavailable.map((u, i) => <div key={i} className="of-ind"><span>{u.what}<small className="of-needs">{u.why}</small></span><Seal>{GAP[u.kind] || "Sem dados"}</Seal></div>)}
+        </div>
+      )}
+      {a.links.length > 0 && <div className="row-gap" style={{ marginTop: 12 }}>{a.links.map((l) => <a key={l.href + l.label} className="btn sm" href={l.href}>{l.label}</a>)}</div>}
+      <small className="muted" style={{ display: "block", marginTop: 12 }}>Montada em {fmtDate(a.as_of, WHEN)} com os registros existentes. Só leitura: perguntar não autoriza nem executa nada.</small>
+    </section>
+  );
+}
+
+function Intelligence({ ov, rev, openTask }: { ov: Overview } & Ctx) {
+  const data = useLoad<IntelPanel>("office/intel", rev);
+  const [ans, setAns] = useState<Answer | null>(null);
+  const [miss, setMiss] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const last = useRef<AskBody>({ q: "hoje" });
+  const ask = useCallback((body: AskBody) => {
+    last.current = body;
+    setBusy(true);
+    call<{ answer: Answer | null }>("office/intel/ask", { method: "POST", body }).then((r) => { setAns(r.answer); setMiss(r.answer ? "" : body.text || ""); }, fail).finally(() => setBusy(false));
+  }, []);
+  // Ao abrir: responde a pergunta trazida da Recepção, ou "Como está a empresa hoje?". Depois de qualquer mudança, refaz a pergunta atual.
+  useEffect(() => {
+    if (pendingAsk) { last.current = { text: pendingAsk }; setText(pendingAsk); pendingAsk = ""; }
+    ask(last.current);
+  }, [ask, rev]);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const blind = ov.integrations.filter((i) => !i.connected);
+  const moving = data.trends.filter((t) => t.direction);
+  return (
+    <div className="stack-l">
+      <div className="page-head"><div><h1>Inteligência do LinkBase</h1><p className="sub">Respostas montadas só com registros do Office: métricas coletadas, tarefas, alertas e relatórios. Não usa modelo de linguagem, não tem custo por pergunta e não completa lacunas: o que falta aparece como indisponível.</p></div></div>
+      <div className="stack">
+        <form className="of-ask" onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 3) ask({ text: text.trim() }); }}>
+          <input id="office-ask" className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder="Pergunte: quanto estamos gastando?" aria-label="Pergunta" />
+          <button className="btn primary" disabled={busy || text.trim().length < 3}><Icon name="search" /> Perguntar</button>
+        </form>
+        <div className="chips of-qs" role="group" aria-label="Perguntas prontas">
+          {data.questions.map((q) => <button key={q.id} className={`chip${ans?.id === q.id ? " on" : ""}`} onClick={() => { setText(""); ask({ q: q.id }); }}>{q.question}</button>)}
+        </div>
+      </div>
+      {miss && <div className="notice warn"><Icon name="info" /><span><b>Sem correspondência.</b> A busca é por palavras-chave e não encontrou pergunta nem agente para "{miss}". Escolha uma das perguntas prontas ou um agente.</span></div>}
+      {ans ? <AnswerCard a={ans} openTask={openTask} /> : !miss && <div className="skeleton" style={{ height: 160 }} />}
+      <Sec title="Perguntar a um agente" n={data.agents.length}>
+        <div className="chips of-qs" role="group" aria-label="Agentes">
+          {data.agents.map((a) => <button key={a.id} className={`chip${ans?.id === `agente:${a.id}` ? " on" : ""}`} title={a.name} onClick={() => { setText(""); ask({ dept: a.id }); }}>{a.agent_name}</button>)}
+        </div>
+      </Sec>
+      <Sec title="Tendências em 30 dias" n={moving.length}>
+        {moving.length ? <div className="panel">{moving.map((t) => (
+          <div key={t.key} className="of-ind of-trend">
+            <span>{t.label}<small className="of-needs">{t.source} · {t.points} coletas, de {fmtDate(t.first_at, WHEN)} a {fmtDate(t.last_at, WHEN)}</small></span>
+            <Spark v={t.series} /><b className="num">{fmtVal(t.first, null, t.unit)} → {fmtVal(t.last, null, t.unit)}</b><Seal>{DIR[t.direction!]}{t.change_pct ? ` ${t.change_pct > 0 ? "+" : ""}${t.change_pct}%` : ""}</Seal>
+          </div>
+        ))}</div> : <None>Sem dados para avaliação.</None>}
+        <small className="of-needs" style={{ marginTop: 8 }}>{data.trends.length - moving.length > 0 ? `${data.trends.length - moving.length} ${data.trends.length - moving.length === 1 ? "métrica coletada ainda não tem" : "métricas coletadas ainda não têm"} histórico suficiente. ` : ""}Tendência só aparece com três coletas ou mais, em pelo menos um dia de intervalo. Não há projeção: o Office compara o que foi medido.</small>
+      </Sec>
+      <Sec title="Riscos abertos" n={ov.findings.length}><FindingList findings={ov.findings} openTask={openTask} /></Sec>
+      <Sec title="Pontos cegos" n={blind.length}>
+        {blind.length ? <div className="panel">{blind.map((i) => <div key={i.id} className="of-ind"><span>{i.name}<small className="of-needs">{i.needs}</small></span><Seal>Não conectado</Seal></div>)}</div> : <None>Todas as fontes previstas estão conectadas.</None>}
+      </Sec>
+      <div className="row-gap"><a className="btn" href="#reunioes"><Icon name="clock" /> Histórico de relatórios</a><a className="btn" href="#arquivo"><Icon name="folder" /> Arquivo Corporativo</a></div>
+    </div>
+  );
+}
+
 function actionLabel(t: Task, to: St) {
   if (t.status === "bloqueada" && to === t.resume_status) return "Retomar";
   if (to === "planejada") return t.status === "falha" ? "Replanejar" : "Planejar";

@@ -120,9 +120,40 @@ A sala de Segurança ganhou três indicadores tirados do próprio registro de at
 
 **Reunião de Diretoria.** Os 11 itens (resumo geral, entregas, evolução dos indicadores, situação financeira, custos, crescimento, problemas técnicos, segurança, pendências críticas, decisões, plano) são derivados dos 12 relatórios gravados. Cada departamento abre o relatório completo. "Perguntas e encaminhamentos" registra o que você quiser cobrar.
 
+## Inteligência do LinkBase (Fase 6)
+
+Tela `#inteligencia` (menu lateral; no celular, pela pergunta no topo da Recepção). Código em `src/server/office-intel.ts`. Não há migração nesta fase.
+
+**Sem modelo de linguagem e sem custo por pergunta.** Cada resposta é montada na hora com o que já está gravado: retrato mais recente das métricas, tarefas, achados, registro de atividades, builds e relatórios. Nada é redigido, estimado ou completado.
+
+| Pergunta | De onde vem a resposta |
+|---|---|
+| Como está a empresa hoje? | métricas de contas, versão, fila e banco; contagem de tarefas e alertas |
+| O que aconteceu nos últimos três dias? | registro de atividades de 72 h, builds registrados, link para a última prestação de contas |
+| Quais departamentos entregaram resultados? | tarefas concluídas em 72 h (com evidência) e coletas concluídas por departamento |
+| Quais tarefas estão atrasadas? | tarefas abertas com prazo vencido |
+| Quanto estamos gastando? | deploys e créditos estimados do mês, tamanho do banco e dos arquivos; fatura e saldo ficam indisponíveis |
+| Onde podemos reduzir custos? | só o que os registros sustentam (hoje: publicações demais no mês) |
+| Como está o crescimento de usuários? | contas, contas novas, acessos, lista de espera e tendência de 30 dias |
+| Quais funcionalidades estão causando problemas? | fila, coletas com falha, achados técnicos e tarefas em falha |
+| Qual foi a última alteração em produção? | commit e data do build em execução, última migração, builds registrados |
+| O que está impedindo o crescimento? | tarefas bloqueadas, decisões paradas e atrasos; o Office não infere causas |
+| Quais decisões precisam da minha aprovação? | tarefas esperando autorização ou validação |
+| O que devemos priorizar nos próximos três dias? | até 10 itens: alertas críticos, decisões, atrasos, prazos em 72 h, bloqueios, demais alertas |
+
+- **Estado da resposta:** respondida, parcial (há lacuna declarada) ou sem dados.
+- **Fato:** sempre com origem e data. Estimativa vem marcada. Fato ligado a uma tarefa abre a tarefa.
+- **Indisponível:** cada lacuna diz o que falta e por quê: `Não conectado` (fonte sem integração), `Sem coleta` (fonte conectada, ainda sem execução) ou `Sem fonte` (o Office não mede isso).
+- **Pergunta digitada:** casada por palavras-chave com uma das doze perguntas ou com um agente. Sem correspondência, não responde nada. Limite de 300 caracteres. O texto não é gravado.
+- **Perguntar a um agente:** missão, responsabilidades, ferramentas autorizadas, limites, métricas com origem, indicadores sem dados e link para o último relatório dele.
+- **Tendências:** série de 30 dias por métrica. Só há tendência com três coletas ou mais em pelo menos um dia de intervalo; abaixo disso, "Sem dados para avaliação". Não há projeção.
+- **Somente leitura:** `GET /api/office/intel` e `POST /api/office/intel/ask` não gravam registro, não criam tarefa, não coletam e não autorizam nada. Passam pela mesma blindagem das outras rotas.
+
+Redação por IA não foi implementada. Se um dia for ligada, exige chave e orçamento definidos pelo CEO e passa a ter custo por pergunta.
+
 ## O que ainda não existe
 
-Inteligência executiva com perguntas em linguagem natural (Fase 6). Lançamentos financeiros, roadmap de desenvolvimento e status atestado da auditoria de segurança (2ª onda). O Office não envia aviso por e-mail nem push: achados e relatórios aparecem quando você abre o Office. Oportunidades e plano dependem das tarefas que você registra; nenhum agente propõe trabalho sozinho.
+Redação das respostas por IA e projeções. Lançamentos financeiros, roadmap de desenvolvimento e status atestado da auditoria de segurança (2ª onda). O Office não envia aviso por e-mail nem push: achados e relatórios aparecem quando você abre o Office. Oportunidades e plano dependem das tarefas que você registra; nenhum agente propõe trabalho sozinho. O Office não consulta as contas da hospedagem nem do banco: fatura, limite do plano e saldo de créditos não aparecem.
 
 ## Blindagem e acesso
 
@@ -179,7 +210,7 @@ Cada linha guarda data, autor, ação, alvo, resultado, evidência e o hash da l
 
 | Arquivo | Fluxos | Ambiente do servidor |
 |---|---|---|
-| `tests/office.spec.ts` | 10 | banco novo, `ALLOW_SIGNUP=false`, `OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"`, `CRON_SECRET`, sem `OFFICE_GITHUB_*` |
+| `tests/office.spec.ts` | 11 | banco novo, `ALLOW_SIGNUP=false`, `OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"`, `CRON_SECRET`, sem `OFFICE_GITHUB_*` |
 | `tests/office-github.spec.ts` | 4 | banco novo, `OWNER_EMAIL=renan@exemplo.com`, fixtures no ar, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh` |
 | `tests/office-closed.spec.ts` | 2 | banco novo, **sem** `OWNER_EMAIL`, `CRON_SECRET` |
 

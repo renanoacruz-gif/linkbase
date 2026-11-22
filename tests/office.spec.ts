@@ -3,7 +3,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { b32encode, stepAt, totpAt } from "../src/server/totp";
 
-// LinkBase Office — Fases 2 a 5. Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
+// LinkBase Office — Fases 2 a 6. Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
 // (a convidada vira administradora do app, mas não é a criadora) e nenhuma variável OFFICE_GITHUB_* (o GitHub conectado é testado em office-github.spec.ts).
 // Com CRON_SECRET igual ao do servidor, o teste 7 também verifica o batimento do agendador. O teste 8 (orquestração) exige DATABASE_URL e CRON_SECRET.
 // Com DATABASE_URL no ambiente do teste, o teste 6 também tenta adulterar o registro direto no banco.
@@ -58,7 +58,7 @@ test.beforeAll(async () => {
 });
 
 test("1. blindagem: só o criador alcança o Office; para qualquer outro, com ou sem login, as rotas respondem 404 como se não existissem", async () => {
-  const paths = ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia", "cycles"];
+  const paths = ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia", "cycles", "meetings", "intel"];
   // o criador abre o Office uma vez: é isso (ou o agendador) que cria as tabelas onde as tentativas dos outros ficam registradas
   expect(await (await admin.get("/api/office/status")).json()).toMatchObject({ mfa: "ausente", elevated: false });
   const missing = await (await anon.get("/api/office/rota-que-nao-existe")).text();
@@ -691,7 +691,131 @@ test("9. prestação de contas: ciclo de 72 h sem duplicata, relatório por depa
   }
 });
 
-test("10. interface: portaria, salas, tarefa e largura em celular e computador", async ({ browser }) => {
+test("10. inteligência: doze perguntas respondidas só com registros, lacunas declaradas, busca por palavra-chave, agentes, tendência e somente leitura", async () => {
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  type Fact = { label: string; value?: number | null; text?: string | null; note?: string | null; source: string; at?: string | null; task_id?: string | null; kind?: string };
+  type Answer = { id: string; question: string; status: string; summary: string; facts: Fact[]; lists: { title: string; items: string[] }[]; unavailable: { what: string; why: string; kind: string }[]; links: { label: string; href: string }[]; as_of: string };
+  const ask = async (data: Record<string, unknown>) => {
+    const r = await admin.post("/api/office/intel/ask", { data });
+    expect(r.status(), await r.text()).toBe(200);
+    return (await r.json()) as { answer: Answer | null; matched: boolean };
+  };
+  const fact = (a: Answer, label: string | RegExp) => a.facts.find((f) => (typeof label === "string" ? f.label === label : label.test(f.label)));
+  try {
+    // blindagem: para quem não é o criador, a rota de pergunta responde o mesmo 404 de uma rota inexistente
+    const missing = await (await anon.post("/api/office/rota-que-nao-existe", { data: {} })).text();
+    for (const c of [anon, guest]) {
+      const r = await c.post("/api/office/intel/ask", { data: { q: "hoje" } });
+      expect(r.status()).toBe(404);
+      expect(await r.text()).toBe(missing);
+    }
+
+    // massa: uma tarefa atrasada, uma decisão de nível 2 esperando e uma coleta nova
+    const late = await task({ department_id: "produto", title: "Entrega com prazo vencido", priority: "alta", due_at: new Date(Date.now() - 2 * 86_400_000).toISOString() });
+    await moveOk(late.id, "planejada");
+    const dec = await task({ department_id: "financeiro", title: "Decisão de nível 2 para a inteligência", level: 2 });
+    await moveOk(dec.id, "planejada");
+    expect((await admin.post("/api/office/collect", { data: {} })).status()).toBe(200);
+    const [before] = await sql`select (select count(*)::int from office.audit_log) as logs, (select count(*)::int from office.tasks) as tasks, (select count(*)::int from office.metrics) as metrics, (select count(*)::int from office.findings) as findings`;
+
+    // painel: doze perguntas e doze agentes; com todas as coletas no mesmo dia, nenhuma tendência é afirmada
+    const panel = await (await admin.get("/api/office/intel")).json();
+    expect(panel.questions).toHaveLength(12);
+    expect(panel.agents).toHaveLength(12);
+    expect(panel.trends.length).toBeGreaterThan(0);
+    expect((panel.trends as { direction: string | null }[]).every((t) => t.direction === null)).toBe(true);
+
+    // as doze perguntas: toda resposta tem resumo, todo fato tem origem, toda lacuna tem motivo e nenhuma inventa receita
+    const answers: Record<string, Answer> = {};
+    for (const q of panel.questions as { id: string; question: string }[]) {
+      const { answer: a, matched } = await ask({ q: q.id });
+      expect(matched).toBe(true);
+      expect(a!.id).toBe(q.id);
+      expect(a!.question).toBe(q.question);
+      expect(["respondida", "parcial", "sem_dados"]).toContain(a!.status);
+      expect(a!.summary.length, q.id).toBeGreaterThan(10);
+      for (const f of a!.facts) expect(f.source, `${q.id}: ${f.label}`).toBeTruthy();
+      for (const u of a!.unavailable) { expect(u.why, `${q.id}: ${u.what}`).toBeTruthy(); expect(["nao_conectado", "sem_coleta", "sem_fonte"]).toContain(u.kind); }
+      expect(a!.status === "respondida").toBe(a!.unavailable.length === 0);
+      expect(a!.facts.some((f) => /receita|mrr|churn|faturamento/i.test(f.label)), q.id).toBe(false);
+      expect(JSON.stringify(a)).not.toMatch(/segredo-de-teste|secret_enc|postgres:\/\//);
+      answers[q.id] = a!;
+    }
+
+    // fidelidade: os números batem com o banco e com as tarefas
+    const [db] = await sql`select (select count(*)::int from users) as contas, (select count(*)::int from office.tasks where status not in ('concluida', 'cancelada')) as abertas,
+                             (select count(*)::int from office.tasks where status not in ('concluida', 'cancelada') and due_at < now()) as atrasadas,
+                             (select count(*)::int from office.tasks where (status = 'planejada' and level >= 2) or status = 'em_validacao') as aguardando`;
+    expect(fact(answers.hoje, "Contas")?.value).toBe(db.contas);
+    expect(fact(answers.crescimento, "Contas")?.value).toBe(db.contas);
+    expect(fact(answers.hoje, "Tarefas abertas")?.value).toBe(db.abertas);
+    expect(fact(answers.hoje, "Tarefas atrasadas")?.value).toBe(db.atrasadas);
+    expect(fact(answers.hoje, "Aguardando sua decisão")?.value).toBe(db.aguardando);
+    expect(answers.atrasadas.facts).toHaveLength(db.atrasadas);
+    expect(answers.atrasadas.facts.find((f) => f.task_id === late.id)?.label).toBe(`${late.code} Entrega com prazo vencido`);
+    expect(answers.decisoes.facts).toHaveLength(db.aguardando);
+    expect(answers.decisoes.facts.find((f) => f.task_id === dec.id)?.note).toContain("Nível 2 · autorização");
+    // prioridades: a decisão vem antes do atraso, cada item aponta a tarefa que o motivou, no máximo dez
+    const pr = answers.prioridades.facts;
+    expect(pr.length).toBeLessThanOrEqual(10);
+    expect(pr.findIndex((f) => f.task_id === dec.id)).toBeGreaterThanOrEqual(0);
+    expect(pr.findIndex((f) => f.task_id === dec.id)).toBeLessThan(pr.findIndex((f) => f.task_id === late.id));
+    expect(new Set(pr.filter((f) => f.task_id).map((f) => f.task_id)).size).toBe(pr.filter((f) => f.task_id).length);
+    // lacunas declaradas: sem cobrança não há receita; sem acesso à conta do fornecedor não há fatura; GitHub desconectado
+    expect(answers.hoje.unavailable.find((u) => u.what.startsWith("Receita"))?.kind).toBe("nao_conectado");
+    expect(answers.gastos.status).toBe("parcial");
+    expect(answers.gastos.unavailable.some((u) => /faturas/.test(u.what))).toBe(true);
+    expect(fact(answers.gastos, /Créditos de deploy/)?.kind).toBe("estimativa");
+    expect(answers.ultima_alteracao.unavailable.some((u) => /último commit/.test(u.what) && u.kind === "nao_conectado")).toBe(true);
+    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("013_office_reports.sql");
+    expect(answers.impedimentos.summary).toContain("não infere causas");
+    expect(answers.tres_dias.links.some((l) => l.href.startsWith("#reuniao-"))).toBe(true);
+    expect(answers.entregas.lists.some((l) => l.title.startsWith("Sem entrega registrada"))).toBe(true);
+
+    // pergunta digitada: casa por palavra-chave; cada pergunta pronta casa com ela mesma; sem correspondência não responde
+    for (const q of panel.questions as { id: string; question: string }[]) expect((await ask({ text: q.question })).answer?.id, q.question).toBe(q.id);
+    expect((await ask({ text: "quanto a gente está GASTANDO por mês?" })).answer?.id).toBe("gastos");
+    expect((await ask({ text: "tem como economizar?" })).answer?.id).toBe("reduzir_custos");
+    expect((await ask({ text: "o que faz o marketing" })).answer?.id).toBe("agente:marketing");
+    expect((await ask({ text: "responsabilidades do FinOps" })).answer?.id).toBe("agente:finops");
+    expect(await ask({ text: "xyzzy qwerty plugh" })).toEqual({ answer: null, matched: false });
+    expect((await admin.post("/api/office/intel/ask", { data: { text: "a".repeat(301) } })).status()).toBe(400);
+    expect((await admin.post("/api/office/intel/ask", { data: { q: "nao-existe" } })).status()).toBe(404);
+    expect((await admin.post("/api/office/intel/ask", { data: { dept: "nao-existe" } })).status()).toBe(404);
+
+    // agentes: quem tem ferramenta mostra métricas com origem; quem não tem declara que não fornece dados
+    const eng = (await ask({ dept: "engenharia" })).answer!;
+    expect(eng.lists.find((l) => l.title === "Responsabilidades")!.items.length).toBeGreaterThan(2);
+    expect(eng.facts.some((f) => f.label === "Commit em execução")).toBe(true);
+    expect(eng.unavailable.some((u) => u.what === "Repositório" && u.kind === "nao_conectado")).toBe(true);
+    expect(eng.links[0].href).toBe("#sala-engenharia");
+    const mk = (await ask({ dept: "marketing" })).answer!;
+    expect(mk.lists.find((l) => l.title.startsWith("Ferramentas"))!.items).toEqual(["Nenhuma."]);
+    expect(mk.unavailable.some((u) => u.kind === "sem_fonte")).toBe(true);
+    expect(mk.facts.every((f) => f.source === "Tarefas do Office")).toBe(true);
+
+    // somente leitura: perguntar não grava registro, não cria tarefa nem coleta, e não autoriza a decisão pendente
+    const [after] = await sql`select (select count(*)::int from office.audit_log) as logs, (select count(*)::int from office.tasks) as tasks, (select count(*)::int from office.metrics) as metrics, (select count(*)::int from office.findings) as findings`;
+    expect(after).toEqual(before);
+    expect((await (await admin.get(`/api/office/tasks/${dec.id}`)).json()).task.status).toBe("planejada");
+
+    // tendência: só com três coletas ou mais em pelo menos um dia. Recuando a primeira coleta de contas em dois dias, a tendência passa a existir
+    const [first] = await sql`select id from office.metrics where key = 'contas' order by id limit 1`;
+    await sql`update office.metrics set collected_at = collected_at - interval '2 days' where id = ${first.id}`;
+    const tr = ((await (await admin.get("/api/office/intel")).json()).trends as { key: string; direction: string | null; points: number; first: number; last: number; delta: number; series: number[] }[]);
+    const contas = tr.find((t) => t.key === "contas")!;
+    expect(contas.points).toBeGreaterThanOrEqual(3);
+    expect(contas.direction).toBe(contas.delta > 0 ? "subindo" : contas.delta < 0 ? "caindo" : "estavel");
+    expect(contas.series[contas.series.length - 1]).toBe(db.contas);
+    expect(tr.find((t) => t.key === "banco_bytes")!.direction).toBeNull();
+    await sql`update office.metrics set collected_at = collected_at + interval '2 days' where id = ${first.id}`;
+    expect((await (await admin.get("/api/office/audit/verify")).json()).ok).toBe(true);
+  } finally {
+    await sql.end();
+  }
+});
+
+test("11. interface: portaria, salas, tarefa, inteligência e largura em celular e computador", async ({ browser }) => {
   // sem sessão: vai para o login
   const out = await browser.newContext();
   const po = await out.newPage();
@@ -781,15 +905,47 @@ test("10. interface: portaria, salas, tarefa e largura em celular e computador",
   await expect(rd.getByText("Qualidade dos dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-09-relatorio.png") });
   await page.keyboard.press("Escape");
+  // Inteligência: abre respondendo "Como está a empresa hoje?"; pergunta pronta, pergunta digitada, agente e pergunta sem correspondência
+  await page.locator('.side a[href="#inteligencia"]').click();
+  await expect(page.getByRole("heading", { name: "Inteligência do LinkBase" })).toBeVisible();
+  await expect(page.locator('.of-answer[data-answer="hoje"]')).toBeVisible();
+  await expect(page.locator(".of-answer .of-metric", { hasText: "Tarefas abertas" })).toBeVisible();
+  await expect(page.locator(".of-answer .of-ind", { hasText: "Receita, MRR e churn" }).getByText("Não conectado")).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
+  await page.screenshot({ path: join(SHOTS, "office-10-inteligencia.png"), fullPage: true });
+  await page.getByRole("button", { name: "Quais tarefas estão atrasadas?" }).click();
+  await expect(page.locator('.of-answer[data-answer="atrasadas"]')).toBeVisible();
+  await page.locator(".of-answer .of-fact", { hasText: "Entrega com prazo vencido" }).click();
+  await expect(page.getByRole("dialog").getByText("Entrega com prazo vencido")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("#office-ask").fill("onde dá para economizar?");
+  await page.getByRole("button", { name: "Perguntar" }).click();
+  await expect(page.locator('.of-answer[data-answer="reduzir_custos"]')).toBeVisible();
+  await page.locator("#office-ask").fill("qual a previsão do tempo");
+  await page.getByRole("button", { name: "Perguntar" }).click();
+  await expect(page.getByText("Sem correspondência.")).toBeVisible();
+  await expect(page.locator(".of-answer")).toHaveCount(0);
+  await page.getByRole("group", { name: "Agentes" }).getByRole("button").nth(1).click();
+  await expect(page.locator('.of-answer[data-answer="agente:marketing"]')).toBeVisible();
+  await expect(page.locator(".of-answer", { hasText: "Responsabilidades" })).toBeVisible();
+  await expect(page.getByText("Sem dados para avaliação.", { exact: true })).toBeVisible(); // coletas todas do mesmo dia: nenhuma tendência é afirmada
+  await expect(page.locator(".of-trend")).toHaveCount(0);
+  // da Recepção: a pergunta digitada abre a Inteligência já respondida
+  await page.locator('.side .nav a[href="#recepcao"]').first().click();
+  await page.locator("#office-ask-home").fill("quais decisões precisam da minha aprovação?");
+  await page.locator("#office-ask-home").press("Enter");
+  await expect(page.locator('.of-answer[data-answer="decisoes"]')).toBeVisible();
+  await expect(page.locator(".of-answer .of-fact", { hasText: "Decisão de nível 2 para a inteligência" })).toBeVisible();
+
   await page.locator('.side a[href="#arquivo"]').click();
   await page.getByRole("button", { name: "Verificar integridade" }).click();
   await expect(page.getByText(/Íntegro · \d+ registros/)).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-05-arquivo.png"), fullPage: true });
 
-  // sem rolagem horizontal em 6 larguras × 5 salas; no celular a navegação é a barra inferior
+  // sem rolagem horizontal em 6 larguras × 7 telas; no celular a navegação é a barra inferior
   for (const [w, h] of [[375, 812], [390, 844], [800, 1280], [1366, 768], [1920, 1080], [2560, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ["recepcao", "diretoria", "reunioes", "salas", "operacoes", "arquivo"]) {
+    for (const v of ["recepcao", "diretoria", "inteligencia", "reunioes", "salas", "operacoes", "arquivo"]) {
       await page.goto(`${APP}/office#${v}`);
       await expect(page.locator(".content h1")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -801,6 +957,7 @@ test("10. interface: portaria, salas, tarefa e largura em celular e computador",
       await expect(page.locator(".tabbar a")).toHaveCount(5);
     } else await expect(page.locator(".side")).toBeVisible();
     if (w === 390) await page.screenshot({ path: join(SHOTS, "office-06-celular.png"), fullPage: true });
+    if (w === 390) { await page.goto(`${APP}/office#inteligencia`); await expect(page.locator(".of-answer")).toBeVisible(); await page.screenshot({ path: join(SHOTS, "office-11-inteligencia-celular.png"), fullPage: true }); }
   }
 
   // bloquear volta para a portaria

@@ -113,3 +113,14 @@
 .of-num { font: 11px/1 var(--f-brand); color: var(--hl); letter-spacing: .06em; align-self: center }
 .of-block { padding-top: 4px }
 button.of-room { font: inherit; width: 100% }
+
+/* Inteligência do LinkBase */
+.of-ask { display: flex; gap: 8px; align-items: center } .of-ask .input { flex: 1; min-width: 0 } .of-ask .btn { flex: none }
+.of-answer > header { align-items: center } .of-answer > header h2 { font: 600 20px/1.2 var(--f-head); margin: 0; text-wrap: balance }
+.of-lead { margin: 0 0 14px; font-size: 16px; line-height: 1.5; color: var(--ink); max-width: 75ch; text-wrap: pretty }
+.of-answer .of-group > b { font: 500 13px var(--f-label); color: var(--muted) }
+.of-fact { width: 100%; text-align: left; background: none; border: 0; color: inherit; font-family: inherit; cursor: pointer; border-radius: 8px; transition: background .15s }
+.of-fact:hover, .of-fact:focus-visible { background: var(--hover) }
+.of-spark { width: 96px; height: 24px; flex: none; color: var(--hl) }
+.of-trend { flex-wrap: wrap } .of-trend b { color: var(--ink); font: 500 14px var(--f-ui); white-space: nowrap } .of-trend .seal { margin-left: 0 }
+@media (max-width: 767px) { .of-qs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px } .of-qs::-webkit-scrollbar { display: none } .of-qs > * { flex: none } .of-spark { display: none } .of-trend > span:first-child { flex-basis: 100% } }
