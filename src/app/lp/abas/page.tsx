@@ -9,6 +9,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <AdPage
       a={a}
+      source="lp-abas"
       seal="Extensão para Chrome e Edge"
       title="Feche as abas."
       em="Guarde o que importa."

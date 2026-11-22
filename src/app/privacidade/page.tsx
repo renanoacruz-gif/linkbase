@@ -59,6 +59,7 @@ export default function PrivacyPage() {
         <li><b>Fontes de texto:</b> o navegador carrega fontes do Google Fonts ao abrir o LinkBase.</li>
         <li><b>Provedores de IA (opcional):</b> só se você ativar e cadastrar a sua chave. Nesse caso, trechos do conteúdo podem ser enviados ao provedor escolhido. Conteúdo marcado como privado não é enviado a provedores externos, a menos que você permita expressamente em Configurações → Privacidade.</li>
         <li><b>E-mail (opcional):</b> se o administrador ativar o envio de e-mails, o endereço informado no cadastro e em “Esqueci minha senha” é usado apenas para enviar o link de confirmação ou de redefinição, pelo provedor de e-mail configurado (Resend). Não enviamos mensagens de marketing.</li>
+        <li><b>Lista de espera:</b> quem pede acesso pelas páginas públicas informa apenas o e-mail. Guardamos o endereço, a página de origem e os parâmetros de campanha do link (utm) para enviar o convite e saber de onde veio o pedido. Não enviamos publicidade. Para sair da lista, peça ao administrador.</li>
       </UL>
       <H3>Cookies e armazenamento no dispositivo</H3>
       <P>Usamos um cookie de sessão necessário ao login. Para funcionar offline, o LinkBase guarda cópias da sua biblioteca no armazenamento do navegador e no cache do aplicativo. Não usamos cookies de publicidade nem de rastreamento.</P>

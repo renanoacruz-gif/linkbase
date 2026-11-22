@@ -8,8 +8,10 @@ import { confirmDialog } from "@/components/Shell";
 type Overview = {
   invites: { id: string; email: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null; used_by_email: string | null }[];
   users: { id: string; email: string; name: string | null; created_at: string; items: number; plan: "gratis" | "pro" | "fundador"; email_verified_at: string | null }[];
+  waitlist: { id: string; email: string; source: string | null; utm: Record<string, string>; created_at: string; invited_at: string | null; joined: boolean }[];
   emailReset: boolean;
 };
+const SOURCE: Record<string, string> = { conheca: "página inicial", "lp-whatsapp": "anúncio WhatsApp", "lp-abas": "anúncio abas" };
 
 const state = (i: Overview["invites"][number]) => (i.used_at ? "usado" : i.revoked_at ? "revogado" : new Date(i.expires_at) < new Date() ? "expirado" : "pendente");
 
@@ -45,6 +47,18 @@ export function Admin() {
     } catch (e) { toast((e as Error).message, { error: true }); }
     finally { setBusy(false); }
   };
+  const inviteWaiting = async (w: Overview["waitlist"][number]) => {
+    try {
+      const r = await api<{ token: string }>(`admin/waitlist/${w.id}/invite`, { method: "POST" });
+      setMade({ title: `Convite para ${w.email}`, link: `${origin}/login?convite=${r.token}`, wa: "Seu acesso ao LinkBase foi liberado. Crie sua conta por este link (vale 7 dias):" });
+      reload();
+    } catch (e) { toast((e as Error).message, { error: true }); }
+  };
+  const removeWaiting = async (w: Overview["waitlist"][number]) => {
+    if (!(await confirmDialog(`Remover ${w.email} da lista de espera?`, { detail: "O pedido é apagado. Um convite já gerado continua valendo até expirar ou ser revogado.", confirm: "Remover" }))) return;
+    try { await api(`admin/waitlist/${w.id}`, { method: "DELETE" }); reload(); } catch (e) { toast((e as Error).message, { error: true }); }
+  };
+  const waiting = data.waitlist.filter((w) => !w.invited_at && !w.joined).length;
   const setPlan = async (u: Overview["users"][number], plan: string) => {
     try {
       await api(`admin/users/${u.id}/plan`, { method: "PATCH", body: { plan } });
@@ -71,6 +85,21 @@ export function Admin() {
         </div>
       </div>
       {made && <LinkBox {...made} />}
+      <div className="setting" style={{ display: "block", marginTop: 14 }}>
+        <div className="txt"><b>Lista de espera{waiting ? ` · ${waiting} aguardando` : ""}</b><span>Quem pediu acesso pelas páginas públicas. “Convidar” gera um link de uso único preso ao e-mail da pessoa, para você enviar.</span></div>
+        {data.waitlist.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Ninguém na lista ainda.</span>}
+        {data.waitlist.map((w) => (
+          <div key={w.id} className="mini">
+            <Icon name="user" size={15} />
+            <span className="ellipsis" style={{ flex: 1 }}>{w.email}</span>
+            <span className="muted" style={{ fontSize: 12.5 }}>{[SOURCE[w.source || ""] || w.source, w.utm?.utm_source, w.utm?.utm_campaign].filter(Boolean).join(" · ")}</span>
+            <span className="seal">{w.joined ? "com conta" : w.invited_at ? "convidado" : "aguardando"}</span>
+            <span className="muted num" style={{ fontSize: 12.5 }}>{fmtDate(w.created_at)}</span>
+            {!w.joined && <button className="btn sm" onClick={() => inviteWaiting(w)}>{w.invited_at ? "Novo convite" : "Convidar"}</button>}
+            <button className="btn sm ghost" onClick={() => removeWaiting(w)}>Remover</button>
+          </div>
+        ))}
+      </div>
       <div className="setting" style={{ display: "block", marginTop: 14 }}>
         <div className="txt"><b>Convites</b></div>
         {data.invites.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Nenhum convite gerado.</span>}

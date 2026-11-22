@@ -44,7 +44,7 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
             <span className="seal lime">Biblioteca pessoal de links</span>
             <h1>Tudo o que você salva, <em>encontrado quando precisa.</em></h1>
             <p className="lp-lead">O LinkBase guarda links, guias, repositórios, prompts e documentos e transforma cada um em uma ficha clara: o que é, para que serve e como usar. No computador, no celular e direto do navegador.</p>
-            <Cta a={a} big />
+            <Cta a={a} big source="conheca" />
           </div>
           <Ficha />
         </section>
@@ -101,7 +101,7 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
 
         <section className="lp-wrap lp-final">
           <h2><em>Meu conhecimento, organizado.</em></h2>
-          <Cta a={a} big />
+          <Cta a={a} big source="conheca" id="email-fim" />
         </section>
       </main>
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Icon, Logo } from "@/components/icons";
+import { WaitForm } from "./WaitForm";
 
 export type SP = Promise<Record<string, string | string[] | undefined>>;
 export type Access = { open: boolean; logged: boolean; qs: string };
@@ -26,14 +27,14 @@ export function meta(title: string, description: string, path: string): Metadata
 
 const withQs = (href: string, qs: string) => (qs ? `${href}${href.includes("?") ? "&" : "?"}${qs}` : href);
 
-export function Cta({ a, big = false }: { a: Access; big?: boolean }) {
+export function Cta({ a, big = false, source, id = "email" }: { a: Access; big?: boolean; source: string; id?: string }) {
   const cls = big ? "lp-big" : "";
   if (a.logged) return <div className="lp-cta"><Link className={`btn primary ${cls}`} href="/">Abrir meu LinkBase <Icon name="arrowRight" /></Link></div>;
+  if (!a.open) return <WaitForm source={source} qs={a.qs} id={id} />;
   return (
     <div className="lp-cta">
-      {a.open ? <Link className={`btn primary ${cls}`} href={withQs("/login?criar=1", a.qs)}>Criar conta grátis <Icon name="arrowRight" /></Link> : null}
-      <Link className={`btn ${a.open ? "" : "primary"} ${cls}`} href={withQs("/login", a.qs)}>{a.open ? "Já tenho conta" : <>Entrar <Icon name="arrowRight" /></>}</Link>
-      {!a.open ? <span className="lp-note">Acesso por convite nesta fase. Recebeu um link de convite? Abra-o para criar sua conta.</span> : null}
+      <Link className={`btn primary ${cls}`} href={withQs("/login?criar=1", a.qs)}>Criar conta grátis <Icon name="arrowRight" /></Link>
+      <Link className={`btn ${cls}`} href={withQs("/login", a.qs)}>Já tenho conta</Link>
     </div>
   );
 }
@@ -82,8 +83,8 @@ export function Ficha() {
 }
 
 // Página de anúncio: uma promessa, três provas, um botão. Sem menu, para não dispersar.
-export function AdPage({ a, seal, title, em, lead, visual, points, proofTitle, proof, closing }: {
-  a: Access; seal: string; title: string; em: string; lead: string; visual: React.ReactNode;
+export function AdPage({ a, source, seal, title, em, lead, visual, points, proofTitle, proof, closing }: {
+  a: Access; source: string; seal: string; title: string; em: string; lead: string; visual: React.ReactNode;
   points: [string, string, string][]; proofTitle: string; proof: [string, string][]; closing: string;
 }) {
   return (
@@ -96,7 +97,7 @@ export function AdPage({ a, seal, title, em, lead, visual, points, proofTitle, p
             <span className="seal lime">{seal}</span>
             <h1>{title} <em>{em}</em></h1>
             <p className="lp-lead">{lead}</p>
-            <Cta a={a} big />
+            <Cta a={a} big source={source} />
           </div>
           {visual}
         </section>
@@ -114,7 +115,7 @@ export function AdPage({ a, seal, title, em, lead, visual, points, proofTitle, p
         </section>
         <section className="lp-wrap lp-final">
           <h2><em>{closing}</em></h2>
-          <Cta a={a} big />
+          <Cta a={a} big source={source} id="email-fim" />
         </section>
       </main>
       <Foot />

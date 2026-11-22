@@ -181,7 +181,8 @@ on("GET", "admin/overview", async (ctx) => {
     sql`select i.id, i.email, i.created_at, i.expires_at, i.used_at, i.revoked_at, u.email as used_by_email from invites i left join users u on u.id = i.used_by order by i.created_at desc limit 100`,
     sql`select u.id, u.email, u.name, u.created_at, u.plan, u.plan_expires_at, u.plan_source, u.email_verified_at, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
   ]);
-  return json({ invites, users, emailReset: emailEnabled() });
+  const waitlist = await sql`select w.id, w.email, w.source, w.utm, w.created_at, w.invited_at, exists (select 1 from users u where u.email = w.email) as joined from waitlist w order by w.created_at desc limit 300`;
+  return json({ invites, users, waitlist, emailReset: emailEnabled() });
 });
 on("PATCH", "admin/users/:id/plan", async (ctx) => {
   await requireAdmin(ctx.user);
@@ -212,6 +213,33 @@ on("POST", "admin/invites", async (ctx) => {
   const token = newToken();
   const [row] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${email}, ${ctx.user.id}, now() + ${days + " days"}::interval) returning id, email, expires_at`;
   return json({ invite: row, token }, 201);
+});
+// Lista de espera (páginas públicas). Resposta idêntica para e-mail novo ou repetido, para não revelar quem já pediu.
+on("POST", "waitlist", async (ctx) => {
+  await rateLimit("waitlist:" + ip(ctx.req), 8, 3600);
+  const b = await readJson(ctx.req);
+  if (v.str(b.website, 200)) return json({ ok: true }, 201); // isca: campo oculto preenchido por robô
+  const email = v.req(b.email, 200, "E-mail").toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "Confira o e-mail: parece incompleto.");
+  const utm: Record<string, string> = {};
+  for (const [k, val] of Object.entries((b.utm as Record<string, unknown>) || {})) if (/^utm_[a-z]+$/.test(k) && typeof val === "string" && Object.keys(utm).length < 6) utm[k] = val.slice(0, 120);
+  await sql`insert into waitlist (email, source, utm) values (${email}, ${v.str(b.source, 60) || null}, ${sql.json(utm as never)}) on conflict (email) do nothing`;
+  return json({ ok: true }, 201);
+}, { public: true });
+on("POST", "admin/waitlist/:id/invite", async (ctx) => {
+  await requireAdmin(ctx.user);
+  await rateLimit("invite-create:" + ctx.user.id, 30, 3600);
+  const [w] = await sql`select id, email from waitlist where id = ${v.uuid(ctx.params.id)}`;
+  if (!w) throw new ApiError(404, "Pedido não encontrado.");
+  const token = newToken();
+  const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${ctx.user.id}, now() + interval '7 days') returning id`;
+  await sql`update waitlist set invited_at = now(), invite_id = ${inv.id} where id = ${w.id}`;
+  return json({ token, email: w.email }, 201);
+});
+on("DELETE", "admin/waitlist/:id", async (ctx) => {
+  await requireAdmin(ctx.user);
+  await sql`delete from waitlist where id = ${v.uuid(ctx.params.id)}`;
+  return json({ ok: true });
 });
 on("POST", "admin/invites/:id/revoke", async (ctx) => {
   await requireAdmin(ctx.user);

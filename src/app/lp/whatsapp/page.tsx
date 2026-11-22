@@ -9,6 +9,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <AdPage
       a={a}
+      source="lp-whatsapp"
       seal="Para quem guarda links no WhatsApp"
       title="Pare de mandar links"
       em="para você mesmo."
