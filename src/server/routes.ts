@@ -17,6 +17,7 @@ import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
 import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
+import { registerOffice } from "./office";
 import { fold, normalizeUrl } from "@/lib/text";
 import { PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
 
@@ -1304,6 +1305,10 @@ on("DELETE", "items/:id/images/:imageId", async (ctx) => {
   await removeImage(ctx.user.id, v.uuid(ctx.params.id), v.uuid(ctx.params.imageId, "imageId"));
   return json({ ok: true });
 });
+
+// ---------------- Office (módulo administrativo; rotas em office.ts) ----------------
+
+registerOffice(on);
 
 // ---------------- Dispatcher ----------------
 

@@ -1,0 +1,399 @@
+import { test, expect, request as pwRequest, type APIRequestContext } from "@playwright/test";
+import { join } from "node:path";
+import postgres from "postgres";
+import { b32encode, stepAt, totpAt } from "../src/server/totp";
+
+// LinkBase Office — Fase 2 (fundação). Requer banco novo e ALLOW_SIGNUP=false.
+// Com DATABASE_URL no ambiente do teste, o teste 6 também tenta adulterar o registro direto no banco.
+const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
+const ADMIN = { name: "Renan", email: "renan@exemplo.com", password: "senha-forte-123" };
+const GUEST = { name: "Convidada", email: "convidada-office@exemplo.com", password: "senha-forte-123" };
+const SHOTS = join(__dirname, "screenshots");
+test.describe.configure({ mode: "serial" });
+
+let admin: APIRequestContext, guest: APIRequestContext, anon: APIRequestContext;
+let secret = "";
+let lastStep = 0;
+const ip = () => `10.2.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+const client = () => pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { origin: APP, "x-forwarded-for": ip() } });
+const codigo = async (r: { json: () => Promise<{ data?: { codigo?: string } }> }) => (await r.json()).data?.codigo;
+
+// Cada código vale uma vez: usa o menor passo ainda não usado dentro da tolerância (±1) e espera o próximo se preciso.
+async function freshCode() {
+  for (;;) {
+    const cur = stepAt();
+    const window = Date.now() % 30_000 > 26_000 ? [cur, cur + 1] : [cur - 1, cur, cur + 1];
+    const s = window.find((x) => x > lastStep);
+    if (s !== undefined) {
+      lastStep = s;
+      return totpAt(secret, s);
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+const task = async (data: Record<string, unknown>) => {
+  const r = await admin.post("/api/office/tasks", { data });
+  expect(r.status(), await r.text()).toBe(201);
+  return (await r.json()).task as { id: string; code: string; status: string; level: number };
+};
+const move = (id: string, to: string, extra: Record<string, unknown> = {}) => admin.post(`/api/office/tasks/${id}/transition`, { data: { to, ...extra } });
+const moveOk = async (id: string, to: string, extra: Record<string, unknown> = {}) => {
+  const r = await move(id, to, extra);
+  expect(r.status(), `${to}: ${await r.text()}`).toBe(200);
+};
+const evidence = (id: string, data: Record<string, unknown>) => admin.post(`/api/office/tasks/${id}/evidence`, { data });
+
+test.beforeAll(async () => {
+  admin = await client();
+  guest = await client();
+  anon = await client();
+  const st = await (await admin.get("/api/auth/status")).json();
+  const r = st.hasUsers ? await admin.post("/api/auth/login", { data: ADMIN }) : await admin.post("/api/auth/register", { data: ADMIN });
+  expect(r.ok(), await r.text()).toBeTruthy();
+  const inv = await (await admin.post("/api/admin/invites", { data: { days: 1 } })).json();
+  const g = await guest.post("/api/auth/register", { data: { ...GUEST, invite: inv.token } });
+  expect(g.status(), await g.text()).toBe(201);
+});
+
+test("1. acesso: sem sessão 401, conta comum 403, token da extensão 403, administrador sem segundo fator 403", async () => {
+  expect((await anon.get("/api/office/status")).status()).toBe(401);
+  expect((await anon.get("/api/office/overview")).status()).toBe(401);
+  for (const path of ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia"]) expect((await guest.get(`/api/office/${path}`)).status(), path).toBe(403);
+  expect((await guest.post("/api/office/tasks", { data: { department_id: "engenharia", title: "x" } })).status()).toBe(403);
+  expect((await guest.post("/api/office/mfa/setup", { data: { password: GUEST.password } })).status()).toBe(403);
+  expect((await guest.post("/api/office/mfa/verify", { data: { code: "000000" } })).status()).toBe(403);
+
+  // token da extensão (até do administrador) não alcança o Office
+  const tok = await (await admin.post("/api/ext/tokens", { data: { name: "Navegador" } })).json();
+  const ext = await pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { authorization: `Bearer ${tok.token}` } });
+  expect((await ext.get("/api/office/status")).status()).toBe(403);
+  expect((await ext.get("/api/office/overview")).status()).toBe(403);
+
+  // administrador com sessão válida, mas sem segundo fator
+  expect(await (await admin.get("/api/office/status")).json()).toMatchObject({ mfa: "ausente", elevated: false });
+  for (const path of ["overview", "tasks", "audit", "audit/verify"]) {
+    const r = await admin.get(`/api/office/${path}`);
+    expect(r.status(), path).toBe(403);
+    expect(await codigo(r)).toBe("MFA_NECESSARIA");
+  }
+  expect((await admin.post("/api/office/tasks", { data: { department_id: "engenharia", title: "x" } })).status()).toBe(403);
+});
+
+test("2. segundo fator: vetor da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, bloqueio", async () => {
+  // RFC 6238, apêndice B (SHA-1): segredo "12345678901234567890", T = 59 s → 94287082 (6 dígitos: 287082)
+  const rfc = b32encode(Buffer.from("12345678901234567890"));
+  expect(totpAt(rfc, 1)).toBe("287082");
+  expect(totpAt(rfc, Math.floor(1111111109 / 30))).toBe("081804");
+
+  expect((await admin.post("/api/office/mfa/setup", { data: { password: "senha-errada" } })).status()).toBe(403);
+  const s = await admin.post("/api/office/mfa/setup", { data: { password: ADMIN.password } });
+  expect(s.status(), await s.text()).toBe(200);
+  const body = await s.json();
+  secret = body.secret;
+  expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+  expect(body.uri).toContain("otpauth://totp/");
+  expect((await (await admin.get("/api/office/status")).json()).mfa).toBe("pendente");
+  expect((await admin.get("/api/office/overview")).status()).toBe(403); // chave gerada ainda não abre nada
+
+  const bad = await admin.post("/api/office/mfa/confirm", { data: { code: "000000" === totpAt(secret, stepAt()) ? "111111" : "000000" } });
+  expect(bad.status()).toBe(403);
+  expect(await codigo(bad)).toBe("MFA_CODIGO");
+
+  const code = await freshCode();
+  const ok = await admin.post("/api/office/mfa/confirm", { data: { code } });
+  expect(ok.status(), await ok.text()).toBe(200);
+  expect(await (await admin.get("/api/office/status")).json()).toMatchObject({ mfa: "ativa", elevated: true });
+  expect((await admin.get("/api/office/overview")).status()).toBe(200);
+
+  // o mesmo código não vale de novo
+  const replay = await admin.post("/api/office/mfa/verify", { data: { code } });
+  expect(replay.status()).toBe(403);
+  expect(await codigo(replay)).toBe("MFA_CODIGO");
+  expect((await admin.post("/api/office/mfa/setup", { data: { password: ADMIN.password } })).status()).toBe(409);
+
+  // outra sessão do mesmo administrador não herda a elevação
+  const other = await client();
+  expect((await other.post("/api/auth/login", { data: ADMIN })).ok()).toBeTruthy();
+  expect(await (await other.get("/api/office/status")).json()).toMatchObject({ mfa: "ativa", elevated: false });
+  expect((await other.get("/api/office/overview")).status()).toBe(403);
+
+  // bloquear encerra a elevação; entrar de novo pede código novo
+  expect((await admin.post("/api/office/lock")).ok()).toBeTruthy();
+  expect((await admin.get("/api/office/overview")).status()).toBe(403);
+  const back = await admin.post("/api/office/mfa/verify", { data: { code: await freshCode() } });
+  expect(back.status(), await back.text()).toBe(200);
+});
+
+test("3. começa vazio; máquina de estados; concluir exige evidência verificável", async () => {
+  const ov = await (await admin.get("/api/office/overview")).json();
+  expect(ov.departments).toHaveLength(12);
+  expect(ov.departments.every((d: { open: number }) => d.open === 0)).toBe(true);
+  expect(ov.totals).toEqual({});
+  for (const k of ["approvals", "validations", "blocked", "overdue", "failed"]) expect(ov.desk[k], k).toHaveLength(0);
+  expect((await (await admin.get("/api/office/tasks")).json()).tasks).toHaveLength(0);
+
+  expect((await admin.post("/api/office/tasks", { data: { title: "Sem sala" } })).status()).toBe(400);
+  expect((await admin.post("/api/office/tasks", { data: { department_id: "inexistente", title: "x" } })).status()).toBe(400);
+  expect((await admin.post("/api/office/tasks", { data: { department_id: "engenharia", title: "x", level: 4 } })).status()).toBe(400);
+
+  const t = await task({ department_id: "engenharia", title: "Registrar versão em produção", objective: "Saber o que está no ar", priority: "alta" });
+  expect(t).toMatchObject({ code: "LB-0001", status: "backlog", level: 1 });
+
+  // pular etapas é recusado
+  for (const to of ["concluida", "em_execucao", "autorizada", "em_validacao", "estado-que-nao-existe"]) {
+    const r = await move(t.id, to);
+    expect([400, 409], to).toContain(r.status());
+  }
+  expect(await codigo(await move(t.id, "concluida"))).toBe("TRANSICAO_INVALIDA");
+
+  await moveOk(t.id, "planejada");
+  await moveOk(t.id, "autorizada"); // nível 1: sem aprovação
+  // bloqueio exige motivo e só devolve ao estado anterior
+  expect((await move(t.id, "bloqueada")).status()).toBe(400);
+  await moveOk(t.id, "bloqueada", { note: "Aguardando acesso ao repositório" });
+  expect((await move(t.id, "em_execucao")).status()).toBe(409);
+  await moveOk(t.id, "autorizada");
+  await moveOk(t.id, "em_execucao");
+  await moveOk(t.id, "em_validacao");
+
+  // sem evidência não conclui; nota sozinha não comprova
+  let r = await move(t.id, "concluida");
+  expect(r.status()).toBe(409);
+  expect(await codigo(r)).toBe("EVIDENCIA_OBRIGATORIA");
+  expect((await evidence(t.id, { kind: "nota", ref: "Conferi no painel" })).status()).toBe(201);
+  expect(await codigo(await move(t.id, "concluida"))).toBe("EVIDENCIA_OBRIGATORIA");
+  expect((await evidence(t.id, { kind: "link", ref: "javascript:alert(1)" })).status()).toBe(400);
+  expect((await evidence(t.id, { kind: "link", ref: "sem-protocolo.com" })).status()).toBe(400);
+  expect((await evidence(t.id, { kind: "outro", ref: "x" })).status()).toBe(400);
+  expect((await evidence(t.id, { kind: "registro", ref: "commit cc45949" })).status()).toBe(201);
+  await moveOk(t.id, "concluida");
+
+  // encerrada: nada mais muda
+  for (const to of ["em_execucao", "backlog", "cancelada"]) expect((await move(t.id, to)).status(), to).toBe(409);
+  r = await admin.patch(`/api/office/tasks/${t.id}`, { data: { priority: "baixa" } });
+  expect(await codigo(r)).toBe("TAREFA_ENCERRADA");
+  expect(await codigo(await evidence(t.id, { kind: "registro", ref: "depois" }))).toBe("TAREFA_ENCERRADA");
+
+  const d = await (await admin.get(`/api/office/tasks/${t.id}`)).json();
+  expect(d.task.status).toBe("concluida");
+  expect(d.allowed).toEqual([]);
+  expect(d.evidence).toHaveLength(2);
+  expect(d.history.map((h: { action: string }) => h.action)).toEqual(expect.arrayContaining(["tarefa.criar", "tarefa.transicao", "tarefa.evidencia"]));
+
+  // falha e cancelamento exigem motivo
+  const f = await task({ department_id: "operacoes", title: "Verificar agendador" });
+  await moveOk(f.id, "planejada");
+  await moveOk(f.id, "autorizada");
+  await moveOk(f.id, "em_execucao");
+  expect(await codigo(await move(f.id, "falha"))).toBe("MOTIVO_OBRIGATORIO");
+  await moveOk(f.id, "falha", { note: "Sem credencial de leitura" });
+  expect((await (await admin.get("/api/office/overview")).json()).desk.failed).toHaveLength(1);
+  expect((await move(f.id, "cancelada")).status()).toBe(400);
+  await moveOk(f.id, "cancelada", { note: "Refeita na Fase 3" });
+});
+
+test("4. aprovação: nível 2 pede código novo, nível 3 pede código e confirmação; escopo trava depois de autorizado", async () => {
+  const t2 = await task({ department_id: "marketing", title: "Publicar página de campanha", level: 2 });
+  await moveOk(t2.id, "planejada");
+  let ov = await (await admin.get("/api/office/overview")).json();
+  expect(ov.desk.approvals.map((x: { code: string }) => x.code)).toContain(t2.code); // aparece na Mesa do CEO
+  expect(ov.departments.find((d: { id: string }) => d.id === "marketing").awaiting).toBe(1);
+
+  // sem código não autoriza: uma sessão aberta não basta
+  const no = await move(t2.id, "autorizada");
+  expect(no.status()).toBe(403);
+  expect(await codigo(no)).toBe("MFA_CODIGO");
+  expect((await (await admin.get(`/api/office/tasks/${t2.id}`)).json()).task.status).toBe("planejada");
+
+  // antes de autorizar, o escopo ainda muda
+  expect((await admin.patch(`/api/office/tasks/${t2.id}`, { data: { title: "Publicar página da campanha de abas" } })).status()).toBe(200);
+  await moveOk(t2.id, "autorizada", { code: await freshCode(), note: "Aprovado para a campanha de dezembro" });
+
+  // depois de autorizar: título, descrição, nível e departamento ficam travados; prioridade e prazo não
+  for (const data of [{ title: "Outra coisa" }, { description: "escopo maior" }, { level: 1 }, { department_id: "vendas" }]) {
+    const r = await admin.patch(`/api/office/tasks/${t2.id}`, { data });
+    expect(r.status(), JSON.stringify(data)).toBe(409);
+    expect(await codigo(r)).toBe("ESCOPO_TRAVADO");
+  }
+  expect((await admin.patch(`/api/office/tasks/${t2.id}`, { data: { priority: "critica", due_at: "2020-01-01T12:00:00.000Z" } })).status()).toBe(200);
+  ov = await (await admin.get("/api/office/overview")).json();
+  expect(ov.desk.overdue.map((x: { code: string }) => x.code)).toContain(t2.code);
+  const h2 = (await (await admin.get(`/api/office/tasks/${t2.id}`)).json()).history as { action: string; detail: Record<string, unknown> }[];
+  expect(h2.find((h) => h.action === "tarefa.autorizar")?.detail).toMatchObject({ de: "planejada", para: "autorizada", nivel: 2, segundo_fator: true });
+
+  // rejeição exige motivo e fica registrada
+  const t3 = await task({ department_id: "vendas", title: "Mudar preço do Pro", level: 2 });
+  await moveOk(t3.id, "planejada");
+  expect(await codigo(await move(t3.id, "backlog"))).toBe("MOTIVO_OBRIGATORIO");
+  await moveOk(t3.id, "backlog", { note: "Sem dados de conversão ainda" });
+  const h3 = (await (await admin.get(`/api/office/tasks/${t3.id}`)).json()).history as { action: string }[];
+  expect(h3.map((h) => h.action)).toContain("tarefa.rejeitar");
+
+  // nível 3: sem confirmação nem chega a gastar o código
+  const t4 = await task({ department_id: "engenharia", title: "Deploy em produção da Fase 2", level: 3 });
+  await moveOk(t4.id, "planejada");
+  const c = await move(t4.id, "autorizada", { code: "000000" });
+  expect(c.status()).toBe(400);
+  expect(await codigo(c)).toBe("CONFIRMACAO_OBRIGATORIA");
+  expect((await move(t4.id, "autorizada", { confirm: t4.code })).status()).toBe(403); // confirmação sem código
+  await moveOk(t4.id, "autorizada", { confirm: t4.code, code: await freshCode() });
+});
+
+test("5. dependências entre departamentos e mudança de responsável", async () => {
+  const a = await task({ department_id: "produto", title: "Analisar viabilidade" });
+  const b = await task({ department_id: "engenharia", title: "Estimar esforço" });
+  expect((await admin.post(`/api/office/tasks/${b.id}/deps`, { data: { depends_on: a.code } })).status()).toBe(201);
+  expect((await admin.post(`/api/office/tasks/${b.id}/deps`, { data: { depends_on: b.code } })).status()).toBe(400);
+  expect((await admin.post(`/api/office/tasks/${b.id}/deps`, { data: { depends_on: "LB-9999" } })).status()).toBe(404);
+  const cyc = await admin.post(`/api/office/tasks/${a.id}/deps`, { data: { depends_on: b.code } });
+  expect(cyc.status()).toBe(409);
+  expect(await codigo(cyc)).toBe("CICLO");
+
+  await moveOk(b.id, "planejada");
+  await moveOk(b.id, "autorizada");
+  const blocked = await move(b.id, "em_execucao");
+  expect(blocked.status()).toBe(409);
+  expect(await codigo(blocked)).toBe("DEPENDENCIA_ABERTA");
+  // depois de autorizada, a dependência não pode ser removida para furar a ordem
+  expect((await admin.delete(`/api/office/tasks/${b.id}/deps/${a.id}`)).status()).toBe(409);
+
+  // responsabilidade muda de sala com registro próprio
+  expect((await admin.patch(`/api/office/tasks/${a.id}`, { data: { department_id: "dados" } })).status()).toBe(200);
+  const da = await (await admin.get(`/api/office/tasks/${a.id}`)).json();
+  expect(da.task.department_id).toBe("dados");
+  expect(da.history.find((h: { action: string }) => h.action === "tarefa.responsavel").detail).toEqual({ de: "produto", para: "dados" });
+  expect(da.dependents.map((x: { code: string }) => x.code)).toEqual([b.code]);
+
+  for (const to of ["planejada", "autorizada", "em_execucao", "em_validacao"]) await moveOk(a.id, to);
+  expect((await evidence(a.id, { kind: "link", ref: "https://linkbaseapp.netlify.app/privacidade" })).status()).toBe(201);
+  await moveOk(a.id, "concluida");
+  await moveOk(b.id, "em_execucao");
+  expect((await (await admin.get("/api/office/departments/engenharia")).json()).tasks.map((x: { code: string }) => x.code)).toContain(b.code);
+  expect((await (await admin.get("/api/office/tasks?status=em_execucao&dept=engenharia")).json()).tasks.map((x: { code: string }) => x.code)).toEqual([b.code]);
+});
+
+test("6. trilha de auditoria: íntegra, sem segredo, e o banco recusa alteração e exclusão", async () => {
+  const log = await (await admin.get("/api/office/audit?limit=200")).json();
+  expect(log.total).toBeGreaterThan(30);
+  expect(log.rows).toHaveLength(log.total);
+  const actions = new Set(log.rows.map((r: { action: string }) => r.action));
+  for (const a of ["mfa.configurar", "mfa.ativar", "mfa.codigo", "office.entrar", "office.bloquear", "tarefa.criar", "tarefa.autorizar", "tarefa.rejeitar", "tarefa.responsavel", "tarefa.dependencia", "tarefa.evidencia"]) expect(actions.has(a), a).toBe(true);
+  expect(log.rows.filter((r: { action: string; result: string }) => r.action === "mfa.codigo").every((r: { result: string }) => r.result === "negado")).toBe(true);
+  expect(JSON.stringify(log)).not.toContain(secret);
+
+  const v1 = await (await admin.get("/api/office/audit/verify")).json();
+  expect(v1).toEqual({ ok: true, checked: log.total, broken_at: null });
+
+  if (!process.env.DATABASE_URL) return console.warn("office.spec 6: sem DATABASE_URL, a adulteração direta no banco não foi testada");
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  try {
+    await expect(sql`update office.audit_log set result = 'ok' where action = 'mfa.codigo'`).rejects.toThrow(/somente de inserção/);
+    await expect(sql`delete from office.audit_log where id = (select min(id) from office.audit_log)`).rejects.toThrow(/somente de inserção/);
+    await expect(sql`truncate office.audit_log`).rejects.toThrow(/somente de inserção/);
+    await expect(sql`delete from office.task_evidence`).rejects.toThrow(/somente de inserção/);
+    // se alguém desligar a proteção e adulterar, a verificação aponta o registro
+    const [row] = await sql`select id from office.audit_log where action = 'tarefa.rejeitar' limit 1`;
+    await sql.begin(async (tx) => {
+      await tx`alter table office.audit_log disable trigger audit_append_only`;
+      await tx`update office.audit_log set action = 'tarefa.autorizar' where id = ${row.id}`;
+      await tx`alter table office.audit_log enable trigger audit_append_only`;
+    });
+    expect(await (await admin.get("/api/office/audit/verify")).json()).toMatchObject({ ok: false, broken_at: Number(row.id) });
+    await sql.begin(async (tx) => {
+      await tx`alter table office.audit_log disable trigger audit_append_only`;
+      await tx`update office.audit_log set action = 'tarefa.rejeitar' where id = ${row.id}`;
+      await tx`alter table office.audit_log enable trigger audit_append_only`;
+    });
+    expect((await (await admin.get("/api/office/audit/verify")).json()).ok).toBe(true);
+    // o segredo do segundo fator fica cifrado no banco
+    const [m] = await sql`select secret_enc from office.mfa`;
+    expect(m.secret_enc).toMatch(/^v1\./);
+    expect(m.secret_enc).not.toContain(secret);
+  } finally {
+    await sql.end();
+  }
+});
+
+test("7. interface: portaria, salas, tarefa e largura em celular e computador", async ({ browser }) => {
+  // sem sessão: vai para o login
+  const out = await browser.newContext();
+  const po = await out.newPage();
+  await po.goto(`${APP}/office`);
+  await expect(po).toHaveURL(/\/login\?next=%2Foffice/);
+  await out.close();
+
+  // conta comum: área restrita
+  const gc = await browser.newContext();
+  expect((await gc.request.post(`${APP}/api/auth/login`, { data: GUEST, headers: { origin: APP } })).ok()).toBeTruthy();
+  const pg = await gc.newPage();
+  await pg.goto(`${APP}/office`);
+  await expect(pg.getByText("Área restrita ao administrador do LinkBase.")).toBeVisible();
+  await gc.close();
+
+  // administrador: portaria pede o código; depois abre a Recepção
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  expect((await ctx.request.post(`${APP}/api/auth/login`, { data: ADMIN, headers: { origin: APP } })).ok()).toBeTruthy();
+  const page = await ctx.newPage();
+  await page.goto(`${APP}/office`);
+  await expect(page.getByRole("heading", { name: "Confirme que é você" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrar no Office" })).toBeDisabled();
+  await page.locator("#office-code").fill(await freshCode());
+  await page.getByRole("button", { name: "Entrar no Office" }).click();
+  await expect(page.getByRole("heading", { name: "Recepção" })).toBeVisible();
+  await expect(page.locator(".of-org .node")).toHaveCount(12);
+  await expect(page.getByText("Sessão do Office expira em")).toBeVisible();
+  await page.screenshot({ path: join(SHOTS, "office-01-recepcao.png"), fullPage: true });
+
+  await page.locator('.side a[href="#diretoria"]').click();
+  await expect(page.getByRole("heading", { name: "Mesa do CEO" })).toBeVisible();
+  await page.screenshot({ path: join(SHOTS, "office-02-mesa-do-ceo.png"), fullPage: true });
+
+  await page.locator('.side a[href="#salas"]').click();
+  await expect(page.locator(".of-room")).toHaveCount(12);
+  await page.locator('.of-room[href="#sala-engenharia"]').click();
+  await expect(page.getByRole("heading", { name: "Desenvolvimento & Engenharia" })).toBeVisible();
+  await expect(page.getByText("Execução não disponível")).toBeVisible();
+  await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
+
+  // criar tarefa pela sala, planejar e ver no Centro de Operações
+  await page.getByRole("button", { name: "Nova tarefa" }).click();
+  await page.locator("#office-new-title").fill("Tarefa criada pela interface");
+  await page.getByRole("button", { name: "Criar no backlog" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByText("Tarefa criada pela interface")).toBeVisible();
+  await dlg.getByRole("button", { name: "Planejar" }).click();
+  await dlg.getByRole("button", { name: "Confirmar" }).click();
+  await expect(dlg.getByRole("button", { name: "Autorizar (nível 1)" })).toBeVisible();
+  await page.screenshot({ path: join(SHOTS, "office-04-tarefa.png") });
+  await page.keyboard.press("Escape");
+  await page.locator('.side a[href="#operacoes"]').click();
+  await expect(page.getByRole("heading", { name: "Centro de Operações" })).toBeVisible();
+  await expect(page.locator(".of-task", { hasText: "Tarefa criada pela interface" })).toBeVisible();
+  await page.locator('.side a[href="#arquivo"]').click();
+  await page.getByRole("button", { name: "Verificar integridade" }).click();
+  await expect(page.getByText(/Íntegro · \d+ registros/)).toBeVisible();
+  await page.screenshot({ path: join(SHOTS, "office-05-arquivo.png"), fullPage: true });
+
+  // sem rolagem horizontal em 6 larguras × 5 salas; no celular a navegação é a barra inferior
+  for (const [w, h] of [[375, 812], [390, 844], [800, 1280], [1366, 768], [1920, 1080], [2560, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const v of ["recepcao", "diretoria", "salas", "operacoes", "arquivo"]) {
+      await page.goto(`${APP}/office#${v}`);
+      await expect(page.locator(".content h1")).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${w}px ${v}`).toBeLessThanOrEqual(1);
+    }
+    if (w < 768) {
+      await expect(page.locator(".tabbar")).toBeVisible();
+      await expect(page.locator(".side")).toBeHidden();
+      await expect(page.locator(".tabbar a")).toHaveCount(5);
+    } else await expect(page.locator(".side")).toBeVisible();
+    if (w === 390) await page.screenshot({ path: join(SHOTS, "office-06-celular.png"), fullPage: true });
+  }
+
+  // bloquear volta para a portaria
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.getByRole("button", { name: "Bloquear" }).click();
+  await expect(page.getByRole("heading", { name: "Confirme que é você" })).toBeVisible();
+  await ctx.close();
+});

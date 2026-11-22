@@ -82,3 +82,8 @@ A página `/privacidade` é pública e precisa conter a seção da extensão (o 
 Também em `tests/access.spec.ts`: exclusão de conta (exige senha e confirmação, bloqueia o administrador, apaga tudo e encerra a sessão) e página `/privacidade` pública.
 
 Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolados por conta, Ollama/URL local só para o administrador, URL base livre ignorada em provedores oficiais.
+
+
+## LinkBase Office (`tests/office.spec.ts`)
+
+Requer banco novo e `ALLOW_SIGNUP=false`. 7 fluxos: acesso (sem sessão 401, conta comum 403, token da extensão 403, administrador sem segundo fator 403); segundo fator (vetores da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, bloqueio); início vazio e máquina de estados com evidência obrigatória para concluir; aprovação de nível 2 e 3 e escopo travado depois de autorizado; dependências (ciclo recusado, ordem respeitada) e mudança de responsável; trilha de auditoria íntegra, sem segredo, com o banco recusando alteração e exclusão; interface em 6 larguras sem rolagem horizontal. Detalhes: `docs/OFFICE.md`.

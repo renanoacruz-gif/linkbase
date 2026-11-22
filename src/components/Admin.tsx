@@ -75,6 +75,10 @@ export function Admin() {
   };
   return (
     <>
+      <div className="setting" style={{ flexWrap: "wrap" }}>
+        <div className="txt"><b>LinkBase Office</b><span>Escritório administrativo: departamentos, tarefas, decisões e registro de atividades. Pede segundo fator.</span></div>
+        <a className="btn" href="/office">Abrir o Office</a>
+      </div>
       <div className="notice" style={{ marginBottom: 8 }}><Icon name="info" /><div>O cadastro é só por convite. Você vê apenas quem tem conta e quantos itens cada um guardou — nunca o conteúdo das bibliotecas.{data.emailReset ? " O e-mail “Esqueci minha senha” está ativo." : " O e-mail “Esqueci minha senha” não está configurado: gere o link de nova senha abaixo."}</div></div>
       <div className="setting" style={{ flexWrap: "wrap" }}>
         <div className="txt"><b>Convidar alguém</b><span>E-mail é opcional; informado, só ele poderá usar o convite.</span></div>
