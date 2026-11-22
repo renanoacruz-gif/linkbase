@@ -1218,6 +1218,7 @@ function isSecure(ctx: Ctx) {
 }
 
 export async function dispatch(req: Request, path: string[], defer: (fn: () => Promise<unknown>) => void): Promise<Response> {
+  let expired = false; // sessão por cookie ausente ou vencida (não confundir com outros 401, como senha incorreta)
   try {
     await ensureMigrated();
     const url = new URL(req.url);
@@ -1236,6 +1237,7 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
       if (!r.parts.every((p, i) => (p.startsWith(":") ? ((params[p.slice(1)] = decodeURIComponent(path[i])), true) : p === path[i]))) continue;
       if (bearer && !r.token && !r.public) throw new ApiError(403, "Este token só pode salvar e consultar páginas.");
       const user = bearer ? await userFromApiToken(bearer) : await userFromToken(cookie(req, SESSION_COOKIE));
+      if (!r.public && !user) expired = !bearer;
       if (!r.public && !user) throw new ApiError(401, bearer ? "Extensão desconectada. Conecte de novo em Configurações." : "Sessão expirada. Entre novamente.");
       const need = r.scope || "captura";
       if (bearer && user && need !== "any" && !user.scopes?.includes(need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
@@ -1244,6 +1246,8 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
     }
     throw new ApiError(404, "Rota não encontrada.");
   } catch (e) {
+    // Sessão vencida: apaga o cookie, para o visitante voltar a ver a página de apresentação.
+    if (e instanceof ApiError && expired && cookie(req, SESSION_COOKIE)) return json({ error: e.message, data: e.data }, 401, { "set-cookie": clearCookie });
     if (e instanceof ApiError) return json({ error: e.message, data: e.data }, e.status);
     console.error("[api]", e);
     return json({ error: "Erro interno. Tente novamente." }, 500);

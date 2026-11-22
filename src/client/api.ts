@@ -43,7 +43,7 @@ export async function api<T = Record<string, unknown>>(path: string, opts: { met
   }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (res.status === 401 && !path.startsWith("auth/")) {
-    if (typeof location !== "undefined" && !location.pathname.startsWith("/login")) location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+    if (typeof location !== "undefined" && !location.pathname.startsWith("/login")) location.href = location.pathname === "/" ? "/" : `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   }
   if (!res.ok) throw new HttpError(res.status, data?.error || `Erro ${res.status}`, data?.data);
   return data as T;

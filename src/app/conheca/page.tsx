@@ -1,17 +1,10 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-import { Icon, Logo } from "@/components/icons";
+import { Icon } from "@/components/icons";
+import { accessOf, Cta, Ficha, Foot, meta, Top, type SP } from "./shared";
 import "./landing.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.APP_URL || "https://linkbaseapp.netlify.app"),
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", locale: "pt_BR", siteName: "LinkBase", url: "/", ...{ title: "LinkBase — Meu conhecimento, organizado.", description: "Guarde links, guias, repositórios e prompts em fichas claras e reencontre quando precisar.", images: [{ url: "/icons/og.png", width: 1200, height: 630 }] } },
-  twitter: { card: "summary_large_image", title: "LinkBase — Meu conhecimento, organizado.", images: ["/icons/og.png"] },
-  title: "LinkBase — Meu conhecimento, organizado.",
-  description: "Biblioteca pessoal para guardar, entender e reencontrar links, guias, repositórios, prompts e documentos. No computador, no celular e direto do navegador.",
-};
-export const dynamic = "force-dynamic"; // o botão de cadastro depende de ALLOW_SIGNUP em tempo de execução
+export const metadata = meta("LinkBase — Meu conhecimento, organizado.", "Guarde links, guias, repositórios e prompts em fichas claras e reencontre quando precisar. No computador, no celular e direto do navegador.", "/conheca");
+export const dynamic = "force-dynamic"; // botões dependem de ALLOW_SIGNUP e da sessão em tempo de execução
 
 const STEPS: [string, string, string][] = [
   ["Salve de onde estiver", "Extensão do Chrome e do Edge, compartilhar do celular, mensagens coladas do WhatsApp ou importação de favoritos, CSV e PDF.", "plus"],
@@ -38,30 +31,12 @@ const TRUST: [string, string][] = [
 const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "Extensão, painel lateral e fila offline", "10 capturas completas por mês", "Exportação e backup", "IA com a sua chave"];
 const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "5 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
 
-export default function LandingPage() {
-  const open = process.env.ALLOW_SIGNUP === "true";
-  const Cta = ({ big = false }: { big?: boolean }) => (
-    <div className="lp-cta">
-      {open ? <Link className={`btn primary ${big ? "lp-big" : ""}`} href="/login?criar=1">Criar conta grátis <Icon name="arrowRight" /></Link> : null}
-      <Link className={`btn ${open ? "" : "primary"} ${big ? "lp-big" : ""}`} href="/login">{open ? "Já tenho conta" : <>Entrar <Icon name="arrowRight" /></>}</Link>
-      {!open ? <span className="lp-note">Acesso por convite nesta fase. Recebeu um link de convite? Abra-o para criar sua conta.</span> : null}
-    </div>
-  );
+export default async function LandingPage({ searchParams }: { searchParams: SP }) {
+  const a = await accessOf(searchParams);
   return (
     <div className="lp">
       <a className="lp-skip" href="#conteudo">Pular para o conteúdo</a>
-      <header className="lp-top">
-        <div className="lp-wrap lp-top-in">
-          <Link href="/" className="lp-brand" aria-label="LinkBase"><Logo size={28} /><span>LinkBase</span></Link>
-          <nav className="lp-nav" aria-label="Seções">
-            <a href="#como-funciona">Como funciona</a>
-            <a href="#recursos">Recursos</a>
-            <a href="#privacidade">Privacidade</a>
-            <a href="#planos">Planos</a>
-          </nav>
-          <Link className="btn sm" href="/login">Entrar</Link>
-        </div>
-      </header>
+      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"]]} />
 
       <main id="conteudo">
         <section className="lp-wrap lp-hero">
@@ -69,27 +44,9 @@ export default function LandingPage() {
             <span className="seal lime">Biblioteca pessoal de links</span>
             <h1>Tudo o que você salva, <em>encontrado quando precisa.</em></h1>
             <p className="lp-lead">O LinkBase guarda links, guias, repositórios, prompts e documentos e transforma cada um em uma ficha clara: o que é, para que serve e como usar. No computador, no celular e direto do navegador.</p>
-            <Cta big />
+            <Cta a={a} big />
           </div>
-          <figure className="lp-card-stack" aria-label="Exemplo de ficha do LinkBase">
-            <div className="lp-ghost g2" aria-hidden />
-            <div className="lp-ghost g1" aria-hidden />
-            <div className="lp-ficha">
-              <div className="lp-ficha-h">
-                <span className="callno">DV·0042</span>
-                <span className="seal good">Disponível</span>
-                <span className="seal">Gratuito</span>
-              </div>
-              <div className="lp-ficha-t"><Icon name="github" /><b>mozilla/readability</b></div>
-              <dl>
-                <dt>O que é</dt><dd>Biblioteca de código aberto que extrai o texto principal de uma página.</dd>
-                <dt>Para que serve</dt><dd>Criar modo de leitura, resumos e arquivos limpos de artigos.</dd>
-                <dt>Como usar</dt><dd>Instale pelo npm e passe o documento da página para a biblioteca.</dd>
-              </dl>
-              <div className="lp-ficha-f"><span className="chip">Desenvolvimento</span><span className="chip">Repositório</span><span className="chip">JavaScript</span></div>
-            </div>
-            <figcaption>Exemplo de ficha</figcaption>
-          </figure>
+          <Ficha />
         </section>
 
         <section className="lp-wrap lp-sec" id="como-funciona">
@@ -144,16 +101,11 @@ export default function LandingPage() {
 
         <section className="lp-wrap lp-final">
           <h2><em>Meu conhecimento, organizado.</em></h2>
-          <Cta big />
+          <Cta a={a} big />
         </section>
       </main>
 
-      <footer className="lp-foot">
-        <div className="lp-wrap lp-foot-in">
-          <span className="lp-brand"><Logo size={22} /><span>LinkBase</span></span>
-          <nav aria-label="Rodapé"><Link href="/privacidade">Termos e Privacidade</Link><Link href="/login">Entrar</Link></nav>
-        </div>
-      </footer>
+      <Foot />
     </div>
   );
 }

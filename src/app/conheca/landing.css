@@ -68,3 +68,10 @@
 .lp :is(section[id]) { scroll-margin-top: 72px }
 @media (prefers-reduced-motion: no-preference) { html:has(.lp) { scroll-behavior: smooth } }
 .lp-final .lp-cta { flex-direction: column }
+.lp-chat { display: grid; gap: 10px; min-width: 0 }
+.lp-bubbles { display: grid; gap: 6px; justify-items: end }
+.lp-bubbles span { max-width: 100%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--forest) 55%, var(--surface)); color: var(--ink); font-size: 13.5px; overflow-wrap: anywhere; border: 1px solid var(--hair) }
+:root[data-theme=light] .lp-bubbles span { background: color-mix(in srgb, var(--forest) 14%, var(--surface)) }
+.lp-arrow { text-align: center; color: var(--muted); font-size: 18px; line-height: 1 }
+.lp-trust svg { color: var(--hl) }
+#privacidade .lp-trust svg { color: var(--muted) }
