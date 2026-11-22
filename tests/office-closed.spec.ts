@@ -51,7 +51,7 @@ test("2. as migrações do Office são separadas: se falharem, o Office fica ind
     // corrigida a causa, a execução seguinte do agendador aplica as migrações do Office e abre o primeiro ciclo
     await sql`drop schema office cascade`;
     expect((await cron()).status()).toBe(200);
-    expect((await names()).filter((n) => n.includes("office"))).toEqual(["010_office.sql", "011_office_agents.sql", "012_office_orchestration.sql", "013_office_reports.sql"]);
+    expect((await names()).filter((n) => n.includes("office"))).toEqual(["010_office.sql", "011_office_agents.sql", "012_office_orchestration.sql", "013_office_reports.sql", "014_office_centers.sql"]);
     expect((await sql`select count(*)::int as n from office.departments`)[0].n).toBe(12);
     expect((await sql`select status from office.cycles`)[0].status).toBe("completo");
   } finally {

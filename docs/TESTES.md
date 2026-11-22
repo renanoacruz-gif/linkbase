@@ -86,7 +86,7 @@ Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolado
 
 ## LinkBase Office (`tests/office.spec.ts`, `tests/office-github.spec.ts`, `tests/office-closed.spec.ts`)
 
-17 fluxos em três execuções com ambientes diferentes (tabela em `docs/OFFICE.md` → Testes).
+18 fluxos em três execuções com ambientes diferentes (tabela em `docs/OFFICE.md` → Testes).
 
 - **Blindagem:** sem login, com outra conta (mesmo administradora do app), com token da extensão ou com cabeçalho `Authorization`, a API responde o mesmo 404 de uma rota inexistente e a página `/office` responde 404; escrita sem `Origin` é recusada; sem `OWNER_EMAIL` o Office não existe; tentativa de outra conta fica registrada e vira alerta.
 - **Segundo fator:** vetores da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, uma sessão por vez, bloqueio depois de 5 códigos errados (nem o código certo entra).
@@ -96,5 +96,6 @@ Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolado
 - **Orquestração:** disparo simultâneo gera um ciclo e nenhuma coleta repetida, tentativas com espera, etapa interrompida retomada, permissão conferida na execução, achados que abrem e fecham sozinhos, encadeamento.
 - **Prestação de contas:** começa vazia; nada é gerado antes de fechar o intervalo; três disparos simultâneos geram uma reunião com 12 relatórios; completo, parcial e sem dados declarados; conteúdo só de registros (receita sem fonte não vira número); relatório não autoriza tarefa; execução manual sem duplicata e comparando com o ciclo anterior; falha na geração registrada e reprocessada; retenção; início e intervalo configuráveis.
 - **Inteligência:** as doze perguntas respondem com resumo, origem em todo fato e motivo em toda lacuna; números batem com o banco; receita sem fonte não vira número; pergunta digitada casa por palavra-chave e não responde sem correspondência; agente sem ferramenta declara que não fornece dados; perguntar não grava, não coleta e não autoriza; tendência só com três coletas em pelo menos um dia.
+- **Centros:** lançamento real sem evidência ou com data futura recusado; real, estimativa e hipótese separados na DRE e no caixa; anular exige motivo e o banco recusa editar ou apagar; registro sem descrição nem valor; item de roadmap só conclui com evidência ou tarefa concluída; atestado de segurança recusa endereço, IP e identificador de falha, é só de inserção, e postura crítica ou revisão vencida viram alerta que se resolve com atestado novo.
 - **Isolamento:** migração do Office com falha não derruba o app nem o agendador; corrigida a causa, a execução seguinte aplica.
-- **Interface:** 6 larguras × 7 telas sem rolagem horizontal.
+- **Interface:** 6 larguras × 10 telas sem rolagem horizontal.

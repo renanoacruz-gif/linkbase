@@ -170,6 +170,10 @@ async function currentFindings(): Promise<Finding[]> {
   if (h?.parado) out.push({ fingerprint: "agendador.parado", kind: "agendador.parado", severity: "critico", department_id: "operacoes", title: "O agendador não executa há mais de dois intervalos", detail: `Última execução: ${day(h.last_at)}.` });
   const [acc] = await sql`select count(*)::int as n, max(at) as ultima from office.audit_log where action = 'acesso.negado' and at > now() - ${STALE_HOURS + " hours"}::interval`;
   if (acc.n > 0) out.push({ fingerprint: "acesso.negado", kind: "acesso.negado", severity: "critico", department_id: "seguranca", title: `Outra conta tentou abrir o Office (${acc.n} ${acc.n === 1 ? "registro" : "registros"} em ${STALE_HOURS} h)`, detail: `Última tentativa: ${day(acc.ultima)}. Veja o Arquivo Corporativo.` });
+  // Segurança: só o que o CEO atestou. Postura crítica e atestado vencido (30 dias ou data de revisão passada) viram alerta, sem detalhe técnico.
+  const [att] = await sql`select posture, created_at, created_at < now() - interval '30 days' as velho, next_review_on < (now() at time zone 'America/Sao_Paulo')::date as revisar from office.attestations order by created_at desc limit 1`;
+  if (att?.posture === "critica") out.push({ fingerprint: "seguranca.postura", kind: "seguranca.postura", severity: "critico", department_id: "seguranca", title: "Postura de segurança atestada como crítica", detail: `Atestado de ${day(att.created_at)}. Veja o Centro de Segurança.` });
+  if (att && (att.velho || att.revisar)) out.push({ fingerprint: "seguranca.atestado", kind: "seguranca.atestado", severity: "atencao", department_id: "seguranca", title: "O atestado de segurança está vencido", detail: `Último atestado: ${day(att.created_at)}.` });
   // Consistência entre métricas do retrato mais recente.
   const m = Object.fromEntries((await latestMetrics(sql`m.key in ${sql(["contas", "contas_ativas_3d", "contas_cobradas", "fila_erros", "fila_espera_min", "versao", "gh_ultimo_commit"])}`)).map((x) => [x.key, x]));
   const num = (k: string) => (m[k]?.value ?? null) as number | null;

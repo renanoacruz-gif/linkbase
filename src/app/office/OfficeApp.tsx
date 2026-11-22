@@ -33,19 +33,23 @@ const ACTION: Record<string, string> = {
   "mfa.configurar": "Segundo fator: configuração iniciada", "mfa.ativar": "Segundo fator ativado", "mfa.codigo": "Código do segundo fator recusado", "office.entrar": "Entrada no Office", "office.bloquear": "Office bloqueado", "coleta.executar": "Coleta de dados",
   "ciclo.abrir": "Ciclo aberto", "ciclo.concluir": "Ciclo concluído", "reuniao.abrir": "Prestação de contas aberta", "reuniao.consolidar": "Prestação de contas consolidada", "relatorio.gerar": "Relatório gerado",
   "reuniao.configurar": "Ciclo de prestação de contas reconfigurado", "reuniao.nota": "Encaminhamento registrado", "acesso.negado": "Outra conta tentou abrir o Office", "achado.abrir": "Cobrança do orquestrador", "achado.resolver": "Achado resolvido", "tarefa.liberada": "Liberada: dependência concluída",
+  "financeiro.lancar": "Lançamento financeiro", "financeiro.anular": "Lançamento anulado", "roadmap.criar": "Item de roadmap criado", "roadmap.atualizar": "Roadmap atualizado", "seguranca.atestar": "Status de segurança atestado",
 };
-const VIEWS = [
+const VIEWS: { id: string; label: string; long: string; icon: string; group?: string }[] = [
   { id: "recepcao", label: "Recepção", long: "Recepção", icon: "home" },
   { id: "diretoria", label: "Diretoria", long: "Sala da Diretoria", icon: "star" },
   { id: "inteligencia", label: "Inteligência", long: "Inteligência", icon: "sparkles" },
   { id: "reunioes", label: "Reuniões", long: "Sala de Reuniões", icon: "clock" },
   { id: "salas", label: "Salas", long: "Departamentos", icon: "grid" },
   { id: "operacoes", label: "Operações", long: "Centro de Operações", icon: "list" },
+  { id: "financeiro", label: "Financeiro", long: "Centro Financeiro", icon: "table", group: "Centros" },
+  { id: "roadmap", label: "Desenvolvimento", long: "Sala de Desenvolvimento", icon: "map" },
+  { id: "seguranca", label: "Segurança", long: "Centro de Segurança", icon: "lock" },
   { id: "arquivo", label: "Arquivo", long: "Arquivo Corporativo", icon: "folder" },
 ];
-// No celular a barra inferior tem cinco lugares: a Inteligência abre pela pergunta no topo da Recepção e o Arquivo fica no fim dela e da Sala de Reuniões.
-const TABS = VIEWS.filter((x) => x.id !== "arquivo" && x.id !== "inteligencia");
-const LATER = [["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
+// No celular a barra inferior tem cinco lugares. A Inteligência abre pela pergunta no topo da Recepção; os centros e o Arquivo, pelos atalhos no fim dela e pela sala do departamento.
+const TABS = VIEWS.filter((x) => ["recepcao", "diretoria", "reunioes", "salas", "operacoes"].includes(x.id));
+const CENTER: Record<string, [string, string]> = { financeiro: ["#financeiro", "Centro Financeiro"], engenharia: ["#roadmap", "Sala de Desenvolvimento"], seguranca: ["#seguranca", "Centro de Segurança"] };
 const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
 const overdue = (t: Task) => !!t.due_at && !["concluida", "cancelada"].includes(t.status) && new Date(t.due_at) < new Date();
 
@@ -100,6 +104,7 @@ function useHash() {
 
 const Seal = ({ tone, children }: { tone?: string; children: ReactNode }) => <span className={`seal ${tone || ""}`}>{children}</span>;
 
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function fmtVal(v: number | null, text: string | null, unit: string | null) {
   if (v === null || v === undefined) {
     if (!text) return "—";
@@ -109,6 +114,7 @@ function fmtVal(v: number | null, text: string | null, unit: string | null) {
   if (unit === "bytes" && v === 0) return "0 MB";
   if (unit === "bytes") return v >= 1024 ** 3 ? `${(v / 1024 ** 3).toFixed(2)} GB` : `${(v / 1024 ** 2).toFixed(1)} MB`;
   if (unit === "USD") return `US$ ${v.toFixed(2)}`;
+  if (unit === "BRL") return brl(v);
   return `${v.toLocaleString("pt-BR")}${unit ? ` ${unit}` : ""}`;
 }
 const KIND: Record<string, string> = { estimativa: "Estimativa", hipotese: "Hipótese" };
@@ -276,13 +282,14 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
         <a className="brand" href="#recepcao"><span className="mark"><Logo size={28} /></span><span>LinkBase<small>Office</small></span></a>
         <nav className="nav" aria-label="Salas do escritório">
           {VIEWS.map((x) => (
-            <a key={x.id} href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}>
-              <Icon name={x.icon} /><span className="txt">{x.long}</span>
-              {x.id === "diretoria" && ov && ov.desk.approvals.length + ov.desk.validations.length > 0 && <span className="count alert">{ov.desk.approvals.length + ov.desk.validations.length}</span>}
-            </a>
+            <span key={x.id} style={{ display: "contents" }}>
+              {x.group && <div className="nav-group">{x.group}</div>}
+              <a href={`#${x.id}`} aria-current={view === x.id ? "page" : undefined}>
+                <Icon name={x.icon} /><span className="txt">{x.long}</span>
+                {x.id === "diretoria" && ov && ov.desk.approvals.length + ov.desk.validations.length > 0 && <span className="count alert">{ov.desk.approvals.length + ov.desk.validations.length}</span>}
+              </a>
+            </span>
           ))}
-          <div className="nav-group later-h">Próximas fases</div>
-          {LATER.map(([label, phase]) => <div key={label} className="later"><span>{label}</span><Seal>{phase}</Seal></div>)}
         </nav>
         <div className="side-foot nav">
           <a href="/"><Icon name="chevronLeft" /><span className="txt">Voltar ao LinkBase</span></a>
@@ -299,6 +306,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
           {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
             : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} />
             : view === "inteligencia" ? <Intelligence ov={ov} {...ctx} />
+            : view === "financeiro" ? <Finance {...ctx} /> : view === "roadmap" ? <Roadmap {...ctx} /> : view === "seguranca" ? <Security ov={ov} {...ctx} />
             : view === "reunioes" ? (hash.startsWith("reuniao-") ? <Meeting id={hash.slice(8)} ov={ov} {...ctx} /> : <Meetings {...ctx} />) : <Archive rev={rev} />}
         </main>
       </div>
@@ -398,7 +406,9 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
         </div>
       </Sec>
       <Sec title="Atividade recente"><Timeline rows={ov.activity} empty="Nenhuma atividade registrada." /></Sec>
-      <a className="btn m-only" href="#arquivo"><Icon name="folder" /> Abrir o Arquivo Corporativo</a>
+      <nav className="of-short m-only" aria-label="Centros e arquivo">
+        {VIEWS.filter((x) => !TABS.includes(x) && x.id !== "inteligencia").map((x) => <a key={x.id} className="btn" href={`#${x.id}`}><Icon name={x.icon} /> {x.long}</a>)}
+      </nav>
     </div>
   );
 }
@@ -473,6 +483,7 @@ function Room({ id, rev, mutated, openTask, newTask }: { id: string } & Ctx) {
           <p className="sub">{d.mission}</p>
         </div>
         <div className="actions">
+          {CENTER[d.id] && <a className="btn" href={CENTER[d.id][0]}><Icon name="external" /> {CENTER[d.id][1]}</a>}
           {live && <button className="btn" disabled={col.busy} onClick={() => col.run(d.id)}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button>}
           <button className="btn primary" onClick={() => newTask(d.id)}><Icon name="plus" /> Nova tarefa</button>
         </div>
@@ -973,6 +984,283 @@ function Intelligence({ ov, rev, openTask }: { ov: Overview } & Ctx) {
       </Sec>
       <div className="row-gap"><a className="btn" href="#reunioes"><Icon name="clock" /> Histórico de relatórios</a><a className="btn" href="#arquivo"><Icon name="folder" /> Arquivo Corporativo</a></div>
     </div>
+  );
+}
+
+// ---------- 2ª onda: Centro Financeiro, Sala de Desenvolvimento e Centro de Segurança ----------
+type Entry = { id: string; kind: "receita" | "despesa"; nature: "real" | "estimativa" | "hipotese"; category: string; description: string; amount: number; occurred_on: string; recurring: boolean; evidence: string | null; voided_at: string | null; void_reason: string | null };
+type FinData = { month: string; current: string; categories: Record<"receita" | "despesa", string[]>; entries: Entry[]; months: { month: string; kind: string; nature: string; total: number }[]; dre: { kind: string; category: string; nature: string; total: number; n: number }[]; cash: { month: string; receita: number; despesa: number; acumulado: number }[] };
+const NATURE: Record<string, [string, string]> = { real: ["Real", "good"], estimativa: ["Estimativa", "warn"], hipotese: ["Hipótese", ""] };
+const monthName = (m: string) => fmtDate(`${m}-15T12:00:00Z`, { month: "short", year: "numeric" });
+const dayOnly = (d: string) => fmtDate(`${d}T12:00:00Z`, { day: "2-digit", month: "short", year: "numeric" });
+const Scroll = ({ children }: { children: ReactNode }) => <div className="panel" style={{ padding: 0, overflowX: "auto" }}>{children}</div>;
+const money = (v: number) => (v ? brl(v) : "—");
+
+function Finance({ rev, mutated }: Ctx) {
+  const [month, setMonth] = useState("");
+  const data = useLoad<FinData>(`office/finance${month ? `?month=${month}` : ""}`, rev);
+  const [adding, setAdding] = useState(false);
+  const [voiding, setVoiding] = useState<Entry | null>(null);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const active = data.entries.filter((e) => !e.voided_at);
+  const sum = (kind: string, nature: string, cat?: string) => data.dre.filter((r) => r.kind === kind && r.nature === nature && (!cat || r.category === cat)).reduce((a, r) => a + r.total, 0);
+  const cats = (kind: string) => [...new Set(data.dre.filter((r) => r.kind === kind).map((r) => r.category))];
+  const recurring = active.filter((e) => e.recurring && e.kind === "despesa" && e.nature === "real" && e.occurred_on.startsWith(data.month)).reduce((a, e) => a + e.amount, 0);
+  const months = [...new Set(data.months.map((r) => r.month))];
+  const at = (m: string, kind: string, nature: string) => data.months.find((r) => r.month === m && r.kind === kind && r.nature === nature)?.total ?? 0;
+  const hasReal = active.some((e) => e.nature === "real");
+  const NAT = ["real", "estimativa", "hipotese"];
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div><h1>Centro Financeiro</h1><p className="sub">Receitas, despesas e previsões lançadas por você. Valor real exige evidência; estimativa e hipótese ficam marcadas e nunca entram no resultado. O Office não projeta sozinho.</p></div>
+        <div className="actions">
+          <input id="office-fin-month" className="input" type="month" style={{ width: 170 }} value={data.month} onChange={(e) => setMonth(e.target.value)} aria-label="Mês de referência" />
+          <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" /> Novo lançamento</button>
+        </div>
+      </div>
+      {!active.length ? <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> Nenhum lançamento registrado. Sem integração de cobrança, receita e despesa só existem aqui quando você lança.</span></div> : (
+        <>
+          <div className="of-kpis" data-month={data.month}>
+            <div className="of-kpi"><b>{hasReal ? brl(sum("receita", "real")) : "—"}</b>Receita real · {monthName(data.month)}</div>
+            <div className="of-kpi"><b>{hasReal ? brl(sum("despesa", "real")) : "—"}</b>Despesa real</div>
+            <div className={`of-kpi${sum("receita", "real") - sum("despesa", "real") < 0 ? " bad" : ""}`}><b>{hasReal ? brl(sum("receita", "real") - sum("despesa", "real")) : "—"}</b>Resultado real</div>
+            <div className="of-kpi"><b>{hasReal ? brl(recurring) : "—"}</b>Despesas recorrentes</div>
+          </div>
+          <Sec title={`DRE simplificada · ${monthName(data.month)}`}>
+            {data.dre.length ? <Scroll><table className="of-table of-money">
+              <thead><tr><th>Conta</th><th>Real</th><th>Estimativa</th><th>Hipótese</th></tr></thead>
+              <tbody>
+                {(["receita", "despesa"] as const).map((k) => [
+                  <tr key={k} className="total"><td>{k === "receita" ? "Receitas" : "Despesas"}</td>{NAT.map((nt) => <td key={nt}>{money(sum(k, nt))}</td>)}</tr>,
+                  ...cats(k).map((c) => <tr key={k + c}><td className="sub">{c}</td>{NAT.map((nt) => <td key={nt}>{money(sum(k, nt, c))}</td>)}</tr>),
+                ])}
+                <tr className="total"><td>Resultado</td>{NAT.map((nt) => <td key={nt}>{sum("receita", nt) || sum("despesa", nt) ? brl(sum("receita", nt) - sum("despesa", nt)) : "—"}</td>)}</tr>
+              </tbody>
+            </table></Scroll> : <None>Nenhum lançamento em {monthName(data.month)}.</None>}
+          </Sec>
+          <Sec title="Fluxo de caixa" n={data.cash.length}>
+            {data.cash.length ? <Scroll><table className="of-table of-money">
+              <thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Saldo do mês</th><th>Acumulado</th></tr></thead>
+              <tbody>{data.cash.map((c) => <tr key={c.month}><td>{monthName(c.month)}</td><td>{money(c.receita)}</td><td>{money(c.despesa)}</td><td>{brl(c.receita - c.despesa)}</td><td>{brl(c.acumulado)}</td></tr>)}</tbody>
+            </table></Scroll> : <None>Sem valores reais lançados.</None>}
+            <small className="of-needs" style={{ marginTop: 8 }}>Só valores reais, até hoje. O acumulado soma os lançamentos desde o primeiro; não é saldo bancário.</small>
+          </Sec>
+          <Sec title="Previsto e realizado">
+            <Scroll><table className="of-table of-money">
+              <thead><tr><th>Mês</th><th>Receita real</th><th>Receita prevista</th><th>Despesa real</th><th>Despesa prevista</th><th>Despesa em hipótese</th></tr></thead>
+              <tbody>{months.map((m) => <tr key={m}><td>{monthName(m)}{m === data.current && <> <Seal tone="lime">Atual</Seal></>}</td><td>{money(at(m, "receita", "real"))}</td><td>{money(at(m, "receita", "estimativa"))}</td><td>{money(at(m, "despesa", "real"))}</td><td>{money(at(m, "despesa", "estimativa"))}</td><td>{money(at(m, "despesa", "hipotese"))}</td></tr>)}</tbody>
+            </table></Scroll>
+            <small className="of-needs" style={{ marginTop: 8 }}>Meses futuros mostram só o que você lançou como estimativa ou hipótese.</small>
+          </Sec>
+        </>
+      )}
+      <Sec title="Lançamentos" n={data.entries.length}>
+        {data.entries.length ? <div className="panel">{data.entries.map((e) => (
+          <div key={e.id} className="of-ind of-entry" style={e.voided_at ? { opacity: .55 } : undefined}>
+            <span>{e.description}<small className="of-needs">{dayOnly(e.occurred_on)} · {e.category}{e.evidence ? ` · ${e.evidence}` : ""}{e.voided_at ? ` · anulado: ${e.void_reason}` : ""}</small></span>
+            {e.recurring && <Seal>Recorrente</Seal>}
+            <Seal tone={e.voided_at ? "" : NATURE[e.nature][1]}>{e.voided_at ? "Anulado" : NATURE[e.nature][0]}</Seal>
+            <b className="num">{e.kind === "despesa" ? "− " : "+ "}{brl(e.amount)}</b>
+            {!e.voided_at && <button className="btn ghost sm" onClick={() => setVoiding(e)} aria-label={`Anular ${e.description}`}>Anular</button>}
+          </div>
+        ))}</div> : <None>Nenhum lançamento.</None>}
+      </Sec>
+      {adding && <NewEntry categories={data.categories} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); mutated(); }} />}
+      {voiding && <Reason title="Anular lançamento" label="Motivo da anulação" action="Anular" hint={`${voiding.description} · ${brl(voiding.amount)}. O lançamento continua visível como anulado; para corrigir, lance de novo.`} onClose={() => setVoiding(null)}
+        onConfirm={(reason) => call(`office/finance/${voiding.id}/void`, { body: { reason } }).then(() => { toast("Lançamento anulado."); setVoiding(null); mutated(); })} />}
+    </div>
+  );
+}
+
+function Reason({ title, label, action, hint, onClose, onConfirm }: { title: string; label: string; action: string; hint: string; onClose: () => void; onConfirm: (text: string) => Promise<unknown> }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = () => { setBusy(true); onConfirm(text.trim()).catch(fail).finally(() => setBusy(false)); };
+  return (
+    <Dialog title={title} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Desistir</button><button className="btn primary" disabled={busy || text.trim().length < 3} onClick={go}>{action}</button></>}>
+      <div className="stack"><p className="muted" style={{ margin: 0, fontSize: 14 }}>{hint}</p><label className="field"><span>{label}</span><input id="office-reason" className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} /></label></div>
+    </Dialog>
+  );
+}
+
+function NewEntry({ categories, onClose, onSaved }: { categories: FinData["categories"]; onClose: () => void; onSaved: () => void }) {
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const [f, setF] = useState({ kind: "despesa" as "receita" | "despesa", nature: "real", category: "", description: "", amount: "", occurred_on: today, evidence: "", recurring: false });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const save = () => { setBusy(true); call("office/finance", { body: f }).then(() => { toast("Lançamento registrado."); onSaved(); }, fail).finally(() => setBusy(false)); };
+  const ok = f.category && f.description.trim() && f.amount.trim() && f.occurred_on && (f.nature !== "real" || f.evidence.trim());
+  return (
+    <Dialog title="Novo lançamento" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !ok} onClick={save}>Registrar</button></>}>
+      <div className="stack">
+        <div className="form-grid">
+          <label className="field"><span>Tipo</span><select id="office-fin-kind" className="select" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "receita" | "despesa", category: "" })}><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
+          <label className="field"><span>Natureza</span><select id="office-fin-nature" className="select" value={f.nature} onChange={set("nature")}><option value="real">Real (aconteceu, com evidência)</option><option value="estimativa">Estimativa (previsto)</option><option value="hipotese">Hipótese (cenário)</option></select></label>
+          <label className="field"><span>Categoria</span><select id="office-fin-category" className="select" value={f.category} onChange={set("category")}><option value="">Escolha</option>{categories[f.kind].map((c) => <option key={c}>{c}</option>)}</select></label>
+        </div>
+        <label className="field"><span>Descrição</span><input id="office-fin-desc" className="input" value={f.description} onChange={set("description")} maxLength={200} /></label>
+        <div className="form-grid">
+          <label className="field"><span>Valor em reais</span><input id="office-fin-amount" className="input" inputMode="decimal" placeholder="1234,56" value={f.amount} onChange={set("amount")} /></label>
+          <label className="field"><span>Data</span><input id="office-fin-date" className="input" type="date" value={f.occurred_on} onChange={set("occurred_on")} /></label>
+        </div>
+        <label className="field"><span>Evidência{f.nature === "real" ? " (obrigatória para valor real)" : " (opcional)"}</span><input id="office-fin-evidence" className="input" value={f.evidence} onChange={set("evidence")} maxLength={300} placeholder="Número da nota, fatura ou comprovante" /></label>
+        <label className="row-gap" style={{ fontSize: 14 }}><input id="office-fin-recurring" type="checkbox" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} /> Recorrente (repete todo mês)</label>
+      </div>
+    </Dialog>
+  );
+}
+
+type RmItem = { id: string; kind: "funcionalidade" | "melhoria" | "bug" | "divida"; title: string; description: string | null; status: "planejada" | "em_desenvolvimento" | "concluida" | "existente" | "descartada"; target_on: string | null; task_id: string | null; task_code: string | null; task_status: St | null; evidence: string | null; updated_at: string; concluded_at: string | null };
+const RM_KIND: Record<string, [string, string]> = { funcionalidade: ["Funcionalidade", "lime"], melhoria: ["Melhoria", ""], bug: ["Bug", "bad"], divida: ["Dívida técnica", "warn"] };
+const RM_COLS: [RmItem["status"], string][] = [["planejada", "Planejadas"], ["em_desenvolvimento", "Em desenvolvimento"], ["concluida", "Concluídas"], ["existente", "Existentes"]];
+const RM_STATUS: Record<string, string> = { planejada: "Planejada", em_desenvolvimento: "Em desenvolvimento", concluida: "Concluída", existente: "Existente", descartada: "Descartada" };
+
+function Roadmap({ rev, mutated, openTask }: Ctx) {
+  const data = useLoad<{ items: RmItem[]; releases: { commit: string; built_at: string }[] }>("office/roadmap", rev);
+  const [kind, setKind] = useState("todos");
+  const [edit, setEdit] = useState<RmItem | "novo" | null>(null);
+  if (!data) return <div className="skeleton" style={{ height: 120 }} />;
+  const items = data.items.filter((i) => kind === "todos" || i.kind === kind);
+  const dropped = items.filter((i) => i.status === "descartada");
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div><h1>Sala de Desenvolvimento</h1><p className="sub">Roadmap do produto: o que existe, o que está planejado, o que está em desenvolvimento e o que foi concluído. Bugs e dívida técnica entram no mesmo quadro. Os itens são registrados por você.</p></div>
+        <div className="actions"><a className="btn" href="#sala-engenharia"><Icon name="grid" /> Sala de Engenharia</a><button className="btn primary" onClick={() => setEdit("novo")}><Icon name="plus" /> Novo item</button></div>
+      </div>
+      <div style={{ overflowX: "auto" }}><Seg label="Tipo de item" value={kind} onChange={setKind} options={[{ value: "todos", label: "Tudo" }, { value: "funcionalidade", label: "Funcionalidades" }, { value: "melhoria", label: "Melhorias" }, { value: "bug", label: "Bugs" }, { value: "divida", label: "Dívida técnica" }]} /></div>
+      {!data.items.length ? <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> O roadmap começa vazio. Registre o que já existe no produto e o que está planejado; nada é preenchido automaticamente.</span></div> : (
+        <div className="of-board">
+          {RM_COLS.map(([st, label]) => {
+            const col = items.filter((i) => i.status === st);
+            return (
+              <section key={st} className="of-col" data-col={st}>
+                <div className="of-sec"><h2>{label}</h2><span className="count">{col.length}</span></div>
+                {col.length ? col.map((i) => (
+                  <button key={i.id} className="of-card" onClick={() => setEdit(i)}>
+                    <span className="row-gap"><Seal tone={RM_KIND[i.kind][1]}>{RM_KIND[i.kind][0]}</Seal>{i.task_code && <Seal>{i.task_code}</Seal>}</span>
+                    <b>{i.title}</b>
+                    <small>{i.status === "concluida" && i.concluded_at ? `Concluída em ${fmtDate(i.concluded_at)} · ${i.evidence}` : i.target_on ? `Previsão: ${dayOnly(i.target_on)}` : "Sem previsão"}</small>
+                  </button>
+                )) : <None>Nenhum item.</None>}
+              </section>
+            );
+          })}
+        </div>
+      )}
+      {dropped.length > 0 && <Sec title="Descartados" n={dropped.length}><div className="panel">{dropped.map((i) => <div key={i.id} className="of-ind"><span>{i.title}</span><button className="btn ghost sm" onClick={() => setEdit(i)}>Abrir</button></div>)}</div></Sec>}
+      <Sec title="Publicações registradas" n={data.releases.length}>
+        {data.releases.length ? <div className="panel">{data.releases.map((r) => <div key={r.commit + r.built_at} className="of-ind"><span>Commit {r.commit.slice(0, 7)}<small className="of-needs">Construído em {fmtDate(r.built_at, WHEN)} · registrado pelo próprio servidor</small></span><Seal tone="good">Produção</Seal></div>)}</div>
+          : <None>Nenhuma publicação registrada ainda. O servidor registra o build em execução a cada coleta.</None>}
+      </Sec>
+      {edit && <RoadmapDialog item={edit === "novo" ? null : edit} openTask={openTask} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); mutated(); }} />}
+    </div>
+  );
+}
+
+function RoadmapDialog({ item, openTask, onClose, onSaved }: { item: RmItem | null; openTask: (id: string) => void; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({ kind: item?.kind ?? "funcionalidade", title: item?.title ?? "", description: item?.description ?? "", status: item?.status ?? "planejada", target_on: item?.target_on ?? "", task_code: item?.task_code ?? "", evidence: item?.evidence ?? "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const save = () => {
+    setBusy(true);
+    const body = item ? { title: f.title, description: f.description, status: f.status, target_on: f.target_on || null, task_code: f.task_code, evidence: f.evidence } : { kind: f.kind, title: f.title, description: f.description, status: f.status, target_on: f.target_on || null, task_code: f.task_code };
+    call(item ? `office/roadmap/${item.id}` : "office/roadmap", { method: item ? "PATCH" : "POST", body }).then(() => { toast(item ? "Item atualizado." : "Item registrado."); onSaved(); }, fail).finally(() => setBusy(false));
+  };
+  const states = item ? Object.keys(RM_STATUS) : ["planejada", "em_desenvolvimento", "existente"];
+  return (
+    <Dialog title={item ? "Item do roadmap" : "Novo item do roadmap"} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !f.title.trim()} onClick={save}>{item ? "Salvar" : "Registrar"}</button></>}>
+      <div className="stack">
+        <label className="field"><span>Título</span><input id="office-rm-title" className="input" value={f.title} onChange={set("title")} maxLength={200} /></label>
+        <div className="form-grid">
+          {!item && <label className="field"><span>Tipo</span><select id="office-rm-kind" className="select" value={f.kind} onChange={set("kind")}>{Object.entries(RM_KIND).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+          <label className="field"><span>Estado</span><select id="office-rm-status" className="select" value={f.status} onChange={set("status")}>{states.map((k) => <option key={k} value={k}>{RM_STATUS[k]}</option>)}</select></label>
+          <label className="field"><span>Previsão</span><input id="office-rm-target" className="input" type="date" value={f.target_on} onChange={set("target_on")} /></label>
+        </div>
+        <label className="field"><span>Descrição</span><textarea id="office-rm-desc" className="textarea" style={{ minHeight: 70 }} value={f.description} onChange={set("description")} maxLength={2000} /></label>
+        <label className="field"><span>Tarefa vinculada (código, opcional)</span><input id="office-rm-task" className="input" value={f.task_code} onChange={set("task_code")} placeholder="LB-0001" maxLength={20} /></label>
+        {item && f.status === "concluida" && <label className="field"><span>Evidência da conclusão</span><input id="office-rm-evidence" className="input" value={f.evidence} onChange={set("evidence")} maxLength={300} placeholder="Release, commit ou link. Dispensada se a tarefa vinculada estiver concluída." /></label>}
+        {item?.task_id && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => { onClose(); openTask(item.task_id!); }}><Icon name="external" /> Abrir {item.task_code}</button>}
+      </div>
+    </Dialog>
+  );
+}
+
+type Att = { id: string; posture: "adequada" | "atencao" | "critica"; summary: string; open_critical: number; open_high: number; open_other: number; last_audit_on: string | null; next_review_on: string | null; reference: string; created_at: string; expired: boolean };
+const POSTURE: Record<string, [string, string]> = { adequada: ["Adequada", "good"], atencao: ["Atenção", "warn"], critica: ["Crítica", "bad"] };
+
+function Security({ ov, rev, mutated, openTask, newTask }: { ov: Overview } & Ctx) {
+  const data = useLoad<{ current: Att | null; history: Att[]; activity: { label: string; entradas: number; recusados: number; negados: number }[] }>("office/security", rev);
+  const tasks = useLoad<{ tasks: Task[] }>("office/tasks?dept=seguranca", rev);
+  const [attesting, setAttesting] = useState(false);
+  if (!data || !tasks) return <div className="skeleton" style={{ height: 120 }} />;
+  const a = data.current;
+  const risks = ov.findings.filter((f) => f.department_id === "seguranca");
+  return (
+    <div className="stack-l">
+      <div className="page-head">
+        <div><h1>Centro de Segurança</h1><p className="sub">Postura atestada por você, riscos abertos e auditorias autorizadas. O Office não executa auditoria nem lê o registro isolado: mostra só o que você atesta e o que o próprio registro de atividades contém.</p></div>
+        <div className="actions"><button className="btn" onClick={() => newTask("seguranca")}><Icon name="plus" /> Nova tarefa de segurança</button><button className="btn primary" onClick={() => setAttesting(true)}><Icon name="check" /> Registrar atestado</button></div>
+      </div>
+      <div className="notice"><Icon name="lock" /><span><b>Auditoria ativa só depois da sua autorização.</b> Registre a auditoria como tarefa de nível 3 nesta sala: ela só anda com o seu código. A execução acontece fora do Office, no mecanismo isolado, e os detalhes técnicos ficam lá.</span></div>
+      <Sec title="Postura atestada">
+        {a ? (
+          <div className="panel stack" data-posture={a.posture}>
+            <header><Seal tone={POSTURE[a.posture][1]}>{POSTURE[a.posture][0]}</Seal>{a.expired && <Seal tone="warn">Atestado vencido</Seal>}<span className="muted" style={{ fontSize: 13 }}>Atestado em {fmtDate(a.created_at, WHEN)}</span></header>
+            <p className="of-lead" style={{ marginBottom: 0 }}>{a.summary}</p>
+            <div className="of-metrics">
+              <div className="of-metric"><span>Achados críticos abertos</span><b className="num">{a.open_critical}</b></div>
+              <div className="of-metric"><span>Achados altos abertos</span><b className="num">{a.open_high}</b></div>
+              <div className="of-metric"><span>Demais achados abertos</span><b className="num">{a.open_other}</b></div>
+              <div className="of-metric"><span>Último ciclo de auditoria</span><b className="num">{a.last_audit_on ? dayOnly(a.last_audit_on) : "—"}</b></div>
+              <div className="of-metric"><span>Próxima revisão</span><b className="num">{a.next_review_on ? dayOnly(a.next_review_on) : "—"}</b></div>
+            </div>
+            <small className="muted">Referência: {a.reference}. Números informados por você; o Office não confere com o registro isolado.</small>
+          </div>
+        ) : <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> Nenhum atestado registrado. O Office não avalia a segurança sozinho.</span></div>}
+      </Sec>
+      <Sec title="Acesso ao Office">
+        <Scroll><table className="of-table" style={{ minWidth: 520 }}>
+          <thead><tr><th>Período</th><th>Entradas</th><th>Códigos recusados</th><th>Tentativas de outras contas</th></tr></thead>
+          <tbody>{data.activity.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.entradas}</td><td>{r.recusados}</td><td>{r.negados}</td></tr>)}</tbody>
+        </table></Scroll>
+        <small className="of-needs" style={{ marginTop: 8 }}>Fonte: registro de atividades do próprio Office.</small>
+      </Sec>
+      <Sec title="Riscos abertos" n={risks.length}><FindingList findings={risks} openTask={openTask} /></Sec>
+      <Sec title="Auditorias e ações de segurança" n={tasks.tasks.length}><TaskList tasks={tasks.tasks} openTask={openTask} empty="Nenhuma tarefa de segurança registrada." /></Sec>
+      <Sec title="Histórico de atestados" n={data.history.length}>
+        {data.history.length ? <div className="panel">{data.history.map((h) => <div key={h.id} className="of-ind"><span>{h.summary}<small className="of-needs">{fmtDate(h.created_at, WHEN)} · críticos {h.open_critical} · altos {h.open_high} · demais {h.open_other} · {h.reference}</small></span><Seal tone={POSTURE[h.posture][1]}>{POSTURE[h.posture][0]}</Seal></div>)}</div> : <None>Nenhum atestado.</None>}
+      </Sec>
+      {attesting && <Attest onClose={() => setAttesting(false)} onSaved={() => { setAttesting(false); mutated(); }} />}
+    </div>
+  );
+}
+
+function Attest({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({ posture: "", summary: "", open_critical: "0", open_high: "0", open_other: "0", last_audit_on: "", next_review_on: "", reference: "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const num = (k: "open_critical" | "open_high" | "open_other") => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value.replace(/\D/g, "").slice(0, 4) });
+  const save = () => { setBusy(true); call("office/security/attestations", { body: { ...f, open_critical: Number(f.open_critical || 0), open_high: Number(f.open_high || 0), open_other: Number(f.open_other || 0) } }).then(() => { toast("Atestado registrado."); onSaved(); }, fail).finally(() => setBusy(false)); };
+  return (
+    <Dialog title="Registrar atestado de segurança" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !f.posture || !f.summary.trim() || !f.reference.trim()} onClick={save}>Atestar</button></>}>
+      <div className="stack">
+        <p className="muted" style={{ margin: 0, fontSize: 14 }}>O atestado é executivo e não pode ser alterado depois. Não inclua endereços, rotas nem identificadores de falha: o detalhe fica no registro isolado.</p>
+        <label className="field"><span>Postura</span><select id="office-att-posture" className="select" value={f.posture} onChange={set("posture")}><option value="">Escolha</option><option value="adequada">Adequada</option><option value="atencao">Atenção</option><option value="critica">Crítica</option></select></label>
+        <label className="field"><span>Resumo executivo (até 280 caracteres)</span><textarea id="office-att-summary" className="textarea" style={{ minHeight: 70 }} value={f.summary} onChange={set("summary")} maxLength={280} /></label>
+        <div className="form-grid">
+          <label className="field"><span>Críticos abertos</span><input id="office-att-critical" className="input" inputMode="numeric" value={f.open_critical} onChange={num("open_critical")} /></label>
+          <label className="field"><span>Altos abertos</span><input id="office-att-high" className="input" inputMode="numeric" value={f.open_high} onChange={num("open_high")} /></label>
+          <label className="field"><span>Demais abertos</span><input id="office-att-other" className="input" inputMode="numeric" value={f.open_other} onChange={num("open_other")} /></label>
+        </div>
+        <div className="form-grid">
+          <label className="field"><span>Último ciclo de auditoria</span><input id="office-att-last" className="input" type="date" value={f.last_audit_on} onChange={set("last_audit_on")} /></label>
+          <label className="field"><span>Próxima revisão</span><input id="office-att-next" className="input" type="date" value={f.next_review_on} onChange={set("next_review_on")} /></label>
+        </div>
+        <label className="field"><span>Referência no registro isolado</span><input id="office-att-ref" className="input" value={f.reference} onChange={set("reference")} maxLength={200} placeholder="Ex.: ciclo de novembro, entrada 12" /></label>
+      </div>
+    </Dialog>
   );
 }
 

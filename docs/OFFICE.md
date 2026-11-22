@@ -151,9 +151,35 @@ Tela `#inteligencia` (menu lateral; no celular, pela pergunta no topo da Recepç
 
 Redação por IA não foi implementada. Se um dia for ligada, exige chave e orçamento definidos pelo CEO e passa a ter custo por pergunta.
 
+## Centros (2ª onda)
+
+Migração `db/office/014_office_centers.sql` (só o schema `office`). Código em `src/server/office-centers.ts`. As três telas ficam no grupo "Centros" do menu lateral; no celular, nos atalhos do fim da Recepção e na sala do departamento. Tudo o que entra aqui é registrado por você: nenhum agente escreve nestes centros.
+
+**Centro Financeiro (`#financeiro`).** Lançamentos de receita e despesa com natureza obrigatória:
+
+| Natureza | Regra |
+|---|---|
+| Real | exige evidência (nota, fatura, comprovante); não aceita data futura; é a única que entra no resultado e no fluxo de caixa |
+| Estimativa | valor previsto; aparece em "Previsto e realizado" e na DRE, em coluna própria |
+| Hipótese | cenário; coluna própria, nunca somada ao real |
+
+- DRE simplificada do mês por categoria e natureza; fluxo de caixa só com valores reais até hoje (o acumulado soma os lançamentos, não é saldo bancário); previsto e realizado de 5 meses para trás a 6 para frente.
+- Lançamento não é editado nem apagado: anula-se com motivo e lança-se de novo. O banco recusa qualquer outra alteração (gatilho `ledger_guard`) e recusa valor real sem evidência (restrição de tabela).
+- O registro de atividades guarda tipo, natureza, categoria e mês; não guarda descrição nem valor.
+- A sala Financeiro passa a ter a ferramenta `office.financeiro` (receita, despesa, resultado e recorrentes do mês, resultado acumulado; previsão do mês marcada como estimativa). Sem lançamento real, a ferramenta não devolve número.
+- A Inteligência usa os lançamentos em "Quanto estamos gastando?" e "Onde podemos reduzir custos?" (maiores categorias de despesa real do mês).
+
+**Sala de Desenvolvimento (`#roadmap`).** Quadro com funcionalidades, melhorias, bugs e dívida técnica em quatro colunas: planejadas, em desenvolvimento, concluídas e existentes (mais descartadas). Item pode ser ligado a uma tarefa do Office pelo código. Concluir exige evidência (release, commit, link) ou tarefa ligada já concluída; o banco recusa item concluído sem evidência. Mostra também as publicações registradas pelo servidor. Ferramenta `office.roadmap` na sala de Engenharia: planejados, em desenvolvimento, concluídos em 30 dias e bugs abertos.
+
+**Centro de Segurança (`#seguranca`).** O Office não executa auditoria nem lê o registro isolado. Mostra:
+- **Postura atestada por você** (adequada, atenção, crítica), com resumo executivo, contagem de achados por criticidade, data do último ciclo, próxima revisão e referência ao registro isolado. Atestado é só de inserção. Texto com endereço, rota, IP ou identificador de falha é recusado (`DETALHE_TECNICO`).
+- **Acesso ao Office** em 72 horas e 30 dias, tirado do próprio registro de atividades.
+- **Riscos abertos** da sala e **auditorias e ações** registradas como tarefas. Auditoria ativa entra como tarefa de nível 3: só anda com o seu código, e a execução acontece fora do Office.
+- Postura crítica abre alerta crítico; atestado com mais de 30 dias ou com revisão vencida abre alerta de atenção. Novo atestado em dia fecha os dois.
+
 ## O que ainda não existe
 
-Redação das respostas por IA e projeções. Lançamentos financeiros, roadmap de desenvolvimento e status atestado da auditoria de segurança (2ª onda). O Office não envia aviso por e-mail nem push: achados e relatórios aparecem quando você abre o Office. Oportunidades e plano dependem das tarefas que você registra; nenhum agente propõe trabalho sozinho. O Office não consulta as contas da hospedagem nem do banco: fatura, limite do plano e saldo de créditos não aparecem.
+Redação das respostas por IA e projeções automáticas. O Office não envia aviso por e-mail nem push: achados e relatórios aparecem quando você abre o Office. Oportunidades e plano dependem das tarefas que você registra; nenhum agente propõe trabalho sozinho. O Office não consulta as contas da hospedagem nem do banco: fatura, limite do plano e saldo de créditos não aparecem. Salas sem ferramenta: Marketing, Vendas, Produto, Atendimento e Dados.
 
 ## Blindagem e acesso
 
@@ -210,7 +236,7 @@ Cada linha guarda data, autor, ação, alvo, resultado, evidência e o hash da l
 
 | Arquivo | Fluxos | Ambiente do servidor |
 |---|---|---|
-| `tests/office.spec.ts` | 11 | banco novo, `ALLOW_SIGNUP=false`, `OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"`, `CRON_SECRET`, sem `OFFICE_GITHUB_*` |
+| `tests/office.spec.ts` | 12 | banco novo, `ALLOW_SIGNUP=false`, `OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"`, `CRON_SECRET`, sem `OFFICE_GITHUB_*` |
 | `tests/office-github.spec.ts` | 4 | banco novo, `OWNER_EMAIL=renan@exemplo.com`, fixtures no ar, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh` |
 | `tests/office-closed.spec.ts` | 2 | banco novo, **sem** `OWNER_EMAIL`, `CRON_SECRET` |
 

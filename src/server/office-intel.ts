@@ -22,6 +22,7 @@ const LABEL: Record<string, string> = {
   fila_erros: "Itens com erro na fila", fila_espera_min: "Espera do item mais antigo da fila", fila_concluidos_3d: "Itens processados em 3 dias", banco_bytes: "Tamanho do banco", arquivos_bytes: "Arquivos enviados",
   cron_min: "Minutos desde a última execução do agendador", deploys_mes: "Deploys de produção no mês", creditos_deploy_mes: "Créditos de deploy no mês", ia_custo_mes: "Custo de IA no mês",
   coletas_falha_3d: "Coletas com falha em 3 dias", banco_latencia_ms: "Tempo de resposta do banco", migracao_ultima: "Última migração", migracao_quando: "Data da última migração",
+  receita_real_mes: "Receita real lançada no mês", despesa_real_mes: "Despesa real lançada no mês", resultado_real_mes: "Resultado do mês", despesa_recorrente_mes: "Despesas recorrentes do mês", bugs_abertos: "Bugs abertos no roadmap",
   gh_ultimo_commit: "Último commit no ramo principal", gh_ultimo_commit_em: "Data do último commit", gh_commits_3d: "Commits em 3 dias",
 };
 
@@ -60,10 +61,19 @@ async function kit() {
     return (x.value ?? null) as number | null;
   };
   const text = (key: string) => (metrics.get(key)?.text_value ?? null) as string | null;
+  const has = (key: string) => metrics.has(key);
+  // Lançamentos do Centro Financeiro: entram quando existe pelo menos um valor real; sem isso, a lacuna é declarada.
+  const ledger = () => {
+    if (!has("despesa_real_mes")) { d.unavailable.push({ what: "Receitas e despesas lançadas", why: "Nenhum lançamento real no Centro Financeiro.", kind: "sem_fonte" }); return null; }
+    const receita = m("receita_real_mes"), despesa = m("despesa_real_mes");
+    m("resultado_real_mes"); m("despesa_recorrente_mes");
+    if (has("despesa_prevista_mes")) m("despesa_prevista_mes");
+    return { receita: receita ?? 0, despesa: despesa ?? 0 };
+  };
   // Fonte não conectada: declara o que fica sem resposta.
   const gap = (integration: string, what: string) => { const i = integrationById(integration); if (i && !i.connected()) d.unavailable.push({ what, why: i.needs, kind: "nao_conectado" }); };
   const connected = (integration: string) => !!integrationById(integration)?.connected();
-  return { d, m, text, gap, connected };
+  return { d, m, text, gap, connected, has, ledger };
 }
 type Kit = Awaited<ReturnType<typeof kit>>;
 
@@ -86,8 +96,9 @@ const ACTION: Record<string, string> = {
 };
 
 const BUILDERS: Record<string, (k: Kit) => Promise<string>> = {
-  async hoje({ d, m, gap }) {
+  async hoje({ d, m, gap, has }) {
     const contas = m("contas"), ativas = m("contas_ativas_3d");
+    if (has("resultado_real_mes")) m("resultado_real_mes");
     m("lista_espera"); m("versao"); m("fila_pendentes"); m("fila_erros"); m("banco_bytes"); m("cron_min");
     const [t] = await sql`select count(*) filter (where ${OPEN()})::int as abertas, count(*) filter (where ${AWAITING()})::int as aguardando, count(*) filter (where ${OPEN()} and t.due_at < now())::int as atrasadas,
                             count(*) filter (where t.status = 'bloqueada')::int as bloqueadas from office.tasks t`;
@@ -96,7 +107,7 @@ const BUILDERS: Record<string, (k: Kit) => Promise<string>> = {
     d.facts.push({ label: "Tarefas abertas", value: t.abertas, source: SRC_TASKS, at: now }, { label: "Aguardando sua decisão", value: t.aguardando, source: SRC_TASKS, at: now, tone: t.aguardando ? "warn" : undefined },
       { label: "Tarefas atrasadas", value: t.atrasadas, source: SRC_TASKS, at: now, tone: t.atrasadas ? "bad" : undefined }, { label: "Tarefas bloqueadas", value: t.bloqueadas, source: SRC_TASKS, at: now, tone: t.bloqueadas ? "bad" : undefined },
       { label: "Alertas abertos", value: f.total, text: null, source: SRC_FIND, at: now, tone: f.criticos ? "bad" : f.total ? "warn" : undefined });
-    gap("cobranca", "Receita, MRR e churn"); gap("uso", "Uso do produto e visitas"); gap("disponibilidade", "Disponibilidade medida de fora"); gap("backup", "Backup do banco");
+    gap("cobranca", "Receita por cobrança integrada, MRR e churn"); gap("uso", "Uso do produto e visitas"); gap("disponibilidade", "Disponibilidade medida de fora"); gap("backup", "Backup do banco");
     return [contas !== null ? `${n(contas, "conta", "contas")}${ativas !== null ? `, ${ativas} com acesso em 3 dias` : ""}.` : "", `${n(t.abertas, "tarefa aberta", "tarefas abertas")}, ${t.aguardando} aguardando sua decisão, ${t.atrasadas} em atraso.`,
       f.total ? `${n(f.total, "alerta aberto", "alertas abertos")}${f.criticos ? ` (${n(f.criticos, "crítico", "críticos")})` : ""}.` : "Nenhum alerta aberto."].filter(Boolean).join(" ");
   },
@@ -146,26 +157,36 @@ const BUILDERS: Record<string, (k: Kit) => Promise<string>> = {
     return rows.length ? `${n(rows.length, "tarefa atrasada", "tarefas atrasadas")}. A mais antiga venceu em ${when(rows[0].due_at)}.` : "Nenhuma tarefa atrasada.";
   },
 
-  async gastos({ d, m, gap }) {
+  async gastos({ d, m, gap, ledger }) {
+    const l = ledger();
     const deploys = m("deploys_mes"), cred = m("creditos_deploy_mes"), banco = m("banco_bytes");
     m("arquivos_bytes"); m("ia_custo_mes");
-    d.unavailable.push({ what: "Valor das faturas e saldo de créditos dos fornecedores", why: "O Office não consulta as contas da hospedagem nem do banco: o token pessoal daria acesso total à conta. Confira no painel de uso de cada fornecedor.", kind: "sem_fonte" },
-      { what: "Despesas lançadas (domínio, ferramentas, anúncios)", why: "O Centro Financeiro ainda não existe (2ª onda).", kind: "sem_fonte" });
-    gap("cobranca", "Taxas de pagamento e receita");
-    return deploys === null && banco === null ? "O Office ainda não tem medida de consumo." : [deploys !== null ? `No mês: ${n(deploys, "deploy de produção registrado", "deploys de produção registrados")}${cred !== null ? ` (${cred} créditos, estimativa)` : ""}.` : "",
-      banco !== null ? `Banco com ${bytes(banco)}.` : "", "O Office mede consumo; não tem acesso ao valor das faturas."].filter(Boolean).join(" ");
+    d.unavailable.push({ what: "Valor das faturas e saldo de créditos dos fornecedores", why: "O Office não consulta as contas da hospedagem nem do banco: o token pessoal daria acesso total à conta. Confira no painel de uso de cada fornecedor.", kind: "sem_fonte" });
+    gap("cobranca", "Taxas de pagamento e receita por cobrança integrada");
+    d.links.push({ label: "Centro Financeiro", href: "#financeiro" });
+    const brl = (x: number) => x.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    return !l && deploys === null && banco === null ? "O Office ainda não tem lançamento nem medida de consumo." : [l ? `Despesa real lançada no mês: ${brl(l.despesa)}.` : "Nenhuma despesa real lançada no Centro Financeiro.",
+      deploys !== null ? `${n(deploys, "deploy de produção registrado", "deploys de produção registrados")} no mês${cred !== null ? ` (${cred} créditos, estimativa)` : ""}.` : "", banco !== null ? `Banco com ${bytes(banco)}.` : "",
+      "O Office não tem acesso ao valor das faturas dos fornecedores."].filter(Boolean).join(" ");
   },
 
-  async reduzir_custos({ d, m }) {
+  async reduzir_custos({ d, m, ledger }) {
+    const l = ledger();
     const deploys = m("deploys_mes"), cred = m("creditos_deploy_mes");
     m("banco_bytes"); m("arquivos_bytes"); m("ia_custo_mes");
     const items: string[] = [];
     if (deploys && deploys > 1) items.push(`Agrupar publicações: ${deploys} deploys de produção no mês${cred !== null ? ` consumiram cerca de ${cred} créditos (estimativa)` : ""}. Cada publicação consome créditos; juntar mudanças em menos publicações reduz o consumo.`);
-    if (items.length) d.lists.push({ title: "Reduções com evidência nos registros", items });
-    d.unavailable.push({ what: "Limite do plano e saldo de créditos", why: "O Office não consulta as contas dos fornecedores. Sem o limite, não dá para dizer quanto falta para o teto.", kind: "sem_fonte" },
-      { what: "Despesas por categoria", why: "O Centro Financeiro ainda não existe (2ª onda).", kind: "sem_fonte" });
-    return items.length ? `${n(items.length, "ponto de redução com evidência", "pontos de redução com evidência")}. O custo de IA é pago por cada conta, não pelo LinkBase.`
-      : d.facts.length ? "Os registros atuais não mostram desperdício mensurável. O custo de IA é pago por cada conta, não pelo LinkBase." : "O Office ainda não tem medida de consumo.";
+    if (l && l.despesa > 0) {
+      // maiores categorias de despesa real do mês: onde olhar primeiro. O Office aponta o tamanho, não decide o corte.
+      const top = await sql`select category, sum(amount_cents)::float8 / 100 as total from office.ledger where voided_at is null and kind = 'despesa' and nature = 'real'
+                            and occurred_on >= date_trunc('month', now() at time zone 'America/Sao_Paulo')::date and occurred_on < (date_trunc('month', now() at time zone 'America/Sao_Paulo') + interval '1 month')::date group by 1 order by 2 desc limit 3`;
+      for (const c of top) items.push(`Rever ${c.category}: ${(c.total as number).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} em despesas reais no mês (${Math.round(((c.total as number) / l.despesa) * 100)}% do total lançado).`);
+    }
+    if (items.length) d.lists.push({ title: "Onde olhar primeiro, com evidência nos registros", items });
+    d.unavailable.push({ what: "Limite do plano e saldo de créditos", why: "O Office não consulta as contas dos fornecedores. Sem o limite, não dá para dizer quanto falta para o teto.", kind: "sem_fonte" });
+    d.links.push({ label: "Centro Financeiro", href: "#financeiro" });
+    return items.length ? `${n(items.length, "ponto com evidência", "pontos com evidência")}. O custo de IA é pago por cada conta, não pelo LinkBase.`
+      : d.facts.length ? "Os registros atuais não mostram desperdício mensurável. O custo de IA é pago por cada conta, não pelo LinkBase." : "O Office ainda não tem lançamento nem medida de consumo.";
   },
 
   async crescimento({ d, m, gap }) {
@@ -179,8 +200,10 @@ const BUILDERS: Record<string, (k: Kit) => Promise<string>> = {
     return contas === null ? "O Office ainda não tem coleta de contas." : [`${n(contas, "conta", "contas")}`, novas !== null ? `${novas} novas em 30 dias` : "", ativas !== null ? `${ativas} com acesso em 3 dias` : "", espera !== null ? `${espera} na lista de espera` : ""].filter(Boolean).join(", ") + ".";
   },
 
-  async problemas({ d, m, gap }) {
+  async problemas({ d, m, gap, has }) {
     const erros = m("fila_erros");
+    const bugs = has("bugs_abertos") ? m("bugs_abertos") : null;
+    if (bugs) d.links.push({ label: "Roadmap de Desenvolvimento", href: "#roadmap" });
     m("fila_espera_min"); m("coletas_falha_3d"); m("banco_latencia_ms");
     const fs = (await openFindings()).filter((f) => ["fila", "coleta.falha", "relatorio.falha", "producao.atras", "agendador.parado", "inconsistencia", "coleta.negada"].includes(f.kind as string));
     for (const f of fs) d.facts.push(findingFact(f));
@@ -188,7 +211,7 @@ const BUILDERS: Record<string, (k: Kit) => Promise<string>> = {
     for (const t of failed) d.facts.push({ label: `${t.code} ${t.title}`, note: `${t.department} · Falha`, source: SRC_TASKS, at: iso(t.updated_at), at_label: "desde", task_id: t.id as string, tone: "bad" });
     d.unavailable.push({ what: "Erros por funcionalidade do aplicativo", why: "Não há monitor de erros conectado ao Office.", kind: "sem_fonte" });
     gap("suporte", "Relatos de usuários"); gap("disponibilidade", "Quedas e lentidão vistas de fora");
-    const total = fs.length + failed.length + (erros ? 1 : 0);
+    const total = fs.length + failed.length + (erros ? 1 : 0) + (bugs ?? 0);
     return total ? `${n(total, "problema registrado", "problemas registrados")} nas fontes conectadas.` : "Nenhum problema registrado nas fontes conectadas. Isso não cobre erros por funcionalidade: não há monitor de erros.";
   },
 
@@ -278,7 +301,7 @@ export async function askAgent(deptId: string): Promise<Answer | null> {
 }
 
 // Série de 30 dias por métrica. Tendência só com três coletas ou mais em pelo menos um dia de intervalo; abaixo disso, sem dados para avaliação.
-const TREND_KEYS = ["contas", "contas_ativas_3d", "lista_espera", "fila_pendentes", "fila_erros", "banco_bytes", "arquivos_bytes", "deploys_mes", "tarefas_abertas", "achados_abertos", "banco_latencia_ms", "ia_chamadas_mes"];
+const TREND_KEYS = ["contas", "contas_ativas_3d", "lista_espera", "fila_pendentes", "fila_erros", "banco_bytes", "arquivos_bytes", "deploys_mes", "tarefas_abertas", "achados_abertos", "banco_latencia_ms", "ia_chamadas_mes", "despesa_real_mes", "bugs_abertos"];
 export async function trends() {
   const rows = await sql`select m.key, max(m.label) as label, max(m.unit) as unit, max(m.source) as source, count(*)::int as n, min(m.collected_at) as first_at, max(m.collected_at) as last_at,
                            (array_agg(m.value::float8 order by m.id))[1] as first, (array_agg(m.value::float8 order by m.id desc))[1] as last, min(m.value)::float8 as min, max(m.value)::float8 as max,
