@@ -3,7 +3,8 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { b32encode, stepAt, totpAt } from "../src/server/totp";
 
-// LinkBase Office — Fase 2 (fundação). Requer banco novo e ALLOW_SIGNUP=false.
+// LinkBase Office — Fases 2 e 3. Requer banco novo, ALLOW_SIGNUP=false e nenhuma variável OFFICE_GITHUB_* (o GitHub conectado é testado em office-github.spec.ts).
+// Com CRON_SECRET igual ao do servidor, o teste 7 também verifica o batimento do agendador.
 // Com DATABASE_URL no ambiente do teste, o teste 6 também tenta adulterar o registro direto no banco.
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 const ADMIN = { name: "Renan", email: "renan@exemplo.com", password: "senha-forte-123" };
@@ -314,7 +315,94 @@ test("6. trilha de auditoria: íntegra, sem segredo, e o banco recusa alteraçã
   }
 });
 
-test("7. interface: portaria, salas, tarefa e largura em celular e computador", async ({ browser }) => {
+test("7. agentes: começam sem dados; coleta só de leitura com origem e período; fonte ausente não vira número; permissão por agente", async () => {
+  // nada coletado ainda: nenhum número aparece
+  let ov = await (await admin.get("/api/office/overview")).json();
+  expect(ov.headline).toEqual([]);
+  const by = Object.fromEntries(ov.integrations.map((i: { id: string; connected: boolean }) => [i.id, i.connected]));
+  expect(by).toMatchObject({ banco: true, build: true, github: false, netlify: false, cobranca: false, uso: false, suporte: false, disponibilidade: false, backup: false, seguranca: false });
+  let eng = await (await admin.get("/api/office/departments/engenharia")).json();
+  expect(eng.metrics).toEqual([]);
+  expect(eng.runs).toEqual([]);
+  expect(eng.tools.map((t: { id: string; connected: boolean }) => [t.id, t.connected])).toEqual([["banco.migracoes", true], ["build.versao", true], ["github.repositorio", false]]);
+  expect((await (await admin.get("/api/office/departments/marketing")).json()).tools).toEqual([]); // 2ª onda: sem ferramenta
+
+  // ferramenta fora da lista do agente: barrada e registrada; ferramenta inexistente idem
+  for (const [department_id, tool_id] of [["marketing", "banco.contas"], ["engenharia", "banco.contas"], ["diretoria", "ferramenta.inventada"]]) {
+    const r = await admin.post("/api/office/collect", { data: { department_id, tool_id } });
+    expect(r.status(), `${department_id} ${tool_id}`).toBe(403);
+    expect(await codigo(r)).toBe("FERRAMENTA_NAO_PERMITIDA");
+  }
+  expect((await admin.post("/api/office/collect", { data: { tool_id: "banco.contas" } })).status()).toBe(400);
+  expect((await admin.post("/api/office/collect", { data: { department_id: "inexistente" } })).status()).toBe(400);
+  expect((await guest.post("/api/office/collect", { data: {} })).status()).toBe(403);
+
+  // coleta geral: fontes conectadas geram métricas; GitHub não conectado não gera execução nem número
+  const res = (await (await admin.post("/api/office/collect", { data: {} })).json()).results as { department_id: string; tool_id: string; status: string; metrics: number }[];
+  expect(res).toHaveLength(12);
+  expect(res.filter((r) => r.status === "erro")).toEqual([]);
+  expect(res.filter((r) => r.status === "nao_conectado").map((r) => r.tool_id)).toEqual(["github.repositorio"]);
+  expect(res.find((r) => r.tool_id === "sistema.agendador")).toMatchObject({ status: "ok", metrics: 0 }); // agendador nunca rodou: sem métrica, não zero
+
+  const get = async (dept: string) => {
+    const d = await (await admin.get(`/api/office/departments/${dept}`)).json();
+    return { d, m: Object.fromEntries(d.metrics.map((x: { key: string }) => [x.key, x])) as Record<string, { value: number | null; text_value: string | null; kind: string; source: string; collected_at: string; period_start: string | null; indicator: string; prev_value: number | null }> };
+  };
+  const dir = await get("diretoria");
+  expect(dir.m.contas.value).toBe(2); // administrador + convidada: o número bate com o banco
+  expect(dir.m.contas_cobradas.value).toBe(0);
+  expect(dir.m.lista_espera.value).toBe(0);
+  expect(dir.m.contas_ativas_3d.period_start).not.toBeNull();
+  expect(dir.m.decisoes_pendentes.value).toBe(0);
+  expect(dir.m.tarefas_atrasadas.value).toBe(1); // a tarefa com prazo vencido do teste 4
+  for (const x of Object.values(dir.m)) {
+    expect(x.source.length).toBeGreaterThan(5);
+    expect(new Date(x.collected_at).getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(x.kind).toBe("real");
+  }
+  expect(dir.d.department.indicators).toContain("Receita");
+  expect(dir.d.metrics.some((x: { indicator: string }) => x.indicator === "Receita")).toBe(false); // sem cobrança integrada: sem número de receita
+
+  eng = (await get("engenharia")).d;
+  const em = (await get("engenharia")).m;
+  expect(em.migracoes.value).toBe(11);
+  expect(em.migracao_ultima.text_value).toBe("011_office_agents.sql");
+  expect(em.versao.text_value).toMatch(/^[0-9a-f]{40}$/);
+  expect(Object.keys(em).some((k) => k.startsWith("gh_"))).toBe(false);
+  expect(eng.runs.map((r: { tool_id: string }) => r.tool_id).sort()).toEqual(["banco.migracoes", "build.versao"]);
+
+  const fin = await get("finops");
+  expect(fin.m.banco_bytes.value).toBeGreaterThan(1_000_000);
+  expect(fin.m.deploys_mes.value).toBe(1);
+  expect(fin.m.creditos_deploy_mes).toMatchObject({ value: 15, kind: "estimativa" });
+  expect(fin.m.ia_custo_mes.kind).toBe("estimativa");
+  const ops = await get("operacoes");
+  expect(ops.m.fila_pendentes.value).toBe(0);
+  expect(ops.m.cron_min).toBeUndefined();
+  expect((await get("orquestracao")).m.tarefas_abertas.value).toBeGreaterThan(0);
+
+  // o agendador registra o batimento; a coleta seguinte mostra, com o valor anterior para comparação
+  if (process.env.CRON_SECRET) {
+    expect((await anon.post("/api/cron", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } })).status()).toBe(200);
+    await admin.post("/api/office/collect", { data: { department_id: "operacoes" } });
+    const o2 = await get("operacoes");
+    expect(o2.m.cron_execucoes.value).toBe(1);
+    expect(o2.m.cron_min.value).toBeLessThanOrEqual(1);
+    expect(o2.m.fila_pendentes.prev_value).toBe(0);
+  }
+
+  // visão geral passa a mostrar os números, e tudo ficou na trilha de auditoria como ação do agente
+  ov = await (await admin.get("/api/office/overview")).json();
+  expect(ov.headline.map((m: { key: string }) => m.key)).toEqual(expect.arrayContaining(["contas", "versao", "banco_bytes", "fila_pendentes", "deploys_mes"]));
+  const log = (await (await admin.get("/api/office/audit?limit=200")).json()).rows as { action: string; actor_kind: string; result: string; tool: string; evidence: string | null }[];
+  const coletas = log.filter((r) => r.action === "coleta.executar");
+  expect(coletas.every((r) => r.actor_kind === "agente")).toBe(true);
+  expect(coletas.filter((r) => r.result === "negado")).toHaveLength(3);
+  expect(coletas.filter((r) => r.result === "ok").every((r) => /^coleta [0-9a-f-]{36}$/.test(r.evidence || ""))).toBe(true);
+  expect((await (await admin.get("/api/office/audit/verify")).json()).ok).toBe(true);
+});
+
+test("8. interface: portaria, salas, tarefa e largura em celular e computador", async ({ browser }) => {
   // sem sessão: vai para o login
   const out = await browser.newContext();
   const po = await out.newPage();
@@ -352,8 +440,18 @@ test("7. interface: portaria, salas, tarefa e largura em celular e computador", 
   await expect(page.locator(".of-room")).toHaveCount(12);
   await page.locator('.of-room[href="#sala-engenharia"]').click();
   await expect(page.getByRole("heading", { name: "Desenvolvimento & Engenharia" })).toBeVisible();
-  await expect(page.getByText("Execução não disponível")).toBeVisible();
+  // coleta pela interface: versão e migrações aparecem com origem; GitHub segue não conectado; o que não tem fonte fica "Sem dados"
+  await expect(page.locator(".of-ind", { hasText: "Repositório" }).getByText("Não conectado")).toBeVisible();
+  await page.getByRole("button", { name: "Coletar agora" }).click();
+  await expect(page.locator(".of-metric", { hasText: "Commit em execução" })).toBeVisible();
+  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("11");
+  await expect(page.locator(".of-ind", { hasText: "Testes automatizados" }).getByText("Sem dados")).toBeVisible();
+  await expect(page.locator(".of-ind", { hasText: "Commits" }).getByText("Sem dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
+  await page.goto(`${APP}/office#sala-marketing`);
+  await expect(page.getByText("Execução não disponível")).toBeVisible();
+  await page.goto(`${APP}/office#sala-engenharia`);
+  await expect(page.getByRole("heading", { name: "Desenvolvimento & Engenharia" })).toBeVisible();
 
   // criar tarefa pela sala, planejar e ver no Centro de Operações
   await page.getByRole("button", { name: "Nova tarefa" }).click();

@@ -11,5 +11,6 @@ public/sw.js
 tests/.auth.json
 scratch
 src/server/migrations.gen.ts
+src/server/build.gen.ts
 public/downloads
 store/*.zip

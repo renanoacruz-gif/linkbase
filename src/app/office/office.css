@@ -47,6 +47,16 @@
 .of-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 14px; color: var(--ink-2) }
 .of-ind { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--hair-2); font-size: 14px }
 .of-ind:first-child { border-top: 0 } .of-ind .seal { margin-left: auto }
+.of-ind > span:first-child { min-width: 0; flex: 1 }
+.of-ind .seal { flex: none }
+.of-needs { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px }
+.of-sec .spacer { flex: 1 }
+.of-group { padding: 10px 0; border-top: 1px solid var(--hair-2) }
+.of-group:first-child { border-top: 0; padding-top: 0 }
+.of-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; padding: 8px 0; font-size: 14px }
+.of-metric b { color: var(--ink); font: 500 17px/1.2 var(--f-ui); text-align: right; overflow-wrap: anywhere }
+.of-metric small { grid-column: 1 / -1; color: var(--muted); font-size: 12px }
+.of-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 28px }
 
 /* Fluxo de estados */
 .of-pipe { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin }

@@ -1,4 +1,4 @@
-// LinkBase Office — fundação (Fase 2): segundo fator, tarefas com máquina de estados, evidências e trilha de auditoria.
+// LinkBase Office — Fase 2 (segundo fator, tarefas, evidências, trilha de auditoria) e Fase 3 (coletas dos agentes).
 // Tudo aqui exige administrador; fora das rotas de segundo fator, exige também sessão elevada por TOTP.
 import { createHash } from "node:crypto";
 import type postgres from "postgres";
@@ -7,6 +7,7 @@ import { ApiError, json, readJson, v } from "./http";
 import { requireAdmin } from "./access";
 import { decrypt, encrypt, rateLimit, sha, verifyPassword, SESSION_COOKIE, type User } from "./auth";
 import { matchStep, newSecret, otpauthUri } from "./totp";
+import { INTEGRATIONS, integrationById, noteBuild, toolById, type Metric } from "./office-tools";
 import type { Ctx } from "./routes";
 
 type Q = postgres.TransactionSql;
@@ -175,6 +176,53 @@ async function transition(ctx: Ctx) {
   return json({ task });
 }
 
+// ---------------- Agentes: coletas só de leitura (Fase 3) ----------------
+
+type CollectResult = { department_id: string; tool_id: string; status: "ok" | "erro" | "nao_conectado"; metrics: number; error?: string; needs?: string };
+const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("Tempo esgotado.")), ms))]);
+
+// Executa as ferramentas permitidas. Fonte não conectada não gera número nem execução: o indicador continua "Sem dados".
+async function collect(pairs: { department_id: string; tool_id: string }[], trigger: "manual" | "agendado"): Promise<CollectResult[]> {
+  const out: CollectResult[] = [];
+  for (const { department_id, tool_id } of pairs) {
+    const tool = toolById(tool_id);
+    const integ = tool && integrationById(tool.integration);
+    if (!tool || !integ) continue;
+    if (!integ.connected()) { out.push({ department_id, tool_id, status: "nao_conectado", metrics: 0, needs: integ.needs }); continue; }
+    const started = new Date(), t0 = performance.now();
+    let metrics: Metric[] = [], error: string | null = null;
+    try { metrics = await withTimeout(tool.run(), 12_000); } catch (e) { error = String((e as Error).message || e).slice(0, 300); }
+    const finished = new Date(), ms = Math.round(performance.now() - t0);
+    await sql.begin(async (tx) => {
+      const [run] = await tx`insert into office.runs (department_id, tool_id, trigger, status, started_at, finished_at, duration_ms, error, metrics_count)
+                             values (${department_id}, ${tool_id}, ${trigger}, ${error ? "erro" : "ok"}, ${started}, ${finished}, ${ms}, ${error}, ${metrics.length}) returning id`;
+      for (const m of metrics)
+        await tx`insert into office.metrics (run_id, department_id, tool_id, key, label, indicator, value, text_value, unit, kind, source, period_start, period_end, collected_at)
+                 values (${run.id}, ${department_id}, ${tool_id}, ${m.key}, ${m.label}, ${m.indicator ?? null}, ${m.value ?? null}, ${m.text ?? null}, ${m.unit ?? null}, ${m.kind || "real"}, ${tool.source}, ${m.period?.[0] ?? null}, ${m.period?.[1] ?? null}, ${finished})`;
+      await auditTx(tx, { actorKind: "agente", actor: department_id, action: "coleta.executar", tool: tool_id, target: department_id, result: error ? "erro" : "ok", evidence: `coleta ${run.id}`, detail: { metricas: metrics.length, ms, origem: trigger, ...(error ? { erro: error } : {}) } });
+    });
+    out.push({ department_id, tool_id, status: error ? "erro" : "ok", metrics: metrics.length, ...(error ? { error } : {}) });
+  }
+  return out;
+}
+
+// Retrato mais recente: métricas da última coleta bem-sucedida de cada ferramenta, com o valor anterior para comparação.
+const latestMetrics = (where: ReturnType<typeof sql>) => sql`
+  select m.department_id, m.tool_id, m.key, m.label, m.indicator, m.value::float8 as value, m.text_value, m.unit, m.kind, m.source, m.period_start, m.period_end, m.collected_at,
+    (select p.value::float8 from office.metrics p where p.department_id = m.department_id and p.key = m.key and p.id < m.id order by p.id desc limit 1) as prev_value,
+    (select p.collected_at from office.metrics p where p.department_id = m.department_id and p.key = m.key and p.id < m.id order by p.id desc limit 1) as prev_at
+  from office.metrics m
+  where m.run_id in (select distinct on (r.department_id, r.tool_id) r.id from office.runs r where r.status = 'ok' order by r.department_id, r.tool_id, r.finished_at desc) and ${where}
+  order by m.id`;
+const HEADLINE = ["contas", "contas_ativas_3d", "lista_espera", "versao", "banco_bytes", "fila_pendentes", "deploys_mes", "cron_min"];
+const integrations = () => INTEGRATIONS.map((i) => ({ id: i.id, name: i.name, connected: i.connected(), needs: i.needs }));
+
+// Chamado por /api/cron: registra que o agendador rodou e qual build está no ar. Nunca derruba o agendador.
+export async function cronBeat() {
+  await sql`insert into office.heartbeats (name, last_at) values ('cron', now()) on conflict (name) do update set last_at = now(), beats = office.heartbeats.beats + 1`;
+  await noteBuild();
+}
+
 export function registerOffice(on: On) {
   // --- segundo fator ---
   on("GET", "office/status", async (ctx) => {
@@ -235,14 +283,39 @@ export function registerOffice(on: On) {
       sql`select ${taskCols()} from office.tasks t join office.departments d on d.id = t.department_id where t.status = 'falha' order by t.updated_at limit 50`,
       sql`select id, at, actor_kind, action, target, result, detail from office.audit_log order by id desc limit 12`,
     ]);
-    return json({ departments, totals: Object.fromEntries(totals.map((r) => [r.status, r.n])), desk: { approvals, validations, blocked, overdue, failed }, activity });
+    const headline = await latestMetrics(sql`m.key in ${sql(HEADLINE)}`);
+    return json({ departments, totals: Object.fromEntries(totals.map((r) => [r.status, r.n])), desk: { approvals, validations, blocked, overdue, failed }, activity, headline, integrations: integrations() });
   });
   on("GET", "office/departments/:id", async (ctx) => {
     await requireOffice(ctx);
     const [dept] = await sql`select * from office.departments where id = ${ctx.params.id}`;
     if (!dept) throw new ApiError(404, "Departamento não encontrado.");
     const tasks = await sql`select ${taskCols()} from office.tasks t join office.departments d on d.id = t.department_id where t.department_id = ${dept.id} order by t.updated_at desc limit 200`;
-    return json({ department: dept, tasks });
+    const perms = await sql`select tool_id from office.agent_tools where department_id = ${dept.id} order by tool_id`;
+    const tools = perms.flatMap((p) => {
+      const t = toolById(p.tool_id), i = t && integrationById(t.integration);
+      return t && i ? [{ id: t.id, name: t.name, source: t.source, integration: i.name, connected: i.connected(), needs: i.needs }] : [];
+    });
+    const metrics = await latestMetrics(sql`m.department_id = ${dept.id}`);
+    const runs = await sql`select id, tool_id, trigger, status, finished_at, duration_ms, error, metrics_count from office.runs where department_id = ${dept.id} order by finished_at desc limit 10`;
+    return json({ department: dept, tasks, tools, metrics, runs });
+  });
+
+  // --- coletas dos agentes ---
+  on("POST", "office/collect", async (ctx) => {
+    await requireOffice(ctx);
+    await rateLimit("office-collect:" + ctx.user.id, 30, 3600);
+    const b = await readJson(ctx.req);
+    const dept = b.department_id ? (await department(b.department_id)).id as string : null;
+    const tool = v.str(b.tool_id, 60, "Ferramenta");
+    if (tool && !dept) throw new ApiError(400, "Informe o departamento da ferramenta.");
+    const pairs = await sql`select department_id, tool_id from office.agent_tools where true ${dept ? sql`and department_id = ${dept}` : sql``} ${tool ? sql`and tool_id = ${tool}` : sql``} order by department_id, tool_id`;
+    if (dept && tool && !pairs.length) {
+      // Ferramenta fora da lista do agente: barrado e registrado.
+      await audit({ actorKind: "agente", actor: dept, action: "coleta.executar", tool: tool.slice(0, 60), target: dept, result: "negado", detail: { motivo: "ferramenta não permitida para este agente" } });
+      throw new ApiError(403, "Este agente não tem permissão para usar essa ferramenta.", { codigo: "FERRAMENTA_NAO_PERMITIDA" });
+    }
+    return json({ results: await collect(pairs as unknown as { department_id: string; tool_id: string }[], "manual") });
   });
 
   // --- tarefas ---

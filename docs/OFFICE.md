@@ -1,6 +1,6 @@
 # LinkBase Office
 
-Módulo administrativo em `/office`, separado da experiência dos usuários. Só o administrador (`OWNER_EMAIL`) entra, e só depois do segundo fator. Estado: **Fase 2 (fundação)**. Diagnóstico e plano das 7 fases: documento `linkbase-office-diagnostico-v1` do projeto.
+Módulo administrativo em `/office`, separado da experiência dos usuários. Só o administrador (`OWNER_EMAIL`) entra, e só depois do segundo fator. Estado: **Fases 2 (fundação) e 3 (agentes e dados reais) na branch `feat/office`**. Diagnóstico e plano das 7 fases: documento `linkbase-office-diagnostico-v1` do projeto.
 
 ## O que a Fase 2 entrega
 
@@ -16,9 +16,43 @@ Módulo administrativo em `/office`, separado da experiência dos usuários. Só
 
 Sem dependência nova. A página não entra no modo offline nem no IndexedDB.
 
+## Agentes e coletas (Fase 3)
+
+Cada agente é uma lista fechada de ferramentas só de leitura (`src/server/office-tools.ts`). Não há modelo de linguagem: custo zero de tokens e nenhum número inventado. As ferramentas devolvem só contagens e tamanhos; nenhuma lê título, endereço, texto, anotação ou conversa de usuário.
+
+| Sala | Ferramenta | Fonte |
+|---|---|---|
+| Diretoria | `banco.contas`, `office.decisoes` | Banco (contagens em `users`, `sessions`, `waitlist`) e tarefas do Office |
+| Operações | `banco.saude`, `banco.fila`, `sistema.agendador` | Banco (`jobs`) e batimento gravado por `/api/cron` |
+| FinOps | `banco.tamanho`, `banco.ia`, `build.deploys` | Banco e builds registrados pelo próprio servidor |
+| Engenharia | `build.versao`, `banco.migracoes`, `github.repositorio` | Build, banco e API do GitHub |
+| Orquestração | `office.operacao` | Tarefas e coletas do Office |
+
+As outras sete salas não têm ferramenta ainda (2ª onda) e mostram "Execução não disponível".
+
+Regras:
+- **Permissão por agente** em `office.agent_tools`. Só uma migração altera essa tabela; não existe rota para mudá-la. Pedido de ferramenta fora da lista devolve 403 e fica registrado como `negado`.
+- **Fonte não conectada não vira número.** Sem a variável necessária, a ferramenta não roda, não grava execução e o indicador continua "Sem dados".
+- **Erro não zera.** Coleta com falha grava a execução com o erro; a sala continua mostrando o último retrato válido.
+- **Toda métrica** guarda origem, período de referência, momento da coleta e tipo (`real`, `estimativa`, `hipotese`), além do valor anterior para comparação.
+- **Coleta é manual** nesta fase (botão "Coletar agora", até 30 por hora). O disparo agendado entra com a orquestração (Fases 4 e 5).
+- `/api/cron` passou a gravar um batimento (`office.heartbeats`) e o build em execução (`office.builds`). Falha nesse registro não interrompe o agendador.
+
+### Fontes
+
+| Fonte | Estado | Para conectar |
+|---|---|---|
+| Banco do LinkBase | Conectado | — |
+| Build | Conectado quando o commit é identificado (`COMMIT_REF` na Netlify) | — |
+| GitHub | Não conectado até definir as variáveis | `OFFICE_GITHUB_TOKEN`: token *fine-grained*, só este repositório, permissões de leitura em Contents, Pull requests, Issues e Metadata. `OFFICE_GITHUB_REPO`: `dono/repositório` |
+| Netlify (API) | Não usada, de propósito | O token pessoal da Netlify age como o usuário e dá acesso total à conta. Versão e deploys vêm do próprio servidor |
+| Cobrança, uso do produto, suporte, monitor externo, backup, auditoria de segurança | Não conectadas | Dependem de integrações que ainda não existem ou de decisão do CEO |
+
+Limite conhecido: um deploy substituído em menos de 6 horas, sem nenhuma coleta nesse intervalo, não é contado em "Deploys no mês". Os créditos de deploy são estimativa (`OFFICE_DEPLOY_CREDITS` por deploy, padrão 15).
+
 ## O que ainda não existe
 
-Os agentes **não executam nada** na Fase 2: não há coletores, relatórios, ciclo de 72 h nem inteligência. As salas mostram "Execução não disponível" e os indicadores "Sem dados". Isso entra nas Fases 3 a 6.
+Coleta agendada, orquestração entre departamentos, relatórios, ciclo de 72 h, reunião de diretoria e inteligência executiva (Fases 4 a 6). Lançamentos financeiros, roadmap de desenvolvimento e sala de segurança com status atestado (2ª onda).
 
 ## Acesso
 
@@ -47,7 +81,7 @@ Fluxo: `backlog → planejada → autorizada → em_execucao → em_validacao �
 | Encerrada | Nada muda; tarefa não é excluída |
 | Mudar de departamento | Gera registro próprio (`tarefa.responsavel`) |
 
-Autorizar no Office **registra** a decisão. Na Fase 2 ele não executa deploy, alteração de banco, pagamento nem auditoria de segurança: esses continuam nos canais próprios.
+Autorizar no Office **registra** a decisão. Ele não executa deploy, alteração de banco, pagamento nem auditoria de segurança: esses continuam nos canais próprios.
 
 ## Registro de atividades
 
@@ -55,8 +89,10 @@ Cada linha guarda data, autor, ação, alvo, resultado, evidência e o hash da l
 
 ## Testes
 
-`tests/office.spec.ts`, 7 fluxos. Requer banco novo e `ALLOW_SIGNUP=false`; com `DATABASE_URL` no ambiente do teste, o fluxo 6 também tenta adulterar o registro direto no banco.
+`tests/office.spec.ts` (8 fluxos): banco novo, `ALLOW_SIGNUP=false`, sem variáveis `OFFICE_GITHUB_*`. Com `DATABASE_URL` no ambiente do teste, o fluxo 6 tenta adulterar o registro direto no banco; com `CRON_SECRET` igual ao do servidor, o fluxo 7 verifica o batimento do agendador.
+
+`tests/office-github.spec.ts` (2 fluxos): banco novo, servidor de fixtures no ar e, no servidor, `OFFICE_GITHUB_TOKEN=tok-gh-teste OFFICE_GITHUB_REPO=acme/linkbase OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh`.
 
 ```bash
-BASE_URL=http://127.0.0.1:3000 DATABASE_URL=postgres://…/linkbase_test npx playwright test tests/office.spec.ts
+BASE_URL=http://127.0.0.1:3000 DATABASE_URL=postgres://…/linkbase_test CRON_SECRET=… npx playwright test tests/office.spec.ts
 ```

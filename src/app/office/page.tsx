@@ -9,8 +9,12 @@ type St = "backlog" | "planejada" | "autorizada" | "em_execucao" | "em_validacao
 type Task = { id: string; code: string; department_id: string; department: string; title: string; description: string | null; objective: string | null; priority: string; level: number; status: St; resume_status: St | null; due_at: string | null; next_action: string | null; updated_at: string; evidence_count: number; open_deps: number };
 type Dept = { id: string; ord: number; name: string; agent_name: string; agent_role: string; wave: number; open: number; blocked: number; overdue: number; awaiting: number };
 type DeptFull = Dept & { mission: string; responsibilities: string[]; indicators: string[]; limits: string; sources_note: string };
-type Log = { id: string; at: string; actor_kind: string; action: string; target: string | null; result: string; evidence?: string | null; detail: Record<string, unknown> };
-type Overview = { departments: Dept[]; totals: Record<string, number>; desk: Record<"approvals" | "validations" | "blocked" | "overdue" | "failed", Task[]>; activity: Log[] };
+type Log = { id: string; at: string; actor_kind: string; action: string; tool?: string | null; target: string | null; result: string; evidence?: string | null; detail: Record<string, unknown> };
+type Metric = { department_id: string; tool_id: string; key: string; label: string; indicator: string | null; value: number | null; text_value: string | null; unit: string | null; kind: "real" | "estimativa" | "hipotese"; source: string; period_start: string | null; period_end: string | null; collected_at: string; prev_value: number | null; prev_at: string | null };
+type ToolInfo = { id: string; name: string; source: string; integration: string; connected: boolean; needs: string };
+type Run = { id: string; tool_id: string; trigger: string; status: "ok" | "erro"; finished_at: string; duration_ms: number; error: string | null; metrics_count: number };
+type Integration = { id: string; name: string; connected: boolean; needs: string };
+type Overview = { departments: Dept[]; totals: Record<string, number>; desk: Record<"approvals" | "validations" | "blocked" | "overdue" | "failed", Task[]>; activity: Log[]; headline: Metric[]; integrations: Integration[] };
 type Status = { mfa: "ausente" | "pendente" | "ativa"; elevated: boolean; expires_at: string | null; session_minutes: number };
 type Detail = { task: Task; deps: Pick<Task, "id" | "code" | "title" | "status">[]; dependents: Pick<Task, "id" | "code" | "title" | "status">[]; evidence: { id: string; kind: string; ref: string; note: string | null; created_at: string }[]; history: Log[]; allowed: St[] };
 
@@ -23,7 +27,7 @@ const LEVEL: Record<number, string> = { 1: "Nível 1 · autônomo", 2: "Nível 2
 const ACTION: Record<string, string> = {
   "tarefa.criar": "Tarefa criada", "tarefa.transicao": "Mudança de estado", "tarefa.autorizar": "Autorização do CEO", "tarefa.rejeitar": "Rejeição do CEO", "tarefa.editar": "Edição",
   "tarefa.responsavel": "Mudança de responsável", "tarefa.evidencia": "Evidência anexada", "tarefa.dependencia": "Dependência criada", "tarefa.dependencia.remover": "Dependência removida",
-  "mfa.configurar": "Segundo fator: configuração iniciada", "mfa.ativar": "Segundo fator ativado", "mfa.codigo": "Código do segundo fator recusado", "office.entrar": "Entrada no Office", "office.bloquear": "Office bloqueado",
+  "mfa.configurar": "Segundo fator: configuração iniciada", "mfa.ativar": "Segundo fator ativado", "mfa.codigo": "Código do segundo fator recusado", "office.entrar": "Entrada no Office", "office.bloquear": "Office bloqueado", "coleta.executar": "Coleta de dados",
 };
 const VIEWS = [
   { id: "recepcao", label: "Recepção", icon: "home" },
@@ -32,7 +36,7 @@ const VIEWS = [
   { id: "operacoes", label: "Operações", icon: "list" },
   { id: "arquivo", label: "Arquivo", icon: "folder" },
 ];
-const LATER = [["Sala de Reuniões", "Fase 5"], ["Centro Financeiro", "Fase 3"], ["Sala de Desenvolvimento", "Fase 3"], ["Centro de Segurança", "Fase 3"], ["Inteligência", "Fase 6"]];
+const LATER = [["Sala de Reuniões", "Fase 5"], ["Inteligência", "Fase 6"], ["Centro Financeiro", "2ª onda"], ["Roadmap", "2ª onda"], ["Centro de Segurança", "2ª onda"]];
 const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
 const overdue = (t: Task) => !!t.due_at && !["concluida", "cancelada"].includes(t.status) && new Date(t.due_at) < new Date();
 
@@ -45,6 +49,7 @@ function logText(l: Log) {
   if (Array.isArray(d.campos)) parts.push(`campos: ${d.campos.join(", ")}`);
   if (d.tipo) parts.push(String(d.tipo));
   if (d.observacao) parts.push(`"${d.observacao}"`);
+  if (l.action === "coleta.executar") parts.push([l.tool, d.metricas !== undefined ? `${d.metricas} métricas` : "", d.erro || d.motivo || ""].filter(Boolean).join(" · "));
   return parts.join(" · ");
 }
 
@@ -82,6 +87,49 @@ function useHash() {
 }
 
 const Seal = ({ tone, children }: { tone?: string; children: ReactNode }) => <span className={`seal ${tone || ""}`}>{children}</span>;
+
+function fmtVal(v: number | null, text: string | null, unit: string | null) {
+  if (v === null || v === undefined) {
+    if (!text) return "—";
+    if (/^\d{4}-\d\d-\d\dT/.test(text)) return fmtDate(text, WHEN);
+    return /^[0-9a-f]{40}$/.test(text) ? text.slice(0, 7) : text;
+  }
+  if (unit === "bytes" && v === 0) return "0 MB";
+  if (unit === "bytes") return v >= 1024 ** 3 ? `${(v / 1024 ** 3).toFixed(2)} GB` : `${(v / 1024 ** 2).toFixed(1)} MB`;
+  if (unit === "USD") return `US$ ${v.toFixed(2)}`;
+  return `${v.toLocaleString("pt-BR")}${unit ? ` ${unit}` : ""}`;
+}
+const KIND: Record<string, string> = { estimativa: "Estimativa", hipotese: "Hipótese" };
+function change(m: Metric) {
+  if (m.value === null || m.prev_value === null || m.prev_value === m.value) return "";
+  const pct = m.prev_value ? ` (${m.value > m.prev_value ? "+" : ""}${(((m.value - m.prev_value) / Math.abs(m.prev_value)) * 100).toFixed(0)}%)` : "";
+  return ` · antes ${fmtVal(m.prev_value, null, m.unit)}${pct}`;
+}
+const period = (m: Metric) => (m.period_start && m.period_end ? ` · período ${fmtDate(m.period_start, { day: "2-digit", month: "short" })} a ${fmtDate(m.period_end, { day: "2-digit", month: "short" })}` : "");
+
+function MetricRow({ m }: { m: Metric }) {
+  return (
+    <div className="of-metric">
+      <span>{m.label}{m.kind !== "real" && <> <Seal tone="warn">{KIND[m.kind]}</Seal></>}</span>
+      <b className="num">{fmtVal(m.value, m.text_value, m.unit)}</b>
+      <small>{m.source}{period(m)} · coletado {fmtDate(m.collected_at, WHEN)}{change(m)}</small>
+    </div>
+  );
+}
+
+function useCollect(mutated: () => void) {
+  const [busy, setBusy] = useState(false);
+  const run = async (department_id?: string) => {
+    setBusy(true);
+    try {
+      const { results } = await call<{ results: { status: string }[] }>("office/collect", { body: department_id ? { department_id } : {} });
+      const ok = results.filter((r) => r.status === "ok").length, err = results.filter((r) => r.status === "erro").length, off = results.filter((r) => r.status === "nao_conectado").length;
+      toast(`${ok} ${ok === 1 ? "coleta concluída" : "coletas concluídas"}${err ? `, ${err} com erro` : ""}${off ? `, ${off} sem fonte conectada` : ""}.`, { error: err > 0 });
+      mutated();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return { busy, run };
+}
 
 // ---------- Página ----------
 export default function OfficePage() {
@@ -231,7 +279,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
           <button className="btn sm" onClick={onLock}><Icon name="lock" /> Bloquear</button>
         </div>
         <main className="content">
-          {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
+          {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} mutated={mutated} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
             : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} /> : <Archive rev={rev} />}
         </main>
       </div>
@@ -270,7 +318,8 @@ const Sec = ({ title, n, children }: { title: string; n?: number; children: Reac
 );
 const openCount = (ov: Overview) => ov.departments.reduce((a, d) => a + d.open, 0);
 
-function Reception({ ov }: { ov: Overview }) {
+function Reception({ ov, mutated }: { ov: Overview; mutated: () => void }) {
+  const col = useCollect(mutated);
   const waiting = ov.desk.approvals.length + ov.desk.validations.length;
   const alerts = [
     ov.desk.approvals.length && { tone: "warn", text: `${ov.desk.approvals.length} ${ov.desk.approvals.length === 1 ? "tarefa aguarda" : "tarefas aguardam"} sua autorização`, href: "#diretoria" },
@@ -295,8 +344,15 @@ function Reception({ ov }: { ov: Overview }) {
       <Sec title="Alertas" n={alerts.length}>
         {alerts.length ? <div className="stack">{alerts.map((a) => <a key={a.text} className={`notice ${a.tone}`} href={a.href}><Icon name="warning" /><span>{a.text}</span></a>)}</div> : <div className="of-none">Nada pede sua atenção agora.</div>}
       </Sec>
-      <Sec title="Indicadores de negócio">
-        <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> Os agentes ainda não têm coletores: receita, usuários, custos e disponibilidade aparecem aqui quando a Fase 3 for publicada. Nenhum número é estimado.</span></div>
+      <section>
+        <div className="of-sec"><h2>Indicadores</h2><span className="spacer" /><button className="btn sm" disabled={col.busy} onClick={() => col.run()}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button></div>
+        {ov.headline.length ? <div className="of-metrics panel">{ov.headline.map((m) => <MetricRow key={m.department_id + m.key} m={m} />)}</div>
+          : <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> Nenhuma coleta foi feita ainda. Os agentes só consultam números agregados; nada é estimado quando falta fonte.</span></div>}
+      </section>
+      <Sec title="Fontes de dados" n={ov.integrations.filter((i) => i.connected).length}>
+        <div className="panel">{ov.integrations.map((i) => (
+          <div key={i.id} className="of-ind"><span>{i.name}{!i.connected && <small className="of-needs">{i.needs}</small>}</span><Seal tone={i.connected ? "good" : ""}>{i.connected ? "Conectado" : "Não conectado"}</Seal></div>
+        ))}</div>
       </Sec>
       <Sec title="Organograma">
         <div className="of-org">
@@ -337,7 +393,7 @@ function Board({ ov, openTask }: { ov: Overview } & Ctx) {
       <Sec title="Atrasadas" n={ov.desk.overdue.length}><TaskList tasks={ov.desk.overdue} openTask={openTask} empty="Nenhuma tarefa atrasada." /></Sec>
       <Sec title="Com falha" n={ov.desk.failed.length}><TaskList tasks={ov.desk.failed} openTask={openTask} empty="Nenhuma falha registrada." /></Sec>
       <Sec title="Resumo da empresa">
-        <div className="notice"><Icon name="info" /><span><b>Sem dados.</b> KPIs, metas e resultados consolidados dependem dos coletores (Fase 3) e do ciclo de 72 h (Fase 5).</span></div>
+        <div className="notice"><Icon name="info" /><span>Os números coletados estão na Recepção e em cada sala. Metas, comparação entre ciclos e relatório consolidado dependem do ciclo de 72 h (Fase 5). Receita: sem fonte, a cobrança não está integrada.</span></div>
       </Sec>
     </div>
   );
@@ -367,10 +423,14 @@ function Rooms({ ov }: { ov: Overview }) {
   );
 }
 
-function Room({ id, rev, openTask, newTask }: { id: string } & Ctx) {
-  const data = useLoad<{ department: DeptFull; tasks: Task[] }>(`office/departments/${encodeURIComponent(id)}`, rev);
+function Room({ id, rev, mutated, openTask, newTask }: { id: string } & Ctx) {
+  const data = useLoad<{ department: DeptFull; tasks: Task[]; tools: ToolInfo[]; metrics: Metric[]; runs: Run[] }>(`office/departments/${encodeURIComponent(id)}`, rev);
+  const col = useCollect(mutated);
   if (!data) return <div className="skeleton" style={{ height: 120 }} />;
   const d = data.department;
+  const live = data.tools.some((t) => t.connected);
+  const extra = data.metrics.filter((m) => !m.indicator || !d.indicators.includes(m.indicator));
+  const toolName = (tid: string) => data.tools.find((t) => t.id === tid)?.name || tid;
   return (
     <div className="stack-l">
       <div className="page-head">
@@ -379,21 +439,38 @@ function Room({ id, rev, openTask, newTask }: { id: string } & Ctx) {
           <h1>{d.name}</h1>
           <p className="sub">{d.mission}</p>
         </div>
-        <div className="actions"><button className="btn primary" onClick={() => newTask(d.id)}><Icon name="plus" /> Nova tarefa</button></div>
+        <div className="actions">
+          {live && <button className="btn" disabled={col.busy} onClick={() => col.run(d.id)}><Icon name="refresh" /> {col.busy ? "Coletando" : "Coletar agora"}</button>}
+          <button className="btn primary" onClick={() => newTask(d.id)}><Icon name="plus" /> Nova tarefa</button>
+        </div>
       </div>
       <div className="grid2">
         <div className="panel stack">
-          <header><h2 style={{ fontSize: 17 }}>{d.agent_name}</h2><span className="muted">{d.agent_role}</span><span className="spacer" /><Seal tone="warn">Execução não disponível</Seal></header>
-          <p className="muted" style={{ fontSize: 13.5 }}>O agente ainda não executa nada: os coletores entram na Fase 3. Até lá, as tarefas desta sala são movidas por você.</p>
+          <header><h2 style={{ fontSize: 17 }}>{d.agent_name}</h2><span className="muted">{d.agent_role}</span><span className="spacer" />{live ? <Seal tone="lime">Só consulta</Seal> : <Seal tone="warn">Execução não disponível</Seal>}</header>
+          <p className="muted" style={{ fontSize: 13.5 }}>{live ? "O agente só consulta: coleta números agregados com as ferramentas abaixo e não altera nada. As tarefas da sala são movidas por você." : data.tools.length ? "As ferramentas deste agente dependem de fontes ainda não conectadas. As tarefas da sala são movidas por você." : "Este agente ainda não tem ferramentas. As tarefas desta sala são movidas por você."}</p>
+          {data.tools.length > 0 && <div><div className="label">Ferramentas autorizadas</div><div style={{ marginTop: 4 }}>{data.tools.map((t) => (
+            <div key={t.id} className="of-ind"><span>{t.name}<small className="of-needs">{t.connected ? t.source : t.needs}</small></span><Seal tone={t.connected ? "good" : ""}>{t.connected ? "Conectado" : "Não conectado"}</Seal></div>
+          ))}</div></div>}
           <div><div className="label">Responsabilidades</div><ul className="of-list" style={{ marginTop: 6 }}>{d.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul></div>
           <div><div className="label">Limites de autonomia</div><p style={{ margin: "6px 0 0", fontSize: 14 }}>{d.limits}</p></div>
         </div>
         <div className="panel stack">
           <header><h2 style={{ fontSize: 17 }}>Indicadores</h2></header>
-          <div>{d.indicators.map((i) => <div key={i} className="of-ind"><span>{i}</span><Seal>Sem dados</Seal></div>)}</div>
+          <div>{d.indicators.map((i) => {
+            const ms = data.metrics.filter((m) => m.indicator === i);
+            return ms.length ? <div key={i} className="of-group"><div className="label">{i}</div>{ms.map((m) => <MetricRow key={m.key} m={m} />)}</div> : <div key={i} className="of-ind"><span>{i}</span><Seal>Sem dados</Seal></div>;
+          })}</div>
+          {extra.length > 0 && <div className="of-group"><div className="label">Outros</div>{extra.map((m) => <MetricRow key={m.key} m={m} />)}</div>}
           <div><div className="label">Fontes de dados</div><p style={{ margin: "6px 0 0", fontSize: 14 }}>{d.sources_note}</p></div>
         </div>
       </div>
+      {data.tools.length > 0 && (
+        <Sec title="Últimas coletas" n={data.runs.length}>
+          {data.runs.length ? <div className="panel">{data.runs.map((r) => (
+            <div key={r.id} className="of-ind"><span>{toolName(r.tool_id)}<small className="of-needs">{fmtDate(r.finished_at, WHEN)} · {r.duration_ms} ms · {r.status === "ok" ? `${r.metrics_count} métricas` : r.error}</small></span><Seal tone={r.status === "ok" ? "good" : "bad"}>{r.status}</Seal></div>
+          ))}</div> : <div className="of-none">Nenhuma coleta feita nesta sala.</div>}
+        </Sec>
+      )}
       <Sec title="Tarefas da sala" n={data.tasks.length}><TaskList tasks={data.tasks} openTask={openTask} empty="Nenhuma tarefa nesta sala." /></Sec>
     </div>
   );

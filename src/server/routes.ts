@@ -17,7 +17,7 @@ import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
 import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
-import { registerOffice } from "./office";
+import { registerOffice, cronBeat } from "./office";
 import { fold, normalizeUrl } from "@/lib/text";
 import { PURPOSES, PERSONAL_STATUS, PROJECT_STATUS, CONTENT_TYPES, PRICING, OPEN_SOURCE } from "@/lib/taxonomy";
 
@@ -1173,6 +1173,7 @@ on("POST", "cron", async (ctx) => {
   const given = ctx.req.headers.get("authorization")?.replace(/^Bearer /, "") || qs(ctx.url, "secret");
   if (!secret || given !== secret) throw new ApiError(401, "Não autorizado.");
   await sql`delete from users where email_verified_at is null and created_at < now() - interval '7 days'`; // cadastros nunca confirmados
+  await cronBeat().catch((e) => console.error("[office] batimento do agendador", e)); // registro para o Office; falha aqui não interrompe o agendador
   await scheduleChecks();
   return json(await processQueue({ budgetMs: 30000, maxJobs: 20 }));
 }, { public: true });

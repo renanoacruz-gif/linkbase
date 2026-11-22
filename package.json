@@ -10,10 +10,10 @@
     "migrate": "node scripts/migrate.mjs",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "prebuild": "node scripts/gen-migrations.mjs && node scripts/build-sw.mjs && node scripts/build-extension.mjs",
+    "prebuild": "node scripts/gen-migrations.mjs && node scripts/gen-build.mjs && node scripts/build-sw.mjs && node scripts/build-extension.mjs",
     "icons": "node scripts/icons.mjs",
-    "predev": "node scripts/gen-migrations.mjs",
-    "pretypecheck": "node scripts/gen-migrations.mjs"
+    "predev": "node scripts/gen-migrations.mjs && node scripts/gen-build.mjs",
+    "pretypecheck": "node scripts/gen-migrations.mjs && node scripts/gen-build.mjs"
   },
   "engines": {
     "node": ">=20.9"
