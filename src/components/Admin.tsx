@@ -12,7 +12,7 @@ type Overview = {
   emailReset: boolean;
   office?: boolean;
 };
-const SOURCE: Record<string, string> = { conheca: "página inicial", "lp-whatsapp": "anúncio WhatsApp", "lp-abas": "anúncio abas" };
+const SOURCE: Record<string, string> = { conheca: "página inicial", "lp-whatsapp": "anúncio WhatsApp", "lp-abas": "anúncio abas", "lp-prompts": "anúncio prompts", "lp-estudos": "anúncio estudos", "lp-ferramentas": "anúncio ferramentas" };
 
 const state = (i: Overview["invites"][number]) => (i.used_at ? "usado" : i.revoked_at ? "revogado" : new Date(i.expires_at) < new Date() ? "expirado" : "pendente");
 

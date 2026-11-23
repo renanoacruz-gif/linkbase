@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { cookies } from "next/headers";
 import { Icon, Logo } from "@/components/icons";
 import { WaitForm } from "./WaitForm";
@@ -62,6 +63,25 @@ export function Foot() {
   );
 }
 
+// Ilustração: a moldura da ficha com conteúdo variável. Sempre rotulada como exemplo.
+export function ExampleCard({ icon, callno, seals, title, rows, chips }: {
+  icon: string; callno: string; seals: [string, string][]; title: string; rows: [string, string][]; chips: string[];
+}) {
+  return (
+    <figure className="lp-card-stack" aria-label={`Exemplo de ficha: ${title}`}>
+      <div className="lp-ghost g2" aria-hidden />
+      <div className="lp-ghost g1" aria-hidden />
+      <div className="lp-ficha">
+        <div className="lp-ficha-h"><span className="callno">{callno}</span>{seals.map(([k, l]) => <span key={l} className={`seal ${k}`}>{l}</span>)}</div>
+        <div className="lp-ficha-t"><Icon name={icon} /><b>{title}</b></div>
+        <dl>{rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
+        <div className="lp-ficha-f">{chips.map((c) => <span key={c} className="chip">{c}</span>)}</div>
+      </div>
+      <figcaption>Exemplo de ficha</figcaption>
+    </figure>
+  );
+}
+
 export function Ficha() {
   return (
     <figure className="lp-card-stack" aria-label="Exemplo de ficha do LinkBase">
@@ -83,12 +103,12 @@ export function Ficha() {
 }
 
 // Página de anúncio: uma promessa, três provas, um botão. Sem menu, para não dispersar.
-export function AdPage({ a, source, seal, title, em, lead, visual, points, proofTitle, proof, closing }: {
-  a: Access; source: string; seal: string; title: string; em: string; lead: string; visual: React.ReactNode;
+export function AdPage({ a, source, light, seal, title, em, lead, visual, points, proofTitle, proof, closing }: {
+  a: Access; source: string; light?: boolean; seal: string; title: string; em: string; lead: string; visual: React.ReactNode;
   points: [string, string, string][]; proofTitle: string; proof: [string, string][]; closing: string;
 }) {
   return (
-    <div className="lp">
+    <div className={`lp${light ? " lp-light" : ""}`}>
       <a className="lp-skip" href="#conteudo">Pular para o conteúdo</a>
       <Top a={a} />
       <main id="conteudo">
