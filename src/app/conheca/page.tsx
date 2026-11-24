@@ -31,12 +31,19 @@ const TRUST: [string, string][] = [
 const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "Extensão, painel lateral e fila offline", "10 capturas completas por mês", "Exportação e backup", "IA com a sua chave"];
 const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "5 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
 
+const FAQ: [string, string][] = [
+  ["Onde o LinkBase funciona?", "No navegador do computador e do celular. A extensão de salvar com um clique é para Chrome e Edge no computador; no celular você instala como aplicativo e salva pelo menu Compartilhar. Também dá para colar mensagens do WhatsApp e importar favoritos, CSV, Markdown e PDFs."],
+  ["Como funciona a lista de espera?", "Você deixa o e-mail e recebe um convite quando seu acesso for liberado. O convite chega como um link pronto, que já abre o cadastro. O acesso é por indicação e liberado aos poucos, para a ferramenta crescer no ritmo em que dá para cuidar dela."],
+  ["Preciso de IA? E a minha chave?", "Não precisa: fichas, busca, coleções e projetos funcionam sem IA nenhuma. Se quiser resumos mais ricos, busca por significado e o assistente, você configura a chave do provedor que preferir, e ela fica só na sua conta. Itens marcados como privados não são enviados a serviços externos."],
+  ["E se eu quiser sair ou mudar de plano?", "Você exporta tudo em JSON, CSV, HTML ou Markdown quando quiser, em qualquer plano. Mudar de plano ou deixar o Pro expirar nunca apaga o que você guardou: o que passa do limite continua lá, só não entram itens novos até você liberar espaço."],
+];
+
 export default async function LandingPage({ searchParams }: { searchParams: SP }) {
   const a = await accessOf(searchParams);
   return (
     <div className="lp">
       <a className="lp-skip" href="#conteudo">Pular para o conteúdo</a>
-      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"]]} />
+      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"], ["#perguntas", "Perguntas"]]} />
 
       <main id="conteudo">
         <section className="lp-wrap lp-hero">
@@ -86,17 +93,29 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
           <h2>Planos</h2>
           <div className="lp-plans">
             <article className="lp-plan">
-              <header><h3>Grátis</h3><span className="seal good">Disponível</span></header>
+              <div className="lp-plan-h"><h3>Grátis</h3><span className="seal good">Disponível</span></div>
               <p>Para montar e usar a sua biblioteca.</p>
               <ul>{FREE.map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
             </article>
             <article className="lp-plan pro">
-              <header><h3>Pro</h3><span className="seal lime">Em breve</span></header>
+              <div className="lp-plan-h"><h3>Pro</h3><span className="seal lime">Em breve</span></div>
               <p>Para quem faz do LinkBase o cofre de tudo.</p>
               <ul>{PRO.map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
             </article>
           </div>
           <p className="lp-small">Mudar de plano nunca apaga o que você já guardou.</p>
+        </section>
+
+        <section className="lp-wrap lp-sec" id="perguntas">
+          <h2>Perguntas frequentes</h2>
+          <div className="lp-faq">
+            {FAQ.map(([q, r]) => (
+              <details key={q} name="faq">
+                <summary>{q}<Icon name="chevronDown" /></summary>
+                <p>{r}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         <section className="lp-wrap lp-final">

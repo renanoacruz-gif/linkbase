@@ -2,7 +2,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/client/api";
-import { Logo } from "@/components/icons";
+import Link from "next/link";
+import { Icon, Logo } from "@/components/icons";
 
 type Mode = "login" | "register" | "forgot" | "reset";
 
@@ -127,7 +128,12 @@ function LoginInner() {
           <button type="button" className="btn ghost" onClick={() => go(mode === "login" ? "register" : "login")}>{mode === "login" ? "Criar uma conta" : "Já tenho conta"}</button>
         )}
         {mode === "register" && status?.hasUsers && status.emailVerification && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Você receberá um link para confirmar o e-mail antes de entrar.</p>}
-        {mode === "login" && status?.hasUsers && !canRegister && <p className="muted" style={{ margin: 0, fontSize: 13 }}>O cadastro é por convite. Peça um link ao administrador.</p>}
+        {mode === "login" && status?.hasUsers && !canRegister && (
+          <div className="notice" role="note">
+            <Icon name="info" />
+            <div>Ainda não tem conta? O acesso é por indicação: o convite chega como um link pronto, que já abre o cadastro. <Link className="link" href="/conheca">Entrar na lista de espera</Link></div>
+          </div>
+        )}
         {mode === "register" && inviteOk && !canRegister && <button type="button" className="btn ghost" onClick={() => go("login")}>Já tenho conta</button>}
         <p className="muted" style={{ margin: 0, fontSize: 12.5 }}><a href="/privacidade">Termos e Privacidade</a></p>
       </form>

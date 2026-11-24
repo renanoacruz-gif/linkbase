@@ -15,7 +15,8 @@ async function precache() {
     ROUTES.map(async (path) => {
       try {
         const res = await fetch(path, { credentials: "same-origin", cache: "no-store" });
-        if (!res.ok || res.redirected) return;
+        // x-lb-public marca a página de apresentação servida em "/" a visitantes: guardá-la quebraria o app de quem está logado.
+        if (!res.ok || res.redirected || res.headers.get("x-lb-public")) return;
         const html = await res.clone().text();
         for (const m of html.matchAll(/\/_next\/static\/[^"'\s)]+/g)) assets.add(m[0].replace(/\\u0026/g, "&"));
         await shell.put(path, res);

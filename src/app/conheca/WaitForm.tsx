@@ -45,7 +45,7 @@ export function WaitForm({ source, qs, id }: { source: string; qs: string; id: s
         <button className="btn primary lp-big" disabled={state === "busy"}>{state === "busy" ? "Enviando…" : <>Entrar na lista de espera <Icon name="arrowRight" /></>}</button>
       </div>
       {err ? <p className="lp-err" role="alert">{err}</p> : null}
-      <p className="lp-note" id={`${id}-n`}>Acesso por indicação, liberado aos poucos. Seu e-mail é usado só para enviar o convite. <Link className="link" href={qs ? `/login?${qs}` : "/login"}>Já tenho conta ou convite</Link></p>
+      <p className="lp-note" id={`${id}-n`}>Acesso por indicação, liberado aos poucos. Seu e-mail é usado só para enviar o convite, que chega como um link pronto. <Link className="link" href={qs ? `/login?${qs}` : "/login"}>Já tenho conta</Link></p>
     </form>
   );
 }

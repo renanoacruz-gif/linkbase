@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/icons";
 
-export const metadata: Metadata = { title: "Termos e Privacidade — LinkBase" };
+export const metadata: Metadata = { title: "Termos e Privacidade" }; // o layout acrescenta " · LinkBase"
 export const dynamic = "force-dynamic"; // lê SUPPORT_EMAIL em tempo de execução
 
 const H = ({ id, children }: { id?: string; children: React.ReactNode }) => <h2 id={id} style={{ font: "600 22px/1.2 var(--f-head)", margin: "36px 0 10px", scrollMarginTop: 24 }}>{children}</h2>;
