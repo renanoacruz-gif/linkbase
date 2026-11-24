@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { accessOf, Cta, Ficha, Foot, meta, Top, type SP } from "./shared";
+import { Demo } from "./Demo";
 import "./landing.css";
 
 export const metadata = meta("LinkBase — Meu conhecimento, organizado.", "Guarde links, guias, repositórios e prompts em fichas claras e reencontre quando precisar. No computador, no celular e direto do navegador.", "/conheca");
@@ -32,10 +33,12 @@ const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "E
 const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "5 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
 
 const FAQ: [string, string][] = [
-  ["Onde o LinkBase funciona?", "No navegador do computador e do celular. A extensão de salvar com um clique é para Chrome e Edge no computador; no celular você instala como aplicativo e salva pelo menu Compartilhar. Também dá para colar mensagens do WhatsApp e importar favoritos, CSV, Markdown e PDFs."],
-  ["Como funciona a lista de espera?", "Você deixa o e-mail e recebe um convite quando seu acesso for liberado. O convite chega como um link pronto, que já abre o cadastro. O acesso é por indicação e liberado aos poucos, para a ferramenta crescer no ritmo em que dá para cuidar dela."],
-  ["Preciso de IA? E a minha chave?", "Não precisa: fichas, busca, coleções e projetos funcionam sem IA nenhuma. Se quiser resumos mais ricos, busca por significado e o assistente, você configura a chave do provedor que preferir, e ela fica só na sua conta. Itens marcados como privados não são enviados a serviços externos."],
-  ["E se eu quiser sair ou mudar de plano?", "Você exporta tudo em JSON, CSV, HTML ou Markdown quando quiser, em qualquer plano. Mudar de plano ou deixar o Pro expirar nunca apaga o que você guardou: o que passa do limite continua lá, só não entram itens novos até você liberar espaço."],
+  ["Como funciona a lista de espera e o acesso por convite?", "O acesso está sendo liberado aos poucos para garantir estabilidade e ouvir quem usa no dia a dia. Quando chegar a sua vez, enviamos o convite direto para o e-mail cadastrado — sem spam e sem uso para outros fins."],
+  ["Em quais navegadores e dispositivos o LinkBase funciona?", "Você pode usar no computador pela web, salvar páginas com a extensão para Chrome e Edge, instalar no celular como app (PWA) para salvar pelo menu Compartilhar e até colar mensagens do WhatsApp ou importar favoritos, CSV e PDF."],
+  ["A inteligência artificial tem acesso a tudo o que eu salvo?", "Não. A IA vem desligada por padrão. Se quiser usar resumos ou assistente, você conecta a chave do provedor que preferir (BYOK). Itens marcados como privados nunca saem do LinkBase."],
+  ["O que acontece se eu atingir os 300 itens do plano Grátis ou mudar de plano?", "Nada do que você salvou é apagado. Mudar de plano nunca remove seus itens, anotações ou coleções — o limite vale apenas para adicionar novos registros acima da cota do plano Grátis."],
+  ["Consigo exportar minha biblioteca se quiser sair?", "Sim, a qualquer momento e em qualquer plano (inclusive no Grátis). Você pode exportar tudo em JSON, CSV, HTML e Markdown, sem ficar preso à plataforma."],
+  ["Salvar páginas com comandos, scripts ou acesso restrito é seguro?", "Sim. Comandos, scripts e instaladores são guardados apenas como texto — nada é executado. O LinkBase também não captura senhas ou campos de formulário e não tenta contornar login ou bloqueios de sites."],
 ];
 
 export default async function LandingPage({ searchParams }: { searchParams: SP }) {
@@ -43,7 +46,7 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
   return (
     <div className="lp">
       <a className="lp-skip" href="#conteudo">Pular para o conteúdo</a>
-      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"], ["#perguntas", "Perguntas"]]} />
+      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"], ["#duvidas", "Dúvidas"]]} />
 
       <main id="conteudo">
         <section className="lp-wrap lp-hero">
@@ -63,6 +66,15 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
               <li key={t}><span className="lp-n">{i + 1}</span><Icon name={ic} /><h3>{t}</h3><p>{d}</p></li>
             ))}
           </ol>
+        </section>
+
+        <section className="lp-wrap lp-sec" id="demonstracao">
+          <div className="lp-head">
+            <p className="lp-eyebrow">Por dentro do cofre</p>
+            <h2>Veja como um link vira <em>ficha buscável.</em></h2>
+            <p className="lp-sub">Clique nas etapas abaixo para testar o fluxo sem criar conta.</p>
+          </div>
+          <Demo />
         </section>
 
         <section className="lp-wrap lp-sec" id="recursos">
@@ -106,12 +118,15 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
           <p className="lp-small">Mudar de plano nunca apaga o que você já guardou.</p>
         </section>
 
-        <section className="lp-wrap lp-sec" id="perguntas">
-          <h2>Perguntas frequentes</h2>
+        <section className="lp-wrap lp-sec" id="duvidas">
+          <div className="lp-head">
+            <p className="lp-eyebrow">Dúvidas frequentes</p>
+            <h2>Perguntas comuns</h2>
+          </div>
           <div className="lp-faq">
             {FAQ.map(([q, r]) => (
               <details key={q} name="faq">
-                <summary>{q}<Icon name="chevronDown" /></summary>
+                <summary>{q}<span className="dm-pm" aria-hidden /></summary>
                 <p>{r}</p>
               </details>
             ))}
