@@ -1,7 +1,7 @@
 import { test, expect, request as pwRequest, type APIRequestContext } from "@playwright/test";
 
 // Cadastro aberto com verificação de e-mail. Requer banco novo, ALLOW_SIGNUP=true, RESEND_API_KEY=teste, EMAIL_FROM=LinkBase <no-reply@exemplo.com>,
-// RESEND_API_BASE=http://127.0.0.1:4010/resend e o servidor de fixtures no ar (guarda o "e-mail enviado").
+// RESEND_API_BASE=http://127.0.0.1:4010/resend, OWNER_EMAIL=renan@exemplo.com,reservado@exemplo.com e o servidor de fixtures no ar (guarda o "e-mail enviado").
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 const FIX = process.env.FIXTURE_BASE || "http://127.0.0.1:4010";
 const ADMIN = { name: "Renan", email: "renan@exemplo.com", password: "senha-forte-123" };
@@ -182,4 +182,23 @@ test("12. link de cadastro alheio não confirma sem a senha dele: invasor que se
   // depois de confirmada, o link do invasor também não vale mais
   expect((await (await client()).post("/api/auth/verify", { data: { token: dele, password: invasor } })).status()).toBe(400);
   expect((await (await client()).post("/api/auth/login", { data: { email: vitima.email, password: invasor } })).status()).toBe(401);
+});
+
+test("13. endereço reservado ao administrador: só entra com convite emitido para ele, e convite inventado não alcança a conta pendente", async () => {
+  const dono = { name: "Reservado", email: "reservado@exemplo.com", password: "senha-reservada-1" };
+  const reg = async (extra: Record<string, unknown> = {}, password = dono.password) => (await client()).post("/api/auth/register", { data: { ...dono, password, ...extra } });
+  // cadastro aberto, mas este endereço não: sem convite, com convite inventado ou com convite sem e-mail
+  expect((await reg()).status()).toBe(403);
+  expect((await reg({ invite: "convite-inventado" })).status()).toBe(403);
+  const semEmail = await (await admin.post("/api/admin/invites", { data: { days: 1 } })).json();
+  expect((await reg({ invite: semEmail.token })).status()).toBe(403);
+  // com convite emitido para o próprio endereço: cadastro pendente, como qualquer outro
+  const inv = await (await admin.post("/api/admin/invites", { data: { days: 1, email: dono.email } })).json();
+  const ok = await reg({ invite: inv.token });
+  expect(ok.status(), await ok.text()).toBe(201);
+  expect((await ok.json()).pending_verification).toBe(true);
+  // a conta pendente existe: convite inventado não reabre o envio de links para ela
+  const n1 = (await outbox()).filter((m) => m.to.includes(dono.email)).length;
+  expect((await reg({ invite: "convite-inventado" }, "senha-do-invasor-77")).status()).toBe(403);
+  expect((await outbox()).filter((m) => m.to.includes(dono.email)).length).toBe(n1);
 });

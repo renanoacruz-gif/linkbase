@@ -81,7 +81,11 @@ on("POST", "auth/register", async (ctx) => {
   // Endereço de administrador/criador do Office: depois da conta principal só entra com convite emitido para este e-mail.
   // Cadastro aberto ou convite sem e-mail permitiriam registrar o endereço de outra pessoa antes dela.
   const reserved = n > 0 && owners.includes(email);
-  if (reserved && !inviteTok) throw new ApiError(403, "Este endereço é reservado ao administrador. Peça um convite emitido para ele.");
+  if (reserved) {
+    // Validado já aqui (sem consumir) para valer também no ramo de conta existente; o convite é consumido mais abaixo.
+    const [rinv] = inviteTok ? await sql`select email from invites where token_hash = ${sha(inviteTok)} and used_at is null and revoked_at is null and expires_at > now()` : [];
+    if (!rinv || rinv.email?.toLowerCase() !== email) throw new ApiError(403, "Este endereço é reservado ao administrador. Peça um convite emitido para ele.");
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "E-mail inválido.");
   const pw = v.req(b.password, 200, "Senha");
   if (pw.length < 10) throw new ApiError(400, "Use uma senha com pelo menos 10 caracteres.");
