@@ -78,39 +78,47 @@ on("POST", "auth/register", async (ctx) => {
   // Com OWNER_EMAIL definido, somente esse e-mail cria a conta principal (protege a instância recém-publicada)
   const owners = (process.env.OWNER_EMAIL || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
   if (n === 0 && owners.length && !owners.includes(email)) throw new ApiError(403, "Este endereço não está autorizado a criar a conta principal.");
+  // Endereço de administrador/criador do Office: depois da conta principal só entra com convite emitido para este e-mail.
+  // Cadastro aberto ou convite sem e-mail permitiriam registrar o endereço de outra pessoa antes dela.
+  const reserved = n > 0 && owners.includes(email);
+  if (reserved && !inviteTok) throw new ApiError(403, "Este endereço é reservado ao administrador. Peça um convite emitido para ele.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "E-mail inválido.");
   const pw = v.req(b.password, 200, "Senha");
   if (pw.length < 10) throw new ApiError(400, "Use uma senha com pelo menos 10 caracteres.");
   const needVerify = n > 0 && !closed && signupNeedsVerification();
   const [exists] = await sql`select id, email_verified_at from users where email = ${email}`;
   if (exists) {
-    // conta ainda não confirmada: só reenvia o link (não altera senha, então ninguém sequestra o e-mail alheio)
-    if (needVerify && !exists.email_verified_at) return json({ pending_verification: true, email_sent: await sendVerification(ctx, exists.id, email) }, 201);
+    // conta ainda não confirmada: novo link, com a senha deste cadastro. A conta não é alterada: quem confirma o link recebido na
+    // caixa de e-mail é o dono do endereço, e a senha que vale é a do link confirmado (cadastro prévio de invasor não sequestra).
+    if (needVerify && !exists.email_verified_at) return json({ pending_verification: true, email_sent: await sendVerification(ctx, exists.id, email, await hashPassword(pw)) }, 201);
     throw new ApiError(409, "Já existe uma conta com este e-mail.");
   }
   let inviteId: string | null = null;
-  if (closed) {
+  if (closed || reserved) {
     const [inv] = await sql`select email from invites where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now()`;
     if (!inv) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
     if (inv.email && inv.email.toLowerCase() !== email) throw new ApiError(403, "Este convite foi emitido para outro e-mail.");
+    if (reserved && inv.email?.toLowerCase() !== email) throw new ApiError(403, "O convite para este endereço precisa ser emitido para ele.");
     // uso único, mesmo com cadastros simultâneos
     const [claimed] = await sql`update invites set used_at = now() where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now() returning id`;
     if (!claimed) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
     inviteId = claimed.id;
   }
-  const [u] = await sql`insert into users (email, name, password_hash, email_verified_at) values (${email}, ${v.str(b.name, 100)}, ${await hashPassword(pw)}, ${needVerify ? null : new Date()}) returning id, email, name`;
+  const pwHash = await hashPassword(pw);
+  // com verificação, a conta nasce com uma senha-isca; a do cadastro fica no link e só passa a valer quando ele é confirmado
+  const [u] = await sql`insert into users (email, name, password_hash, email_verified_at) values (${email}, ${v.str(b.name, 100)}, ${needVerify ? await hashPassword(newToken()) : pwHash}, ${needVerify ? null : new Date()}) returning id, email, name`;
   if (inviteId) await sql`update invites set used_by = ${u.id} where id = ${inviteId}`;
   await saveSettings(u.id, {});
-  if (needVerify) return json({ pending_verification: true, email_sent: await sendVerification(ctx, u.id, email) }, 201);
+  if (needVerify) return json({ pending_verification: true, email_sent: await sendVerification(ctx, u.id, email, pwHash) }, 201);
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 201, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
 
 // Confirmação de e-mail (cadastro aberto): o link prova a posse do endereço e já abre a sessão.
-async function sendVerification(ctx: Ctx, userId: string, email: string): Promise<boolean> {
+async function sendVerification(ctx: Ctx, userId: string, email: string, pendingHash: string | null = null): Promise<boolean> {
   if (!emailEnabled()) return false;
   const token = newToken();
-  await sql`insert into email_verifications (user_id, token_hash, expires_at) values (${userId}, ${sha(token)}, now() + interval '24 hours')`;
+  await sql`insert into email_verifications (user_id, token_hash, pending_hash, expires_at) values (${userId}, ${sha(token)}, ${pendingHash}, now() + interval '24 hours')`;
   const link = `${process.env.APP_URL || ctx.url.origin}/login?verificar=${token}`;
   try {
     await sendEmail(email, "Confirme seu e-mail no LinkBase", `<p>Confirme seu endereço para ativar sua conta no LinkBase. O link vale por 24 horas e só funciona uma vez.</p><p><a href="${link}">${link}</a></p><p>Se você não criou esta conta, ignore este e-mail.</p>`);
@@ -121,10 +129,24 @@ async function sendVerification(ctx: Ctx, userId: string, email: string): Promis
 }
 on("POST", "auth/verify", async (ctx) => {
   await rateLimit("verify:" + ip(ctx.req), 20, 3600);
-  const t = v.req((await readJson(ctx.req)).token, 200, "Link");
-  const [r] = await sql`update email_verifications set used_at = now() where token_hash = ${sha(t)} and used_at is null and expires_at > now() returning user_id`;
+  const b = await readJson(ctx.req);
+  const t = v.req(b.token, 200, "Link");
+  const [row] = await sql`select pending_hash from email_verifications where token_hash = ${sha(t)} and used_at is null and expires_at > now()`;
+  if (!row) throw new ApiError(400, "Link inválido, expirado ou já usado. Peça um novo na tela de entrada.");
+  if (row.pending_hash) {
+    // O link prova a posse do e-mail; a senha do cadastro prova que este link é do cadastro de quem clicou. Um link criado por outra
+    // pessoa para o seu endereço (cadastro com a senha dela) não confirma sem essa senha. A tentativa errada não consome o link.
+    const pw = typeof b.password === "string" ? b.password : "";
+    if (!pw) throw new ApiError(400, "Digite a senha que você escolheu no cadastro para confirmar.", { codigo: "SENHA_NECESSARIA" });
+    await rateLimit("verify-pw:" + sha(t).slice(0, 32), 5, 3600);
+    if (!(await verifyPassword(pw, row.pending_hash))) throw new ApiError(400, "Esta senha não é a do cadastro deste link. Se você não a lembra, volte e use “Esqueci minha senha”.", { codigo: "SENHA_NAO_CONFERE" });
+  }
+  const [r] = await sql`update email_verifications set used_at = now() where token_hash = ${sha(t)} and used_at is null and expires_at > now() returning user_id, pending_hash`;
   if (!r) throw new ApiError(400, "Link inválido, expirado ou já usado. Peça um novo na tela de entrada.");
-  const [u] = await sql`update users set email_verified_at = coalesce(email_verified_at, now()) where id = ${r.user_id} returning id, email, name`;
+  // a senha do cadastro só entra enquanto a conta ainda não foi confirmada; link antigo nunca troca a senha de conta confirmada
+  const [u] = await sql`update users set password_hash = case when email_verified_at is null and ${r.pending_hash}::text is not null then ${r.pending_hash}::text else password_hash end,
+                        email_verified_at = coalesce(email_verified_at, now()) where id = ${r.user_id} returning id, email, name`;
+  await sql`update email_verifications set used_at = now() where user_id = ${u.id} and used_at is null`;
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 200, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
@@ -134,7 +156,11 @@ on("POST", "auth/resend-verification", async (ctx) => {
   const email = v.req((await readJson(ctx.req)).email, 200, "E-mail").toLowerCase();
   await rateLimit("resend-verify-email:" + email, 3, 3600);
   const [u] = await sql`select id from users where email = ${email} and email_verified_at is null`;
-  if (u) await sendVerification(ctx, u.id, email);
+  if (u) {
+    // o novo link mantém a senha do cadastro mais recente, para quem perdeu o e-mail original não ficar com uma senha-isca
+    const [last] = await sql`select pending_hash from email_verifications where user_id = ${u.id} order by created_at desc limit 1`;
+    await sendVerification(ctx, u.id, email, last?.pending_hash ?? null);
+  }
   return json({ ok: true });
 }, { public: true });
 
@@ -268,7 +294,15 @@ on("POST", "auth/login", async (ctx) => {
   await rateLimit("login:" + ip(ctx.req), 10, 600);
   await rateLimit("login-email:" + email, 8, 600);
   const [u] = await sql`select id, email, name, password_hash, email_verified_at from users where email = ${email}`;
-  if (!u || !(await verifyPassword(v.req(b.password, 200, "Senha"), u.password_hash))) throw new ApiError(401, "E-mail ou senha incorretos.");
+  const pw = u ? v.req(b.password, 200, "Senha") : "";
+  let ok = !!u && (await verifyPassword(pw, u.password_hash));
+  if (u && !ok && !u.email_verified_at) {
+    // conta ainda não confirmada: a senha do cadastro está no link pendente (a conta guarda uma senha-isca)
+    for (const p of await sql`select pending_hash from email_verifications where user_id = ${u.id} and pending_hash is not null and used_at is null and expires_at > now() order by created_at desc limit 3`) {
+      if (await verifyPassword(pw, p.pending_hash)) { ok = true; break; }
+    }
+  }
+  if (!u || !ok) throw new ApiError(401, "E-mail ou senha incorretos.");
   if (!u.email_verified_at) throw new ApiError(403, "Confirme seu e-mail para entrar. Reenvie o link abaixo se precisar.", { codigo: "EMAIL_NAO_VERIFICADO" });
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: { id: u.id, email: u.email, name: u.name } }, 200, { "set-cookie": sessionCookie(token, isSecure(ctx)) });

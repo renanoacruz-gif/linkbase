@@ -24,9 +24,15 @@ function LoginInner() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null); // e-mail aguardando confirmação
   const [hp, setHp] = useState(""); // isca anti-robô (campo oculto)
+  const [needPw, setNeedPw] = useState(false); // o link pede a senha do cadastro (prova que ele é de quem clicou)
+  const [vpw, setVpw] = useState("");
   useEffect(() => {
     if (verifyToken) {
-      api("auth/verify", { body: { token: verifyToken } }).then(() => { location.href = "/comece"; }).catch((e) => setErr((e as Error).message));
+      // links antigos (sem senha pendente) confirmam sozinhos; os novos respondem SENHA_NECESSARIA sem consumir o link
+      api("auth/verify", { body: { token: verifyToken } }).then(() => { location.href = "/comece"; }).catch((e) => {
+        if ((e as { data?: { codigo?: string } }).data?.codigo === "SENHA_NECESSARIA") setNeedPw(true);
+        else setErr((e as Error).message);
+      });
       return;
     }
     api<{ hasUsers: boolean; allowSignup: boolean; emailReset: boolean; user: unknown }>("auth/status").then((s) => {
@@ -70,6 +76,19 @@ function LoginInner() {
       setBusy(false);
     }
   };
+  const confirmWithPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      await api("auth/verify", { body: { token: verifyToken, password: vpw } });
+      location.href = "/comece";
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const resend = async () => {
     setBusy(true);
     try {
@@ -88,9 +107,13 @@ function LoginInner() {
     return (
       <div className="auth">
         <div className="art island"><Logo size={44} /><h1 style={{ marginTop: 28 }}>LinkBase</h1><p>Meu conhecimento, organizado.</p></div>
-        <form onSubmit={(e) => e.preventDefault()} aria-labelledby="auth-title">
-          <h2 id="auth-title" style={{ fontSize: 26 }}>{verifyToken ? "Confirmando e-mail" : "Confirme seu e-mail"}</h2>
-          {verifyToken ? (err ? null : <p className="muted" style={{ margin: 0 }}><span className="spinner" /> Validando o link…</p>)
+        <form onSubmit={needPw ? confirmWithPassword : (e) => e.preventDefault()} aria-labelledby="auth-title">
+          <h2 id="auth-title" style={{ fontSize: 26 }}>{verifyToken ? (needPw ? "Confirme sua senha" : "Confirmando e-mail") : "Confirme seu e-mail"}</h2>
+          {verifyToken ? (needPw ? <>
+            <p className="muted" style={{ margin: 0 }}>Para ativar a conta, digite a senha que você criou ao se cadastrar. Assim garantimos que este link é do seu cadastro.</p>
+            <label className="field"><span>Senha do cadastro</span><input className="input" type="password" required autoComplete="current-password" autoFocus value={vpw} onChange={(e) => setVpw(e.target.value)} /></label>
+            <button className="btn primary block" style={{ minHeight: 44 }} disabled={busy || !vpw}>{busy ? <span className="spinner" /> : null}Confirmar e entrar</button>
+          </> : err ? null : <p className="muted" style={{ margin: 0 }}><span className="spinner" /> Validando o link…</p>)
             : <p className="muted" style={{ margin: 0 }}>Enviamos um link de confirmação para <strong>{pending}</strong>. Ele vale por 24 horas. Confira também o spam.</p>}
           {err && <div className="notice bad" role="alert">{err}</div>}
           {info && <div className="notice" role="status">{info}</div>}

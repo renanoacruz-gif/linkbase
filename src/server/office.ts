@@ -62,6 +62,8 @@ async function gate(ctx: Ctx, level: "criador" | "office") {
   // Só sessão de navegador: token da extensão ou qualquer cabeçalho Authorization não entra.
   if (!ctx.user || ctx.req.headers.get("authorization")) throw notFound();
   if (!isCreatorEmail(ctx.user.email)) { await denied(ctx, "conta não é a do criador"); throw notFound(); }
+  // E-mail do criador precisa estar confirmado: a conta de um endereço não confirmado não prova que é dele.
+  if (!(await sql`select 1 from users where id = ${ctx.user.id} and email_verified_at is not null`).length) { await denied(ctx, "e-mail do criador não confirmado"); throw notFound(); }
   if (!["GET", "HEAD"].includes(ctx.req.method)) {
     // Escrita exige o cabeçalho Origin do próprio site (o restante do app aceita a ausência dele).
     const origin = ctx.req.headers.get("origin"), host = ctx.req.headers.get("x-forwarded-host") || ctx.req.headers.get("host");

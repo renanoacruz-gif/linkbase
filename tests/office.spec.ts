@@ -52,7 +52,12 @@ test.beforeAll(async () => {
   const st = await (await admin.get("/api/auth/status")).json();
   const r = st.hasUsers ? await admin.post("/api/auth/login", { data: ADMIN }) : await admin.post("/api/auth/register", { data: ADMIN });
   expect(r.ok(), await r.text()).toBeTruthy();
-  const inv = await (await admin.post("/api/admin/invites", { data: { days: 1 } })).json();
+  // E-mail de administrador só entra com convite emitido para ele: sem convite ou com convite sem e-mail, ninguém registra o endereço alheio
+  const aberto = await (await admin.post("/api/admin/invites", { data: { days: 1 } })).json();
+  expect((await guest.post("/api/auth/register", { data: GUEST })).status()).toBe(403);
+  const semEmail = await guest.post("/api/auth/register", { data: { ...GUEST, invite: aberto.token } });
+  expect(semEmail.status(), await semEmail.text()).toBe(403);
+  const inv = await (await admin.post("/api/admin/invites", { data: { days: 1, email: GUEST.email } })).json();
   const g = await guest.post("/api/auth/register", { data: { ...GUEST, invite: inv.token } });
   expect(g.status(), await g.text()).toBe(201);
 });
@@ -395,8 +400,8 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   eng = (await get("engenharia")).d;
   const em = (await get("engenharia")).m;
-  expect(em.migracoes.value).toBe(13);
-  expect(em.migracao_ultima.text_value).toBe("013_office_reports.sql");
+  expect(em.migracoes.value).toBe(14);
+  expect(em.migracao_ultima.text_value).toBe("014_pending_password.sql");
   expect(em.versao.text_value).toMatch(/^[0-9a-f]{40}$/);
   expect(Object.keys(em).some((k) => k.startsWith("gh_"))).toBe(false);
   expect(eng.runs.map((r: { tool_id: string }) => r.tool_id).sort()).toEqual(["banco.migracoes", "build.versao"]);
@@ -767,7 +772,7 @@ test("10. inteligência: doze perguntas respondidas só com registros, lacunas d
     expect(answers.gastos.unavailable.some((u) => /faturas/.test(u.what))).toBe(true);
     expect(fact(answers.gastos, /Créditos de deploy/)?.kind).toBe("estimativa");
     expect(answers.ultima_alteracao.unavailable.some((u) => /último commit/.test(u.what) && u.kind === "nao_conectado")).toBe(true);
-    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("013_office_reports.sql");
+    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("014_pending_password.sql");
     expect(answers.impedimentos.summary).toContain("não infere causas");
     expect(answers.tres_dias.links.some((l) => l.href.startsWith("#reuniao-"))).toBe(true);
     expect(answers.entregas.lists.some((l) => l.title.startsWith("Sem entrega registrada"))).toBe(true);
@@ -863,7 +868,7 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await expect(page.locator(".of-ind", { hasText: "Repositório" }).getByText("Não conectado")).toBeVisible();
   await page.getByRole("button", { name: "Coletar agora" }).click();
   await expect(page.locator(".of-metric", { hasText: "Commit em execução" })).toBeVisible();
-  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("13");
+  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("14");
   await expect(page.locator(".of-ind", { hasText: "Testes automatizados" }).getByText("Sem dados")).toBeVisible();
   await expect(page.locator(".of-ind", { hasText: "Commits" }).getByText("Sem dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
@@ -965,4 +970,21 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await page.getByRole("button", { name: "Bloquear" }).click();
   await expect(page.getByRole("heading", { name: "Confirme que é você" })).toBeVisible();
   await ctx.close();
+});
+
+test("12. o criador precisa ter o e-mail confirmado: sem isso o Office responde 404 como se não existisse", async () => {
+  test.skip(!process.env.DATABASE_URL, "exige DATABASE_URL");
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  try {
+    expect((await admin.get("/api/office/status")).status()).toBe(200);
+    await sql`update users set email_verified_at = null where email = ${ADMIN.email}`;
+    const r = await admin.get("/api/office/status");
+    expect(r.status()).toBe(404);
+    expect(await r.text()).toBe(await (await anon.get("/api/office/rota-que-nao-existe")).text());
+    await sql`update users set email_verified_at = now() where email = ${ADMIN.email}`;
+    expect((await admin.get("/api/office/status")).status()).toBe(200);
+  } finally {
+    await sql`update users set email_verified_at = coalesce(email_verified_at, now()) where email = ${ADMIN.email}`;
+    await sql.end();
+  }
 });

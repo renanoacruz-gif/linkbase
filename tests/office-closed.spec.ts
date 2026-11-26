@@ -34,13 +34,13 @@ test("2. as migrações do Office são separadas: se falharem, o Office fica ind
   const names = async () => (await sql`select name from schema_migrations order by name`).map((r) => r.name as string);
   try {
     // até aqui ninguém abriu o Office nem rodou o agendador: só as migrações do app existem
-    expect(await names()).toHaveLength(9);
+    expect(await names()).toHaveLength(10);
     expect((await names()).some((n) => n.includes("office"))).toBe(false);
     // provoca a falha: uma tabela incompatível no lugar da que a migração 010 preenche
     await sql`create schema office`;
     await sql`create table office.departments (x int)`;
     expect((await cron()).status()).toBe(200); // o agendador do LinkBase roda do mesmo jeito
-    expect(await names()).toHaveLength(9); // a migração do Office falhou inteira, sem deixar nada pela metade
+    expect(await names()).toHaveLength(10); // a migração do Office falhou inteira, sem deixar nada pela metade
     expect((await sql`select count(*)::int as n from information_schema.tables where table_schema = 'office'`)[0].n).toBe(1);
     // o app continua de pé
     expect((await admin.get("/api/health")).status()).toBe(200);

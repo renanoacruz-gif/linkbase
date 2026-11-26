@@ -58,7 +58,7 @@ Requer banco novo, `ALLOW_SIGNUP=false` e `FREE_MAX_ITEMS=5` e `FREE_RICH_QUOTA=
 
 Requer banco novo, o servidor de fixtures no ar (porta 4010, guarda os e-mails enviados em `/resend/outbox`) e `ALLOW_SIGNUP=true RESEND_API_KEY=teste EMAIL_FROM="LinkBase <no-reply@exemplo.com>" RESEND_API_BASE=http://127.0.0.1:4010/resend`.
 
-10 fluxos: status anuncia a verificação; cadastro não abre sessão e o login responde 403 `EMAIL_NAO_VERIFICADO`; link confirma, abre a sessão e vale uma vez; conta nova nasce Grátis e sem admin; e-mail já usado → 409, e conta pendente só recebe novo link sem trocar a senha; reenvio responde igual para e-mail existente e inexistente; campo isca de robô não cria conta; redefinir senha por e-mail também confirma; admin vê “não verificado”; tela “Confirme seu e-mail” e link de confirmação. Sem e-mail configurado, o cadastro aberto segue entrando direto (coberto pela suíte `assistant-api`).
+12 fluxos: status anuncia a verificação; cadastro não abre sessão e o login responde 403 `EMAIL_NAO_VERIFICADO`; o link confirma só com a senha do cadastro (prova que o link é de quem clicou), abre a sessão e vale uma vez; conta nova nasce Grátis e sem admin; e-mail já usado → 409, e conta pendente recebe novo link com a senha do novo cadastro (a conta guarda uma senha-isca até a confirmação: cadastro prévio de invasor não sequestra o e-mail, e o link criado por outra pessoa não confirma sem a senha dela); reenvio mantém a senha do cadastro; reenvio responde igual para e-mail existente e inexistente; campo isca de robô não cria conta; redefinir senha por e-mail também confirma; admin vê “não verificado”; tela “Confirme seu e-mail” e link de confirmação. Sem e-mail configurado, o cadastro aberto segue entrando direto (coberto pela suíte `assistant-api`).
 
 ## Segurança (manual, servidor sem a variável de teste)
 
@@ -97,6 +97,7 @@ Teste 3 de `tests/office-closed.spec.ts`: o agendador (`/api/cron`) apaga `rate_
 
 17 fluxos em três execuções com ambientes diferentes (tabela em `docs/OFFICE.md` → Testes).
 
+- **Endereço reservado:** depois da conta principal, o e-mail de um administrador só se cadastra com convite emitido para ele (sem convite ou com convite sem e-mail, 403). O criador precisa ter o e-mail confirmado, senão o Office responde 404.
 - **Blindagem:** sem login, com outra conta (mesmo administradora do app), com token da extensão ou com cabeçalho `Authorization`, a API responde o mesmo 404 de uma rota inexistente e a página `/office` responde 404; escrita sem `Origin` é recusada; sem `OWNER_EMAIL` o Office não existe; tentativa de outra conta fica registrada e vira alerta.
 - **Segundo fator:** vetores da RFC 6238, ativação com senha, código de uso único, elevação presa à sessão, uma sessão por vez, bloqueio depois de 5 códigos errados (nem o código certo entra).
 - **Tarefas:** início vazio, máquina de estados, evidência obrigatória, aprovação de nível 2 e 3, escopo travado, dependências sem ciclo, mudança de responsável.
