@@ -368,6 +368,39 @@ test("sincronização entre dispositivos: salvo no celular, encontrado no comput
   await phone.close();
 });
 
+test("sair apaga o espelho local: nada de uma conta fica no navegador para a próxima", async ({ browser }) => {
+  // sessão própria: sair aqui não pode derrubar a sessão `storage` usada pelos outros testes
+  const c = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const p = await c.newPage();
+  const login = await p.request.post("/api/auth/login", { data: { email: USER.email, password: USER.password }, headers: { origin: "http://127.0.0.1:3000" } });
+  expect(login.ok()).toBeTruthy();
+  await p.goto("/biblioteca");
+  await expect(p.locator(".irow").first()).toBeVisible();
+  await p.waitForTimeout(2500); // sincronização do IndexedDB
+  const idb = (op: "count" | "seed", store: string) => p.evaluate(([o, s]) => new Promise<number>((res, rej) => {
+    const r = indexedDB.open("linkbase");
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const db = r.result;
+      const t = db.transaction(s, o === "seed" ? "readwrite" : "readonly");
+      const st = t.objectStore(s);
+      const q = o === "seed" ? st.add(s === "outbox" ? { op: "residuo" } : { id: "residuo", key: "residuo" }) : st.count();
+      t.oncomplete = () => { db.close(); res(o === "count" ? (q as IDBRequest<number>).result : 1); };
+      t.onerror = () => rej(t.error);
+    };
+  }), [op, store] as const);
+  const stores = ["items", "collections", "projects", "prompts", "outbox", "meta"];
+  // antes de sair: itens sincronizados e resíduos de cada store (inclusive a fila de envio pendente)
+  for (const s of stores.slice(1)) await idb("seed", s);
+  for (const s of stores) expect(await idb("count", s), `${s} antes de sair`).toBeGreaterThan(0);
+  await p.goto("/configuracoes#conta");
+  await p.getByRole("button", { name: "Sair" }).click();
+  // a página navega depois de sair (início ou login): -1 = contexto trocando, tenta de novo
+  for (const s of stores) await expect.poll(() => idb("count", s).catch(() => -1), { message: `${s} depois de sair`, timeout: 20000 }).toBe(0);
+  expect((await p.request.get("/api/auth/me")).status()).toBe(401);
+  await c.close();
+});
+
 test("validação visual e de navegação nas seis resoluções", async ({ browser }) => {
   test.setTimeout(400_000);
   const list = await items(page.request);

@@ -8,7 +8,9 @@ export async function getConfig() {
   return { server: c.server || DEFAULT_SERVER, token: c.token || null, email: c.email || null, blocked: c.blocked || [], prefs: { badge: false, ...(c.prefs || {}) } };
 }
 export const setConfig = (patch) => store.set(patch);
-export const disconnect = () => store.remove(["token", "email", "lists"]);
+// Em 401 (token expirado) a fila é mantida para reenvio; na desconexão pedida pelo usuário ela é apagada,
+// porque guarda páginas capturadas e não pode seguir para outra conta.
+export const disconnect = (clearQueue = false) => store.remove(clearQueue ? ["token", "email", "lists", "queue"] : ["token", "email", "lists"]);
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }

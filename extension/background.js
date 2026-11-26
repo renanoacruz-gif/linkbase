@@ -97,7 +97,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
       }
     }
     if (msg?.type === "linkbase:disconnect" && c.server === origin) {
-      await disconnect();
+      await disconnect(true);
       return reply({ ok: true });
     }
     reply({ ok: false, error: "Mensagem desconhecida." });

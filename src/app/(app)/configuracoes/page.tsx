@@ -246,7 +246,7 @@ function Account() {
   return (
     <>
       <div className="setting"><div className="txt"><b>{me?.user.name || "Conta"}</b><span>{me?.user.email}</span></div>
-        <button className="btn sm" onClick={async () => { await api("auth/logout", { method: "POST" }); await idb.clear("items"); await idb.meta.set("since", null); location.href = "/"; }}><Icon name="logout" /> Sair</button></div>
+        <button className="btn sm" onClick={async () => { await api("auth/logout", { method: "POST" }); for (const st of ["items", "collections", "projects", "prompts", "outbox", "meta"] as const) await idb.clear(st); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); location.href = "/"; }}><Icon name="logout" /> Sair</button></div>
       <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Alterar senha</b><span>Encerra as outras sessões.</span></div>
         <div className="row-gap"><input className="input" type="password" placeholder="Senha atual" autoComplete="current-password" style={{ width: 160 }} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /><input className="input" type="password" placeholder="Nova senha (10+)" autoComplete="new-password" style={{ width: 170 }} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           <button className="btn sm" disabled={!pw.current || pw.next.length < 10} onClick={async () => { try { await api("auth/password", { body: pw }); toast("Senha alterada."); setPw({ current: "", next: "" }); reload(); } catch (e) { toast((e as Error).message, { error: true }); } }}>Alterar</button></div></div>

@@ -8,7 +8,7 @@ async function render() {
   $("srv").textContent = hostOf(c.server);
   $("conn").textContent = c.token ? "Desconectar" : "Conectar";
   $("conn").onclick = async () => {
-    if (c.token) { await disconnect(); render(); } else chrome.tabs.create({ url: `${c.server}/extensao` });
+    if (c.token) { await disconnect(true); render(); } else chrome.tabs.create({ url: `${c.server}/extensao` });
   };
   $("blocked").value = c.blocked.join("\n");
   $("badge").checked = c.prefs.badge && (await chrome.permissions.contains({ permissions: ["tabs"] }));

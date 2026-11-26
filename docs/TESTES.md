@@ -34,8 +34,9 @@ npm run test:e2e                                      # CHROME_PATH=… se neces
 | 16 | PWA: manifest, service worker, biblioteca offline, link salvo offline e enviado ao reconectar |
 | 17 | Salvo no “iPhone” (contexto móvel) → encontrado no computador; página de compartilhamento |
 | 18 | 6 resoluções × 9 telas: sem rolagem horizontal, navegação adequada, screenshots |
+| 19 | Sair apaga o espelho local (itens, coleções, projetos, prompts, fila de envio e meta) |
 
-Resultado da última execução: **18/18 aprovados**.
+Resultado da última execução: **19/19 aprovados**.
 
 ## API do assistente (Playwright, `tests/assistant-api.spec.ts`)
 

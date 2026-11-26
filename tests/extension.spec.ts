@@ -243,6 +243,31 @@ test("painel lateral busca na biblioteca e desconectar revoga o acesso", async (
   expect(await sw.evaluate(async () => (await chrome.storage.local.get("token")).token)).toBeUndefined();
 });
 
+test("desconectar pelo usuário apaga a fila offline; token expirado (401) a mantém para reenvio", async () => {
+  const entry = { p: { url: "https://exemplo.com/pagina-capturada" }, at: Date.now() };
+  const seed = () => sw.evaluate((e) => chrome.storage.local.set({ token: "lbx_residuo_de_outra_conta_000000", email: "outra@exemplo.com", queue: [e] }), entry);
+  const state = () => sw.evaluate(() => chrome.storage.local.get(["token", "queue"]));
+  const opts = await ctx.newPage();
+  await opts.goto(`chrome-extension://${EXT_ID}/options.html`);
+  // 401: lib.js chama disconnect() sem argumento; a fila precisa sobreviver (o flush reenvia depois)
+  await seed();
+  await opts.evaluate(async () => { const m = await import(chrome.runtime.getURL("lib.js")); await m.disconnect(); });
+  const expired = await state();
+  expect(expired.token).toBeUndefined();
+  expect(expired.queue).toHaveLength(1);
+  // botão "Desconectar" das opções: a fila guarda páginas capturadas e não pode seguir para outra conta
+  await seed();
+  await opts.reload();
+  await expect(opts.locator("#conn")).toHaveText("Desconectar");
+  await expect(opts.getByText("1 página na fila")).toBeVisible();
+  await opts.locator("#conn").click();
+  await expect(opts.getByText("Fila vazia")).toBeVisible();
+  const cleared = await state();
+  expect(cleared.token).toBeUndefined();
+  expect(cleared.queue).toBeUndefined();
+  await opts.close();
+});
+
 test("pacote da loja: manifest sem 'key', sem código remoto e com tudo o que o manifest cita", async () => {
   execFileSync("node", ["scripts/build-extension.mjs", "--store"], { cwd: join(__dirname, "..") });
   const ver = JSON.parse(readFileSync(join(__dirname, "..", "extension", "manifest.json"), "utf8")).version;
