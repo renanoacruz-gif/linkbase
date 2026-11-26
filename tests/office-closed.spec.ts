@@ -58,3 +58,20 @@ test("2. as migrações do Office são separadas: se falharem, o Office fica ind
     await sql.end();
   }
 });
+
+test("3. o agendador apaga limites de tentativa e sessões vencidos e preserva os vigentes", async () => {
+  test.skip(!process.env.DATABASE_URL || !process.env.CRON_SECRET, "exige DATABASE_URL e CRON_SECRET");
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  try {
+    const [u] = await sql`select id from users where email = ${ADMIN.email}`;
+    await sql`insert into rate_limits (key, count, window_start) values ('teste-velho', 3, now() - interval '3 days'), ('teste-vigente', 3, now())`;
+    await sql`insert into sessions (id, user_id, user_agent, expires_at) values ('teste-sessao-vencida', ${u.id}, 'teste', now() - interval '1 day'), ('teste-sessao-vigente', ${u.id}, 'teste', now() + interval '1 day')`;
+    expect((await cron()).status()).toBe(200);
+    expect((await sql`select key from rate_limits where key like 'teste-%' order by key`).map((r) => r.key)).toEqual(["teste-vigente"]);
+    expect((await sql`select id from sessions where id like 'teste-sessao-%' order by id`).map((r) => r.id)).toEqual(["teste-sessao-vigente"]);
+    await sql`delete from rate_limits where key like 'teste-%'`;
+    await sql`delete from sessions where id like 'teste-sessao-%'`;
+  } finally {
+    await sql.end();
+  }
+});

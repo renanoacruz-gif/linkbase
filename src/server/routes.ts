@@ -1,4 +1,6 @@
 import { sql, ensureMigrated } from "./db";
+import { clientIp } from "../lib/client-ip";
+import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
 import { assertSafeUrl } from "./fetcher";
 import { newToken, sha, isAdmin, requireAdmin, emailEnabled, sendEmail, signupNeedsVerification } from "./access";
@@ -1157,7 +1159,7 @@ on("POST", "push/subscribe", async (ctx) => {
   if (!pushEnabled()) throw new ApiError(400, "Notificações push não configuradas no servidor (VAPID).");
   const b = await readJson(ctx.req);
   const endpoint = v.req(b.endpoint, 1000, "endpoint");
-  if (!/^https:\/\//.test(endpoint)) throw new ApiError(400, "Endpoint inválido.");
+  if (!isPushEndpoint(endpoint)) throw new ApiError(400, "Endpoint inválido.");
   await sql`insert into push_subscriptions (user_id, endpoint, keys) values (${ctx.user.id}, ${endpoint}, ${sql.json(b.keys || {})})
             on conflict (endpoint) do update set user_id = excluded.user_id, keys = excluded.keys`;
   return json({ ok: true });
@@ -1175,6 +1177,8 @@ on("POST", "cron", async (ctx) => {
   const given = ctx.req.headers.get("authorization")?.replace(/^Bearer /, "") || qs(ctx.url, "secret");
   if (!secret || given !== secret) throw new ApiError(401, "Não autorizado.");
   await sql`delete from users where email_verified_at is null and created_at < now() - interval '7 days'`; // cadastros nunca confirmados
+  await sql`delete from rate_limits where window_start < now() - interval '1 day'`; // nenhuma janela de limite passa de 1 h
+  await sql`delete from sessions where expires_at < now()`;
   await officeCron().catch((e) => console.error("[office] ciclo do agendador", e)); // batimento, coleta e cobrança do Office; falha aqui não interrompe o agendador
   await scheduleChecks();
   return json(await processQueue({ budgetMs: 30000, maxJobs: 20 }));
@@ -1320,7 +1324,7 @@ function cookie(req: Request, name: string) {
   return m ? decodeURIComponent(m[1]) : undefined;
 }
 function ip(req: Request) {
-  return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  return clientIp(req.headers);
 }
 function isSecure(ctx: Ctx) {
   return ctx.url.protocol === "https:" || ctx.req.headers.get("x-forwarded-proto") === "https";

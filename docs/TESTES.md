@@ -84,6 +84,14 @@ Também em `tests/access.spec.ts`: exclusão de conta (exige senha e confirmaç�
 
 Teste 7 de `tests/access.spec.ts`: IA sem cota compartilhada, provedores isolados por conta, Ollama/URL local só para o administrador, URL base livre ignorada em provedores oficiais.
 
+Teste 8 de `tests/access.spec.ts`: o limite de login vale para o IP anexado pelo proxy (último item de `X-Forwarded-For`); forjar o início da lista não burla o limite (12 tentativas, 10 × 401 e depois 429).
+
+## Segurança — funções puras (`tests/seguranca.spec.ts`)
+
+Não precisa de servidor nem de banco (`npx playwright test tests/seguranca.spec.ts`). Cobre `isPushEndpoint` (só serviços de push de Chrome, Edge, Firefox e Safari; recusa hosts internos, credenciais na URL, prefixo no lugar de sufixo e porta diferente de 443) e `clientIp` (IP do proxy de confiança, `TRUSTED_PROXY_HOPS`, cabeçalhos de plataforma só quando `NETLIFY`/`VERCEL` estão definidos). A rota `push/subscribe` em si não é exercitada pela suíte: exige `VAPID_*` no servidor de teste.
+
+Teste 3 de `tests/office-closed.spec.ts`: o agendador (`/api/cron`) apaga `rate_limits` com mais de 1 dia e sessões vencidas e preserva as vigentes.
+
 
 ## LinkBase Office (`tests/office.spec.ts`, `tests/office-github.spec.ts`, `tests/office-closed.spec.ts`)
 

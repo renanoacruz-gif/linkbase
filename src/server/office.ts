@@ -2,6 +2,7 @@
 // Só o criador entra (primeiro e-mail de OWNER_EMAIL, preso à conta que ativou o segundo fator), sempre por sessão de navegador.
 // Para qualquer outra pessoa, com ou sem login, estas rotas respondem 404, como se não existissem.
 import { sql } from "./db";
+import { clientIp } from "../lib/client-ip";
 import { ApiError, json, readJson, v } from "./http";
 import { isCreatorEmail } from "./office-access";
 import { ensureOfficeMigrated } from "./office-migrate";
@@ -44,7 +45,7 @@ function sessionId(req: Request) {
 // ---------------- Segundo fator e sessão elevada ----------------
 
 const notFound = () => new ApiError(404, "Rota não encontrada.");
-const clientOf = (req: Request) => ({ ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "desconhecido", agente: (req.headers.get("user-agent") || "").slice(0, 120) });
+const clientOf = (req: Request) => ({ ip: clientIp(req.headers, process.env, "desconhecido"), agente: (req.headers.get("user-agent") || "").slice(0, 120) });
 
 // Outra conta tentou alcançar o Office: fica registrado (no máximo 5 registros por hora por conta) e vira alerta para o criador.
 async function denied(ctx: Ctx, motivo: string) {
