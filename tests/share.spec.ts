@@ -15,6 +15,7 @@ let dono: APIRequestContext, outra: APIRequestContext, anon: APIRequestContext;
 
 const client = () => pwRequest.newContext({ baseURL: APP, extraHTTPHeaders: { ...H, "x-forwarded-for": `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } });
 const share = (c: APIRequestContext, data: Record<string, unknown>, headers: Record<string, string> = {}) => c.post("/api/capture/share", { data, headers });
+const SW_CACHE = "lb-share-v1";
 const itens = async (c: APIRequestContext) => (await (await c.get("/api/items?limit=200")).json()).items as { id: string; seq: number; url: string | null; title: string | null; kind: string; notes: string | null; link_status: string }[];
 
 test.beforeAll(async ({ browser }) => {
@@ -128,7 +129,7 @@ test("9. isolamento: cada conta tem a sua biblioteca", async () => {
   expect((await outra.get(`/api/items/${dele[0].id}`)).status()).toBe(404);
 });
 
-test("10. token do atalho: salva, só no cabeçalho, e não passa do escopo", async () => {
+test("10. token de captura: salva, só no cabeçalho, e não passa do escopo", async () => {
   const t = await (await dono.post("/api/ext/tokens", { data: { name: "Atalho do iPhone", scopes: ["captura"] } })).json();
   expect(t.token).toMatch(/^lbx_/);
   const comToken = await client();
@@ -187,7 +188,140 @@ test("13. sem conexão a captura entra na fila e sobe sozinha depois", async () 
   await expect.poll(async () => (await itens(dono)).some((x) => x.url?.endsWith("/post/offline")), { timeout: 30000 }).toBe(true);
 });
 
-test("14. limite de requisições protege a conta", async () => {
+test("14. manifesto declara o share target por POST", async () => {
+  const m = await (await dono.get("/manifest.webmanifest")).json();
+  expect(m.share_target).toMatchObject({ action: "/compartilhar", method: "POST", enctype: "multipart/form-data" });
+  expect(m.share_target.params).toMatchObject({ title: "title", text: "text", url: "url" });
+});
+
+test("15. o POST do Android é atendido pelo service worker, sem passar pela barra de endereços", async () => {
+  await page.goto("/");
+  // espera o service worker assumir o controle da página
+  await expect.poll(async () => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30000 }).toBe(true);
+  const alvo = U("/post/por-post");
+  const r = await page.evaluate(async (url) => {
+    const fd = new FormData();
+    fd.set("url", url);
+    fd.set("title", "Compartilhado do Android");
+    fd.set("text", "");
+    const res = await fetch("/compartilhar", { method: "POST", body: fd, redirect: "manual" });
+    return { status: res.status, type: res.type, redirected: res.redirected, final: res.url };
+  }, alvo);
+  // o service worker respondeu: 303 ou um redirecionamento já seguido para a tela
+  expect(r.status === 303 || r.final.includes("/compartilhar")).toBeTruthy();
+  const guardado = await page.evaluate(async (c) => {
+    const cache = await caches.open(c);
+    const res = await cache.match("/__compartilhado");
+    return res ? await res.json() : null;
+  }, SW_CACHE);
+  expect(guardado, "o service worker precisa ter guardado o conteúdo").toBeTruthy();
+  expect(guardado.url).toBe(alvo);
+  expect(guardado.title).toBe("Compartilhado do Android");
+  expect(typeof guardado.received_at).toBe("string");
+
+  // a tela lê do cache, salva, e o cache é consumido
+  await page.goto("/compartilhar?sw=1");
+  await expect(page.getByText(alvo)).toBeVisible();
+  await page.getByRole("button", { name: "Salvar referência" }).click();
+  await expect(page.getByRole("heading", { name: /^Salvo como #\d+$/ })).toBeVisible();
+  expect(await page.evaluate(async (c) => !!(await (await caches.open(c)).match("/__compartilhado")), SW_CACHE)).toBe(false);
+  expect((await itens(dono)).some((x) => x.url === alvo)).toBe(true);
+});
+
+test("16. o fragmento do atalho não chega ao servidor", async () => {
+  const alvo = U("/post/fragmento");
+  const pedidos: string[] = [];
+  page.on("request", (q) => q.url().includes("/compartilhar") && pedidos.push(q.url()));
+  await page.goto(`/compartilhar#via=atalho&url=${encodeURIComponent(alvo)}`);
+  await expect(page.getByText(alvo)).toBeVisible();
+  await expect(page.getByText(/compartilhado pelo atalho do iPhone/)).toBeVisible();
+  // nenhuma requisição levou o endereço: o fragmento fica no navegador
+  expect(pedidos.every((u) => !u.includes("fragmento"))).toBe(true);
+  // e a barra de endereços foi limpa depois da leitura
+  expect(await page.evaluate(() => location.hash)).toBe("");
+  await page.getByRole("button", { name: "Salvar referência" }).click();
+  await expect(page.getByRole("heading", { name: /^Salvo como #\d+$/ })).toBeVisible();
+  page.removeAllListeners("request");
+});
+
+test("17. a página do atalho não oferece nem gera chave permanente", async () => {
+  await page.goto("/atalho");
+  await expect(page.getByRole("heading", { name: "Atalho do iPhone" })).toBeVisible();
+  await expect(page.getByText(/nenhuma senha, chave ou token fica guardado no atalho/i)).toBeVisible();
+  expect(await page.getByRole("button", { name: /gerar chave/i }).count()).toBe(0);
+  expect(await page.getByText(/lbx_/).count()).toBe(0);
+});
+
+test("18. a fila offline fica com a conta que a criou e morre ao sair", async ({ browser }) => {
+  // contexto próprio: sair apaga o cookie, e o da dona é compartilhado com a API
+  const livre = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: H });
+  expect((await livre.request.post("/api/auth/login", { data: { email: CONVIDADA.email, password: CONVIDADA.password }, headers: H })).ok()).toBe(true);
+  const p = await livre.newPage();
+  const conta = await (await livre.request.get("/api/sync?since=1970-01-01T00:00:00Z")).json();
+  expect(conta.account, "o sync precisa devolver a conta para o cliente amarrar a fila").toBeTruthy();
+
+  const alvo = U("/post/fila-da-convidada");
+  await p.goto("/");
+  await p.waitForTimeout(1200); // deixa o primeiro sync gravar a conta no espelho
+  await livre.setOffline(true);
+  await p.goto(`/compartilhar?url=${encodeURIComponent(alvo)}`).catch(() => {});
+  await p.getByRole("button", { name: "Salvar referência" }).click();
+  await expect(p.getByRole("heading", { name: "Guardado no dispositivo" })).toBeVisible();
+  await livre.setOffline(false);
+
+  const naFila = async () =>
+    p.evaluate(
+      () =>
+        new Promise<number>((res) => {
+          const r = indexedDB.open("linkbase");
+          r.onsuccess = () => {
+            const db = r.result;
+            if (!db.objectStoreNames.contains("outbox")) return res(0);
+            const q = db.transaction("outbox", "readonly").objectStore("outbox").count();
+            q.onsuccess = () => res(q.result);
+            q.onerror = () => res(-1);
+          };
+          r.onerror = () => res(-1);
+        }),
+    );
+  expect(await naFila()).toBeGreaterThan(0);
+
+  // sai sem sincronizar: a fila e os espelhos têm de ir junto
+  await p.goto("/configuracoes");
+  await p.getByRole("button", { name: "Sair", exact: true }).click();
+  await p.waitForURL(/\/(login|conheca)?(\?|$)/, { timeout: 20000 });
+  expect(await naFila(), "sair tem de limpar a fila local").toBe(0);
+  // e nada vazou para a biblioteca da dona
+  expect((await itens(dono)).some((x) => x.url === alvo)).toBe(false);
+  await livre.close();
+});
+
+test("19. o canal e a data de recebimento chegam ao registro", async () => {
+  const recebido = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+  const r = await share(dono, { url: U("/post/canal"), channel: "atalho", received_at: recebido });
+  expect(r.status()).toBe(201);
+  const id = (await r.json()).item.id;
+  const i = await (await dono.get(`/api/items/${id}`)).json();
+  const item = i.item || i;
+  expect(item.source).toBe("atalho");
+  expect(new Date(item.added_at).toISOString().slice(0, 10)).toBe(recebido.slice(0, 10));
+  // canal desconhecido não é aceito às cegas
+  const r2 = await share(dono, { url: U("/post/canal-invalido"), channel: "../admin" });
+  expect((await (await dono.get(`/api/items/${(await r2.json()).item.id}`)).json()).item.source).toBe("compartilhar");
+});
+
+test("20. a URL original é preservada; só a chave de duplicidade é normalizada", async () => {
+  // t= é funcional (minuto do vídeo) e precisa sobreviver; utm_source é rastreador
+  const comParams = "https://www.youtube.com/watch?v=abc123XYZ&t=742&utm_source=instagram";
+  const r = await share(dono, { url: comParams });
+  expect(r.status()).toBe(201);
+  const i = (await itens(dono)).find((x) => x.url?.includes("abc123XYZ"))!;
+  expect(i.url, "o endereço gravado tem de ser o original, com t=").toBe(comParams);
+  // o mesmo vídeo sem o rastreador é reconhecido como duplicata
+  expect((await (await share(dono, { url: "https://youtube.com/watch?v=abc123XYZ&t=742" })).json()).duplicates).toBe(1);
+});
+
+test("21. limite de requisições protege a conta", async () => {
   let bloqueou = false;
   for (let i = 0; i < 70 && !bloqueou; i++) {
     const r = await share(dono, { url: U(`/flood/${i}`) });

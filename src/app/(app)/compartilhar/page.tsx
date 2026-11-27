@@ -77,7 +77,13 @@ function Inner() {
   const [carga, setCarga] = useState<Payload | null>(null);
   const falhaSw = sp.get("sw") === "erro";
 
+  // Lê uma vez só. O cache do service worker é consumido na leitura e o fragmento é
+  // apagado da barra de endereços, então uma segunda execução acharia tudo vazio e
+  // limparia a tela por baixo do usuário.
+  const lido = useRef(false);
   useEffect(() => {
+    if (lido.current) return;
+    lido.current = true;
     let vivo = true;
     lerCompartilhado(new URLSearchParams(Array.from(sp.entries()))).then((p) => vivo && setCarga(p));
     return () => {
