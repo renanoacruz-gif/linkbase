@@ -148,6 +148,19 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    id: "banco.origem", name: "Origem das capturas", integration: "banco", source: "Banco do LinkBase: contagem de items por canal de entrada (sem conteúdo nem endereços)",
+    run: async () => {
+      const rows = await sql`select coalesce(nullif(source, ''), 'sem_origem') as canal, count(*)::int as n from items
+                             where deleted_at is null and added_at > now() - interval '30 days' group by 1 order by 2 desc`;
+      const p: [Date, Date] = [daysAgo(30), new Date()];
+      const total = rows.reduce((a, r) => a + r.n, 0);
+      return [
+        { key: "origem_total_30d", label: "Itens salvos em 30 dias", indicator: "Origem dos itens", value: total, period: p },
+        ...rows.map((r) => ({ key: `origem_${String(r.canal).replace(/[^a-z0-9_]/gi, "_").toLowerCase()}_30d`, label: `Canal: ${r.canal}`, indicator: "Origem dos itens", value: r.n as number, period: p })),
+      ];
+    },
+  },
+  {
     id: "banco.ia", name: "Uso de IA", integration: "banco", source: "Banco do LinkBase: tabela ai_usage (chaves dos próprios usuários)",
     run: async () => {
       const from = monthStart();
