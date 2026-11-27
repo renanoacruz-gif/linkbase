@@ -100,7 +100,7 @@ export type ShareResult = {
 
 // Captura por compartilhamento: com rede vai pelo endpoint único; sem rede entra na fila local.
 // Offline a anotação viaja na mesma linha do endereço, que é como o leitor de texto livre a preserva.
-export async function shareCapture(body: { url?: string; text?: string; title?: string; note?: string; collection_id?: string; source?: string }): Promise<ShareResult> {
+export async function shareCapture(body: { url?: string; text?: string; title?: string; note?: string; collection_id?: string; channel?: string; received_at?: string }): Promise<ShareResult> {
   const client_id = crypto.randomUUID();
   if (navigator.onLine) {
     try {

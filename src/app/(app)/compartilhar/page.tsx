@@ -37,13 +37,55 @@ function origemDe(url: string | null, via: string) {
 
 type Col = { id: string; name: string };
 
+type Payload = { url: string; text: string; title: string; via: string; receivedAt: string };
+const VAZIO: Payload = { url: "", text: "", title: "", via: "compartilhar", receivedAt: "" };
+
+// O conteúdo compartilhado chega por três caminhos, nesta ordem de preferência:
+//
+// 1. cache do service worker, quando o Android entregou por POST (`?sw=1`). É o caminho
+//    bom: nada do que foi compartilhado passa pela barra de endereços.
+// 2. fragmento da URL (`#url=...`), usado pelo atalho do iPhone. O fragmento não é
+//    enviado ao servidor nem viaja no cabeçalho Referer; fica só no histórico local.
+// 3. parâmetros de consulta, que a extensão e os links manuais ainda usam.
+async function lerCompartilhado(sp: URLSearchParams): Promise<Payload> {
+  if (sp.get("sw") === "1" && typeof caches !== "undefined") {
+    try {
+      const c = await caches.open("lb-share-v1");
+      const r = await c.match("/__compartilhado");
+      if (r) {
+        const d = await r.json();
+        await c.delete("/__compartilhado");
+        return { url: d.url || "", text: d.text || "", title: d.title || "", via: "compartilhar", receivedAt: d.received_at || "" };
+      }
+    } catch {
+      /* cache indisponível: cai nos outros caminhos */
+    }
+  }
+  const frag = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (frag.get("url") || frag.get("text")) {
+    const p = { url: frag.get("url") || "", text: frag.get("text") || "", title: frag.get("title") || "", via: frag.get("via") || "atalho", receivedAt: new Date().toISOString() };
+    // Tira o fragmento da entrada atual do histórico: o endereço não precisa ficar na barra.
+    history.replaceState(null, "", location.pathname + location.search);
+    return p;
+  }
+  return { url: sp.get("url") || "", text: sp.get("text") || "", title: sp.get("title") || "", via: sp.get("via") || sp.get("source") || "compartilhar", receivedAt: new Date().toISOString() };
+}
+
 function Inner() {
   const sp = useSearchParams();
   const router = useRouter();
-  const paramUrl = sp.get("url") || "";
-  const paramText = sp.get("text") || "";
-  const paramTitle = sp.get("title") || "";
-  const via = sp.get("via") || sp.get("source") || "compartilhar";
+  const [carga, setCarga] = useState<Payload | null>(null);
+  const falhaSw = sp.get("sw") === "erro";
+
+  useEffect(() => {
+    let vivo = true;
+    lerCompartilhado(new URLSearchParams(Array.from(sp.entries()))).then((p) => vivo && setCarga(p));
+    return () => {
+      vivo = false;
+    };
+  }, [sp]);
+
+  const { url: paramUrl, text: paramText, title: paramTitle, via, receivedAt } = carga || VAZIO;
 
   // Instagram, WhatsApp e Threads mandam o endereço dentro de "text"; alguns apps mandam só o título.
   const bruto = [paramUrl, paramText, paramTitle].filter(Boolean).join("\n");
@@ -91,7 +133,8 @@ function Inner() {
         title: paramTitle || undefined,
         note: nota.trim() || undefined,
         collection_id: colecao || undefined,
-        source: via === "atalho" ? "atalho" : "compartilhar",
+        channel: via === "atalho" ? "atalho" : "compartilhar",
+        received_at: receivedAt || undefined,
       });
       setRes(r);
       setFase("pronto");
@@ -100,7 +143,18 @@ function Inner() {
       setErro((e as Error).message);
       setFase("form");
     }
-  }, [bruto, colecao, nota, paramTitle, principal, urls.length, via, vazio]);
+  }, [bruto, colecao, nota, paramTitle, principal, receivedAt, urls.length, via, vazio]);
+
+  if (!carga && !falhaSw) {
+    return (
+      <div className="content sh">
+        <div className="panel stack" aria-busy>
+          <h2 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h2>
+          <p className="muted" style={{ margin: 0 }}><span className="spinner" /> Lendo o que foi compartilhado…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (vazio) {
     return (
