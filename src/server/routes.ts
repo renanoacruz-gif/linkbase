@@ -1022,7 +1022,9 @@ on("GET", "sync", async (ctx) => {
     sql`select * from projects where user_id = ${uid} and updated_at > ${since}`,
     sql`select p.*, (select body from prompt_versions v where v.prompt_id = p.id order by n desc limit 1) as body from prompts p where p.user_id = ${uid} and p.updated_at > ${since}`,
   ]);
-  return json({ now, items, collections, collectionItems: links, projects, prompts });
+  // `account` deixa o cliente amarrar a fila local à conta: operação pendente de
+  // outra conta nunca é enviada por quem entrar depois no mesmo navegador.
+  return json({ account: uid, now, items, collections, collectionItems: links, projects, prompts });
 });
 
 on("POST", "sync/push", async (ctx) => {
