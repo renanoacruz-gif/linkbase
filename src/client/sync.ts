@@ -87,6 +87,37 @@ export async function saveText(text: string, extra: { kind?: "note"; collection_
   return { queued: true, created: [], duplicates: [], invalid: [], blocked: [] as string[] };
 }
 
+export type ShareResult = {
+  queued: boolean;
+  saved: number;
+  duplicates: number;
+  invalid: string[];
+  blocked: string[];
+  item: { id: string; seq: number; title: string | null; url: string | null; duplicate: boolean } | null;
+  message: string;
+  app_url?: string;
+};
+
+// Captura por compartilhamento: com rede vai pelo endpoint único; sem rede entra na fila local.
+// Offline a anotação viaja na mesma linha do endereço, que é como o leitor de texto livre a preserva.
+export async function shareCapture(body: { url?: string; text?: string; title?: string; note?: string; collection_id?: string; source?: string }): Promise<ShareResult> {
+  const client_id = crypto.randomUUID();
+  if (navigator.onLine) {
+    try {
+      const r = await api<Omit<ShareResult, "queued">>("capture/share", { body: { ...body, client_id } });
+      bus.emit("jobs");
+      changed();
+      return { queued: false, ...r };
+    } catch (e) {
+      if (!(e instanceof OfflineError)) throw e;
+    }
+  }
+  const head = [body.url, body.title].filter(Boolean).join(" ");
+  const text = [[head, body.note].filter(Boolean).join(" — "), body.text].filter(Boolean).join("\n");
+  await enqueueOp({ op: "create", text, client_id });
+  return { queued: true, saved: 0, duplicates: 0, invalid: [], blocked: [], item: null, message: "" };
+}
+
 export async function patchOffline(id: string, fields: Record<string, unknown>, base_version?: number) {
   await enqueueOp({ op: "patch", id, fields, base_version });
   const cur = await idb.get<Record<string, unknown>>("items", id);

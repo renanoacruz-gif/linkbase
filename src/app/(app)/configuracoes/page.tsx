@@ -188,7 +188,9 @@ function InstallAndShare() {
     <>
       <div className="setting"><div className="txt"><b>Instalar como aplicativo</b><span>{standalone ? "Você já está usando a versão instalada." : "Abre em janela própria, aparece na tela inicial e funciona offline. No iPhone: Compartilhar → Adicionar à Tela de Início."}</span></div>
         {deferred ? <button className="btn primary sm" onClick={() => deferred.prompt()}><Icon name="install" /> Instalar</button> : <span className="seal">{standalone ? "Instalado" : "Pelo navegador"}</span>}</div>
-      <div className="setting"><div className="txt"><b>Compartilhar do celular</b><span>Android (app instalado): use o menu Compartilhar de qualquer app e escolha LinkBase. iPhone: o Safari não oferece esse recurso para web apps — crie no app Atalhos um atalho “Abrir URL” com <code>{origin}/compartilhar?url=</code> + a entrada compartilhada, ou cole o link no botão +.</span></div></div>
+      <div className="setting"><div className="txt"><b>Compartilhar do Android</b><span>Com o LinkBase instalado pela tela inicial, ele já aparece no menu Compartilhar de qualquer app: Instagram, Chrome, YouTube, WhatsApp, Threads. Nada a configurar.</span></div><span className="seal good">Automático</span></div>
+      <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Compartilhar do iPhone</b><span>O Safari não oferece esse recurso a web apps. Um atalho de duas ações põe <b>Salvar no LinkBase</b> na folha de compartilhamento do iOS.</span></div>
+        <Link className="btn sm" href="/atalho"><Icon name="device" /> Montar o atalho</Link></div>
       <div className="setting"><div className="txt"><b>Botão “Salvar no LinkBase” para o navegador</b><span>Arraste para a barra de favoritos do computador.</span></div>
         {/* eslint-disable-next-line react/jsx-no-script-url */}
         <a className="btn sm" href={bookmarklet} onClick={(e) => { e.preventDefault(); toast("Arraste este botão para a barra de favoritos."); }}>Salvar no LinkBase</a></div>

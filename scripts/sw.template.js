@@ -3,7 +3,7 @@ const VERSION = "__VERSION__";
 const SHELL = `lb-shell-${VERSION}`;
 const STATIC = "lb-static-v1";
 const FONTS = "lb-fonts-v1";
-const ROUTES = ["/", "/biblioteca", "/buscar", "/entrada", "/colecoes", "/projetos", "/prompts", "/assistente", "/mapa", "/importar", "/configuracoes", "/ficha", "/compartilhar"];
+const ROUTES = ["/", "/biblioteca", "/buscar", "/entrada", "/colecoes", "/projetos", "/prompts", "/assistente", "/mapa", "/importar", "/configuracoes", "/ficha", "/compartilhar", "/atalho"];
 const ASSETS = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/favicon.svg"];
 
 async function precache() {

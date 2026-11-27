@@ -476,3 +476,12 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .rescue-t span { font-size: 12.5px; color: var(--muted) } .rescue-t .s { font-size: 13.5px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .rescue-a { display: flex; flex-wrap: wrap; gap: 6px }
 .rescue-done { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px } .rescue-done svg { width: 16px; height: 16px; color: var(--hl) }
+
+/* Captura por compartilhamento: uma tela só, do alvo compartilhado ao botão de salvar. */
+.content.sh { max-width: 540px }
+.sh .panel { margin-top: 4vh }
+.sh-h { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 18px/1.3 var(--f-head) }
+.sh-h svg { flex: none }
+.sh-alvo { display: grid; gap: 5px; padding: 12px 14px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--hair) }
+.sh-url { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere }
+.sh-origem { font-size: 12.5px }

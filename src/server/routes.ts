@@ -1237,6 +1237,55 @@ on("POST", "capture/batch", async (ctx) => {
 }, { token: true });
 on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });
 
+// ---------------- Captura por compartilhamento ----------------
+
+// Endpoint único de captura: vale para o compartilhamento nativo do Android, para o
+// atalho do iPhone e para qualquer cliente com token de captura. Aceita um endereço ou
+// um texto com endereços dentro (Instagram, WhatsApp e Threads mandam a URL no texto)
+// e devolve sempre o mesmo formato, com a duplicidade declarada.
+const SHARE_SOURCES = ["compartilhar", "atalho", "extensao", "manual"];
+on("POST", "capture/share", async (ctx) => {
+  await rateLimit("share:" + ctx.user.id, 60, 300);
+  const b = await readJson(ctx.req, 200_000);
+  const source = SHARE_SOURCES.includes(String(b.source)) ? String(b.source) : "compartilhar";
+  const note = v.str(b.note, 20000);
+  const title = v.str(b.title, 300);
+  // Idempotência: a mesma chave reenviada (atalho tocado duas vezes, rede instável) não cria um segundo registro.
+  const key = ((ctx.req.headers.get("idempotency-key") || v.str(b.client_id, 80) || "") as string).slice(0, 80) || null;
+  let entries: Entry[] = [];
+  if (b.url) {
+    const url = v.req(b.url, 4000, "URL");
+    if (!normalizeUrl(url)) throw new ApiError(400, "Endereço inválido. Use http:// ou https://.");
+    entries = [{ url, title, note }];
+  } else {
+    const text = [v.str(b.text, 100_000), title].filter(Boolean).join("\n");
+    if (!text.trim()) throw new ApiError(400, "Nada para salvar: envie um endereço ou um texto que contenha um.");
+    entries = parseFreeText(text).entries.map((e) => ({ ...e, note: note || e.note }));
+  }
+  entries = entries.map((e) => ({ ...e, client_id: key ? `${key}:${normalizeUrl(e.url || "") || e.title || ""}`.slice(0, 120) : null }));
+  const res = await ingest(ctx, entries, source);
+  const ids = res.created.map((c) => c.id);
+  if (b.collection_id && ids.length) await addToCollection(ctx.user.id, v.uuid(b.collection_id), ids);
+  const made = res.created[0];
+  const dup = res.duplicates[0];
+  const item = made
+    ? { id: made.id, seq: made.seq, title: made.title, url: made.url, duplicate: false }
+    : dup
+      ? { id: dup.existingId, seq: dup.existingSeq, title: null, url: null, duplicate: true }
+      : null;
+  const message = made
+    ? `Salvo no LinkBase como #${made.seq}.`
+    : dup
+      ? `Já estava salvo como #${dup.existingSeq}.`
+      : res.blocked?.length
+        ? "Limite do plano atingido: nada foi salvo."
+        : "Nenhum endereço encontrado no que foi compartilhado.";
+  return json(
+    { ok: true, saved: res.created.length, duplicates: res.duplicates.length, invalid: res.invalid, blocked: res.blocked || [], item, message, app_url: item ? `/ficha?id=${item.id}` : "/entrada" },
+    made ? 201 : 200,
+  );
+}, { token: true });
+
 // ---------------- Análise e imagens do assistente (permissão "analise") ----------------
 
 const A = { token: true, scope: "analise" } as const;
