@@ -62,6 +62,10 @@ export async function purgeTrash(userId: string, body: Row) {
           and not exists (select 1 from item_images ii where ii.file_id = f.id)
           and not exists (select 1 from items i where i.user_id = f.user_id and jsonb_typeof(i.details->'capture'->'screenshots') = 'array'
                           and i.details->'capture'->'screenshots' @> jsonb_build_array(jsonb_build_object('file_id', f.id::text)))
+          -- Histórico dos itens que ficam (a mesclagem guarda o item inteiro, com file_id e prints, e prints trocados por nova captura
+          -- só sobrevivem aqui): qualquer menção ao id do arquivo em qualquer ponto do snapshot conta como uso. O histórico dos itens
+          -- removidos agora já saiu em cascata acima, então não protege arquivo de ninguém.
+          and not exists (select 1 from item_history h where h.user_id = f.user_id and h.snapshot::text like '%' || f.id::text || '%')
         returning f.size`;
       files = gone.length;
       bytes = gone.reduce((n, r) => n + Number(r.size), 0);

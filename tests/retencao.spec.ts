@@ -195,3 +195,50 @@ test("8. tela: cancelar não apaga; confirmar apaga o item e os arquivos; esvazi
     await expect(page.getByText(/nada é apagado automaticamente/)).toBeVisible();
   } finally { await ctx.close(); }
 });
+
+// Histórico: a mesclagem guarda o item inteiro em item_history (to_jsonb(items): file_id e details.capture.screenshots), e um print
+// trocado por nova captura só sobrevive ali. Arquivo citado pelo histórico de um item que fica não pode ser apagado pela purga.
+const SNAPSHOT = "to_jsonb(items) - 'embedding' - 'search_doc' - 'content_text'"; // igual ao de POST /api/duplicates/merge
+
+test("9. arquivo citado só pelo histórico de um item vivo (anexo e print trocado) não é apagado na purga; o resto é", async () => {
+  const x = await seed("h");
+  const nl = await owner.post("/api/items", { data: { kind: "note", title: "Nota viva com histórico", text: "guarda o histórico" } });
+  const keeper = (await nl.json()).created[0].id as string;
+  // Mesmo formato da mesclagem: o snapshot do item (com file_id e prints) preso ao histórico de outro item, que continua vivo.
+  await db.unsafe(`insert into item_history (item_id, user_id, reason, snapshot) select $1::uuid, user_id, 'mesclado_em:teste', ${SNAPSHOT} from items where id = any($2::uuid[])`, [keeper, [x.upload, x.shot]]);
+  const hist = (await db`select snapshot::text as s from item_history where item_id = ${keeper}`).map((r) => r.s as string).join("|");
+  expect(hist).toContain(x.files.upload); // anexo: file_id no snapshot
+  expect(hist).toContain(x.files.shot); // print: details.capture.screenshots no snapshot
+  for (const id of [x.upload, x.shot, x.image]) await del(id);
+  const r = await purge(owner, { all: true, confirm: true });
+  expect(r.status(), await r.text()).toBe(200);
+  expect(await r.json()).toMatchObject({ items: 3, files: 1 }); // só a imagem da ficha, que nenhum histórico cita
+  expect(await hasFile(x.files.upload)).toBe(true);
+  expect(await hasFile(x.files.shot)).toBe(true);
+  expect(await hasFile(x.files.image)).toBe(false);
+  expect((await owner.get(`/api/files/${x.files.upload}`)).status()).toBe(200);
+  expect((await owner.get(`/api/files/${x.files.shot}`)).status()).toBe(200);
+  // Sem a menção no histórico, os mesmos arquivos deixam de ter dono e a purga seguinte não é bloqueada por eles: limpeza do teste.
+  await db`delete from item_history where item_id = ${keeper}`;
+  await db`delete from files where id = any(${[x.files.upload, x.files.shot]})`;
+  await del(keeper);
+  expect((await purge(owner, { all: true, confirm: true })).status()).toBe(200);
+  expect((await filesInDb()).length).toBe(0);
+});
+
+test("10. o histórico do próprio item removido (mesclagem real) não protege o arquivo dele: sai junto com o item", async () => {
+  const x = await seed("m");
+  const nl = await owner.post("/api/items", { data: { kind: "note", title: "Item que fica na mesclagem", text: "keep" } });
+  const keep = (await nl.json()).created[0].id as string;
+  const m = await owner.post("/api/duplicates/merge", { data: { keep, remove: x.shot } });
+  expect(m.status(), await m.text()).toBe(200);
+  const hist = (await db`select snapshot::text as s from item_history where item_id = ${x.shot}`).map((r) => r.s as string).join("|");
+  expect(hist).toContain(x.files.shot); // a mesclagem de verdade guardou o print no histórico do item mesclado
+  for (const id of [x.upload, x.image]) await del(id);
+  const r = await purge(owner, { all: true, confirm: true });
+  expect(await r.json()).toMatchObject({ items: 3, files: 3 }); // o item mesclado já estava na Lixeira; histórico e arquivo saem com ele
+  expect(await hasFile(x.files.shot)).toBe(false);
+  await del(keep);
+  await purge(owner, { all: true, confirm: true });
+  expect((await filesInDb()).length).toBe(0);
+});
