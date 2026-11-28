@@ -203,8 +203,12 @@ function Backup() {
     try {
       const data = JSON.parse(await f.text());
       if (mode === "replace" && !(await confirmDialog("Substituir toda a biblioteca por este backup?", { detail: "Os registros atuais serão movidos para a lixeira (exclusão lógica).", danger: true, confirm: "Substituir" }))) return;
-      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number }>("backup/restore", { body: { data, mode } });
-      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
+      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number; promptsIgnorados?: number; colecoesIgnoradas?: number }>("backup/restore", { body: { data, mode } });
+      // "já existiam" é só de referências; prompts e coleções com o mesmo nome têm aviso próprio.
+      const pi = r.promptsIgnorados || 0, ci = r.colecoesIgnoradas || 0;
+      const prompts = pi ? ` ${pi === 1 ? "1 prompt com o mesmo nome já existia e foi mantido" : `${pi} prompts com o mesmo nome já existiam e foram mantidos`} como estava, sem importar as versões do backup.` : "";
+      const colecoes = ci ? ` ${ci === 1 ? "1 coleção com o mesmo nome já existia" : `${ci} coleções com o mesmo nome já existiam`}: as referências do backup foram adicionadas a ${ci === 1 ? "ela" : "elas"}.` : "";
+      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${prompts}${colecoes}${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
       changed();
     } catch (e) { toast((e as Error).message, { error: true }); }
   };

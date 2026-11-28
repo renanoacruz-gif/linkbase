@@ -333,6 +333,17 @@ test("persistência após recarregar e exportação/restauração de backup", as
   const r = await (await page.request.post("/api/backup/restore", { data: { data: backup, mode: "merge" }, headers: { origin: "http://127.0.0.1:3000" } })).json();
   expect(r.items).toBe(1);
   expect((await items(page.request)).length).toBe(before);
+  // Restauração pela tela (mesclar): o aviso separa as referências que já existiam dos prompts e coleções com o mesmo nome.
+  expect(backup.prompts.length).toBeGreaterThan(0);
+  expect(backup.collections.length).toBeGreaterThan(0);
+  await page.goto("/configuracoes#dados");
+  await page.locator('input[type="file"][accept=".json"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  const np = backup.prompts.length, nc = backup.collections.length;
+  const aviso = page.getByText(/^Restaurado: /);
+  await expect(aviso).toContainText(`0 referências (${backup.items.length} já existiam)`);
+  await expect(aviso).toContainText(np === 1 ? "1 prompt com o mesmo nome já existia e foi mantido como estava, sem importar as versões do backup." : `${np} prompts com o mesmo nome já existiam e foram mantidos como estava, sem importar as versões do backup.`);
+  await expect(aviso).toContainText(nc === 1 ? "1 coleção com o mesmo nome já existia: as referências do backup foram adicionadas a ela." : `${nc} coleções com o mesmo nome já existiam: as referências do backup foram adicionadas a elas.`);
+  expect((await items(page.request)).length).toBe(before);
 });
 
 test("PWA: manifest, service worker, consulta offline e fila sem conexão", async () => {
