@@ -81,8 +81,11 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
     await tx`select pg_advisory_xact_lock(hashtext(${"items:" + userId}))`;
     const seqRow = await tx`select coalesce(max(seq), 0)::int as max from items where user_id = ${userId}`;
     let max = seqRow[0].max as number;
-    const alive = await tx`select id, url_normalized from items where user_id = ${userId} and deleted_at is null`;
+    const alive = await tx`select id, url_normalized, kind, title, notes, content_text, added_at from items where user_id = ${userId} and deleted_at is null`;
     const existing = new Map(alive.filter((r) => r.url_normalized).map((r) => [r.url_normalized, r.id]));
+    // Sem URL não há chave de duplicidade: notas e pendentes se reconhecem por tipo, título, texto e data de inclusão (idempotência ao mesclar).
+    const noUrlKey = (r: Record<string, unknown>) => JSON.stringify([r.kind || "link", r.title ?? "", r.notes ?? "", r.content_text ?? "", r.added_at ? new Date(r.added_at as string).getTime() : ""]);
+    const existingNoUrl = new Map(alive.filter((r) => !r.url_normalized).map((r) => [noUrlKey(r), r.id]));
     let slots = ent.max_items == null ? Infinity : Math.max(0, ent.max_items - alive.length);
     const aliveIds = new Set(alive.map((r) => r.id as string));
     for (const raw of data.items as Record<string, unknown>[]) {
@@ -94,6 +97,11 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
       }
       if (norm && existing.has(norm)) {
         idMap.set(raw.id as string, existing.get(norm)!);
+        report.skipped++;
+        continue;
+      }
+      if (!norm && existingNoUrl.has(noUrlKey(raw))) {
+        idMap.set(raw.id as string, existingNoUrl.get(noUrlKey(raw))!);
         report.skipped++;
         continue;
       }
@@ -117,11 +125,17 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
       const [ins] = await tx`insert into items ${tx(row as never)} returning id`;
       idMap.set(raw.id as string, ins.id);
       if (norm) existing.set(norm, ins.id);
+      else existingNoUrl.set(noUrlKey(raw), ins.id);
       itemIds.push(ins.id);
       report.items++;
     }
     const colMap = new Map<string, string>();
     for (const c of (data.collections || []) as Record<string, unknown>[]) {
+      const [same] = await tx`select id from collections where user_id = ${userId} and lower(name) = lower(${c.name as string}) and deleted_at is null`;
+      if (same) {
+        colMap.set(c.id as string, same.id);
+        continue;
+      }
       const [ins] = await tx`insert into collections (user_id, name, description, icon) values (${userId}, ${c.name as string}, ${(c.description as string) ?? null}, ${(c.icon as string) ?? null}) returning id`;
       colMap.set(c.id as string, ins.id);
       report.collections++;
@@ -143,6 +157,11 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
     }
     const prMap = new Map<string, string>();
     for (const p of (data.prompts || []) as Record<string, unknown>[]) {
+      const [same] = await tx`select id from prompts where user_id = ${userId} and lower(title) = lower(${p.title as string}) and deleted_at is null`;
+      if (same) {
+        prMap.set(p.id as string, same.id);
+        continue;
+      }
       const [ins] = await tx`insert into prompts (user_id, title, objective, tool, context, applications, tags, favorite, item_id) values (${userId}, ${p.title as string}, ${(p.objective as string) ?? null}, ${(p.tool as string) ?? null}, ${(p.context as string) ?? null}, ${(p.applications as string) ?? null}, ${(p.tags as string[]) || []}, ${!!p.favorite}, ${idMap.get(p.item_id as string) ?? null}) returning id`;
       prMap.set(p.id as string, ins.id);
       report.prompts++;
