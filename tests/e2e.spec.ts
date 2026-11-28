@@ -99,6 +99,16 @@ test("cadastro em lote com mensagem do WhatsApp colada (inclui duplicado)", asyn
   await expect(dlg.getByText("14 link(s) detectado(s)")).toBeVisible();
   await dlg.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(/13 adicionada\(s\) · 1 já existia/)).toBeVisible();
+  // Os links github.com acima são só dados: a leitura vai pela API configurada em GITHUB_API_BASE. Se o servidor do app estiver sem ela,
+  // o teste leria o GitHub ao vivo (falha sem internet, ou resultado diferente da fixture). Antes de esperar a fila, que ficaria
+  // tentando de novo até estourar o tempo, confirma que a fixture local recebeu leituras e, se não, falha com a causa.
+  let hits = 0;
+  for (let i = 0; i < 20 && hits === 0; i++) {
+    await page.request.post("/api/jobs/run", { headers: { origin: "http://127.0.0.1:3000" } });
+    hits = (await (await fetch(`${FX}/gh/_stats`)).json()).hits;
+    if (!hits) await new Promise((r) => setTimeout(r, 1000));
+  }
+  expect(hits, "o servidor do app deve subir com GITHUB_API_BASE=http://127.0.0.1:4010/gh (fixture); sem isso o e2e lê o GitHub ao vivo").toBeGreaterThan(0);
   await waitQueue(page.request, 90000);
 });
 
