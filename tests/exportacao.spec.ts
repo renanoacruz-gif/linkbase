@@ -160,11 +160,11 @@ test("2. JSON ida e volta: restaurar em conta vazia e exportar de novo dá o mes
 
 test("3. JSON: restaurar de novo (mesclar) é idempotente e não duplica nada", async () => {
   const rep = await restore(destJson, ownerBackup, "merge");
-  expect(rep).toMatchObject({ items: 0, skipped: 4, blocked: 0 });
+  expect(rep).toMatchObject({ items: 0, skipped: 5, blocked: 0 }); // 4 itens + 1 prompt (o existente prevalece e conta como ignorado)
   expect((await list(destJson)).length).toBe(4);
   // O backup lido na própria conta de origem também não cria cópias.
   const same = await restore(owner, ownerBackup, "merge");
-  expect(same).toMatchObject({ items: 0, skipped: 4 });
+  expect(same).toMatchObject({ items: 0, skipped: 5 });
   expect((await list(owner)).length).toBe(4);
 });
 
@@ -177,7 +177,7 @@ test("4. JSON: item excluído não sai na exportação e volta ao mesclar o back
   expect(after.items.some((i) => keyOf(i) === keyOf(victim))).toBe(false);
   const rep = await restore(destJson, ownerBackup, "merge");
   expect(rep.items).toBe(1);
-  expect(rep.skipped).toBe(3);
+  expect(rep.skipped).toBe(4); // 3 itens já existentes + 1 prompt
   const again = await exportJson(destJson);
   expect(again.items).toHaveLength(4);
   expect(byKey(again.items)[keyOf(victim)]).toEqual(byKey(ownerBackup.items)[keyOf(victim)]);
@@ -270,4 +270,66 @@ test("9. CSV: importar o mesmo arquivo de novo só encontra duplicatas", async (
   expect(rep.created).toBeLessThan(before); // nenhum link repetido é recriado
   const after = (await list(destCsv)).filter((i) => i.url);
   expect(new Set(after.map((i) => i.url)).size).toBe(after.length);
+});
+
+// Conta nova por convite do dono, para testes de regressão que precisam de biblioteca própria.
+async function novaConta(nome: string) {
+  const req = await client();
+  const inv = await (await owner.post("/api/admin/invites", { data: { days: 1 } })).json();
+  const g = await req.post("/api/auth/register", { data: { name: nome, email: `${nome.toLowerCase().replace(/\s+/g, "-")}@exemplo.com`, password: "senha-forte-123", invite: inv.token } });
+  expect(g.status(), await g.text()).toBe(201);
+  return req;
+}
+const promptsOf = async (req: APIRequestContext) => (await (await req.get("/api/prompts")).json()).prompts as Row[];
+const promptDetail = async (req: APIRequestContext, id: unknown) => (await req.get(`/api/prompts/${id}`)).json() as Promise<{ prompt: Row; versions: Row[] }>;
+
+test("10. regressão: prompt com o mesmo nome prevalece, não recebe versões do backup e conta como ignorado", async () => {
+  const conta = await novaConta("Conta prompt");
+  const mine = await conta.post("/api/prompts", { data: { title: "prompt DE teste", objective: "Objetivo local", tool: "Outra", body: "Corpo local v1", tags: ["local"] } });
+  expect(mine.status(), await mine.text()).toBe(201);
+  const localId = (await mine.json()).prompt.id;
+  const before = await promptDetail(conta, localId);
+  expect(before.versions).toHaveLength(1);
+
+  // O backup traz o prompt "Prompt de teste" (mesmo título, outra caixa) com 2 versões.
+  const rep = await restore(conta, ownerBackup, "merge");
+  expect(rep.prompts).toBe(0);
+  expect(rep.skipped).toBe(1); // só o prompt foi ignorado; os 4 itens são novos
+  expect(rep.items).toBe(4);
+
+  const prompts = await promptsOf(conta);
+  expect(prompts).toHaveLength(1);
+  const after = await promptDetail(conta, localId);
+  expect(after.versions.map((v) => [v.n, v.body, v.note])).toEqual(before.versions.map((v) => [v.n, v.body, v.note]));
+  expect(after.prompt).toMatchObject({ title: "prompt DE teste", objective: "Objetivo local", tool: "Outra" });
+  expect(after.prompt.version).toBe(before.prompt.version); // não foi alterado
+  expect(JSON.stringify(after.versions)).not.toContain("Versão 2");
+
+  // Restaurar de novo continua sem mexer no prompt.
+  const again = await restore(conta, ownerBackup, "merge");
+  expect(again).toMatchObject({ prompts: 0, items: 0, skipped: 5 });
+  expect((await promptDetail(conta, localId)).versions).toHaveLength(1);
+});
+
+test("11. regressão: notas idênticas e sem URL dentro do mesmo backup são todas restauradas", async () => {
+  const conta = await novaConta("Conta notas");
+  const quando = "2026-01-02T03:04:05.678Z";
+  const nota = (id: string) => ({ id, kind: "note", title: "Lembrete", notes: "texto idêntico", url: null, url_normalized: null, added_at: quando });
+  const backup = { format: "linkbase-backup", version: 1, items: [nota("a1"), nota("a2"), nota("a3")] };
+
+  const rep = await restore(conta, backup, "merge");
+  expect(rep).toMatchObject({ items: 3, skipped: 0, blocked: 0 });
+  expect((await exportJson(conta)).items.filter((i) => i.title === "Lembrete")).toHaveLength(3);
+
+  // Idempotente: o mesmo backup de novo só reconhece o que já existia antes do lote.
+  const again = await restore(conta, backup, "merge");
+  expect(again).toMatchObject({ items: 0, skipped: 3 });
+  expect((await list(conta)).length).toBe(3);
+
+  // Se uma delas for apagada, só a que falta volta (cada nota do backup consome uma existente).
+  const live = (await list(conta))[0];
+  expect((await conta.delete(`/api/items/${live.id}`)).status()).toBe(200);
+  const refill = await restore(conta, backup, "merge");
+  expect(refill).toMatchObject({ items: 1, skipped: 2 });
+  expect((await list(conta)).length).toBe(3);
 });
