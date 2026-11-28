@@ -25,7 +25,7 @@ const TABS = [
   { href: "/projetos", label: "Projetos", icon: "project" },
   { href: "/assistente", label: "Assistente", icon: "assistant" },
 ];
-const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/uso": "Meu uso", "/comece": "Como usar" };
+const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/lixeira": "Lixeira", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/uso": "Meu uso", "/comece": "Como usar" };
 
 // ---------- Confirmação acessível ----------
 type ConfirmReq = { msg: string; detail?: string; confirm?: string; danger?: boolean; resolve: (v: boolean) => void };
@@ -169,6 +169,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link href="/comece" aria-current={active("/comece") ? "page" : undefined} title="Como usar"><Icon name="info" /><span className="txt">Como usar</span></Link>
           <Link href="/uso" aria-current={active("/uso") ? "page" : undefined} title="Meu uso"><Icon name="clock" /><span className="txt">Meu uso</span></Link>
           <Link href="/importar" aria-current={active("/importar") ? "page" : undefined} title="Importar"><Icon name="upload" /><span className="txt">Importar</span></Link>
+          <Link href="/lixeira" aria-current={active("/lixeira") ? "page" : undefined} title="Lixeira"><Icon name="trash" /><span className="txt">Lixeira</span></Link>
           <Link href="/configuracoes" aria-current={active("/configuracoes") ? "page" : undefined} title="Configurações"><Icon name="settings" /><span className="txt">Configurações</span></Link>
         </div>
       </aside>

@@ -67,7 +67,7 @@ export default function PrivacyPage() {
       <H3>Segurança</H3>
       <P>Senhas são guardadas com hash e sal; chaves de IA, cifradas; os tokens de convite, de redefinição e da extensão são guardados apenas como hash; as conexões usam HTTPS; há limites de tentativas de login e de uso. Nenhum sistema é totalmente imune a falhas: avise o administrador se notar algo estranho.</P>
       <H3>Por quanto tempo guardamos</H3>
-      <P>Enquanto sua conta existir. Itens excluídos ficam na Lixeira até você removê-los. Ao excluir a conta, a biblioteca e os dados associados são apagados do banco de dados na hora; cópias de segurança mantidas pelos provedores de hospedagem podem persistir por um curto período até serem renovadas.</P>
+      <P>Enquanto sua conta existir. Ao excluir um item, ele vai para a Lixeira junto com seus arquivos, prints e imagens, e fica lá até você agir: nada é apagado automaticamente. Em Lixeira, “Excluir definitivamente” ou “Esvaziar Lixeira” (sempre com confirmação) apagam o item e esses arquivos do banco de dados na hora; sem isso, eles continuam guardados. Ao excluir a conta, a biblioteca e os dados associados são apagados do banco de dados na hora; cópias de segurança mantidas pelos provedores de hospedagem podem persistir por um curto período até serem renovadas.</P>
 
       <H id="extensao">Extensão do navegador (Chrome)</H>
       <P>A extensão “LinkBase — Salvar no cofre” é opcional e só funciona depois de conectada à sua conta. Seu código está todo dentro do pacote publicado: ela não carrega nem executa código remoto.</P>

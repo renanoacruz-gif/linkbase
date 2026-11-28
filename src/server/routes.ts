@@ -19,6 +19,7 @@ import { extractPdf } from "./extract";
 import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
+import { listTrash, purgeTrash } from "./trash";
 import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
 import { registerOffice } from "./office";
 import { isCreatorEmail } from "./office-access";
@@ -553,6 +554,10 @@ on("POST", "items/:id/restore", async (ctx) => {
   await sql`update items set deleted_at = null, version = version + 1, updated_at = now() where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id}`;
   return json({ ok: true });
 });
+
+// Lixeira: remoção definitiva só por pedido explícito da pessoa (sessão, não token) e com confirm: true.
+on("GET", "trash", async (ctx) => json(await listTrash(ctx.user.id)));
+on("POST", "trash/purge", async (ctx) => json(await purgeTrash(ctx.user.id, await readJson(ctx.req))));
 
 on("POST", "items/:id/analyze", async (ctx) => {
   const id = v.uuid(ctx.params.id);

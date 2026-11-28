@@ -62,6 +62,12 @@ Requer banco novo, o servidor de fixtures no ar (porta 4010, guarda os e-mails e
 
 13 fluxos: status anuncia a verificação; cadastro não abre sessão e o login responde 403 `EMAIL_NAO_VERIFICADO`; o link confirma só com a senha do cadastro (prova que o link é de quem clicou), abre a sessão e vale uma vez; conta nova nasce Grátis e sem admin; e-mail já usado → 409, e conta pendente recebe novo link com a senha do novo cadastro (a conta guarda uma senha-isca até a confirmação: cadastro prévio de invasor não sequestra o e-mail, e o link criado por outra pessoa não confirma sem a senha dela); reenvio mantém a senha do cadastro; endereço de `OWNER_EMAIL` só se cadastra com convite emitido para ele, e convite inventado não alcança a conta pendente; reenvio responde igual para e-mail existente e inexistente; campo isca de robô não cria conta; redefinir senha por e-mail também confirma; admin vê “não verificado”; tela “Confirme seu e-mail” e link de confirmação. Sem e-mail configurado, o cadastro aberto segue entrando direto (coberto pela suíte `assistant-api`).
 
+## Retenção de arquivos e Lixeira (`tests/retencao.spec.ts`)
+
+Requer banco novo, `ALLOW_SIGNUP=false`, `DATABASE_URL` (o mesmo do app: o teste prova no banco que os bytes saíram de `files`), `LB_UNSAFE_ALLOW_PRIVATE_NETWORK=true` e o servidor de fixtures no ar.
+
+9 fluxos: três origens de arquivo (anexo enviado, print da extensão, imagem da ficha); excluir só manda para a Lixeira e os bytes continuam; remoção sem `confirm: true` (ou com formato parecido) é recusada e nada sai; só sai o que está na Lixeira e só do dono; excluir definitivamente apaga o item e só os arquivos dele; arquivo ainda usado por outro item vivo é mantido; esvaziar a Lixeira preserva itens vivos; restaurar tira da Lixeira; tela: cancelar não apaga, confirmar apaga, esvaziar pede confirmação, e a página de privacidade descreve o comportamento.
+
 ## Segurança (manual, servidor sem a variável de teste)
 
 | Verificação | Resultado |
