@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { isPushEndpoint } from "../src/lib/push-endpoint";
 import { clientIp } from "../src/lib/client-ip";
+import { isWeakSecret } from "../src/lib/app-secret";
+import { appBaseUrl } from "../src/lib/app-url";
+import { unsafeNetwork } from "../src/lib/unsafe-network";
 
 // Funções puras da auditoria de segurança (lote 2). Não precisam de servidor nem de banco.
 
@@ -55,4 +58,40 @@ test("IP do cliente: vale o IP anexado pelo proxy, não o início forjável de X
   expect(clientIp(h({ "x-vercel-forwarded-for": "198.51.100.9", "x-forwarded-for": "1.1.1.1" }), { VERCEL: "1" })).toBe("198.51.100.9");
   // plataforma sem o cabeçalho dela: cai no X-Forwarded-For
   expect(clientIp(h({ "x-forwarded-for": "1.1.1.1, 203.0.113.9" }), { NETLIFY: "true" })).toBe("203.0.113.9");
+});
+
+test("APP_SECRET: curto ou o valor de exemplo é fraco; 32 caracteres aleatórios não", () => {
+  expect(isWeakSecret("curto")).toBe(true);
+  expect(isWeakSecret("a".repeat(31))).toBe(true);
+  expect(isWeakSecret("troque-por-uma-string-aleatoria-de-64-caracteres")).toBe(true); // o exemplo do .env.example tem mais de 32
+  expect(isWeakSecret("TROQUE-" + "x".repeat(60))).toBe(true);
+  expect(isWeakSecret("k3J9xQ2vL8mZ4wP7nR1tY6uB5cD0eF3g")).toBe(false);
+  expect(isWeakSecret("a".repeat(64))).toBe(false);
+});
+
+test("link de e-mail: APP_URL, depois o endereço da plataforma, por último a origem da requisição", () => {
+  const origin = "http://host-forjado.exemplo";
+  expect(appBaseUrl({ APP_URL: "https://app.exemplo.com/" }, origin)).toBe("https://app.exemplo.com"); // sem barra final
+  expect(appBaseUrl({ APP_URL: "https://app.exemplo.com", NETLIFY: "true", URL: "https://outro.netlify.app" }, origin)).toBe("https://app.exemplo.com");
+  expect(appBaseUrl({ NETLIFY: "true", URL: "https://linkbaseapp.netlify.app" }, origin)).toBe("https://linkbaseapp.netlify.app");
+  expect(appBaseUrl({ URL: "https://nao-e-netlify.exemplo" }, origin)).toBe(origin); // URL genérica só vale na Netlify
+  expect(appBaseUrl({ VERCEL: "1", VERCEL_PROJECT_PRODUCTION_URL: "meuapp.vercel.app" }, origin)).toBe("https://meuapp.vercel.app");
+  expect(appBaseUrl({ APP_URL: "javascript:alert(1)" }, origin)).toBe(origin); // só http(s)
+  expect(appBaseUrl({ APP_URL: "   " }, origin)).toBe(origin);
+  expect(appBaseUrl({}, origin)).toBe(origin);
+});
+
+test("flag de rede privada: só vale com banco local; fora disso é ignorada e a proteção continua ligada", () => {
+  const on = (db?: string, flag = "true") => unsafeNetwork({ LB_UNSAFE_ALLOW_PRIVATE_NETWORK: flag, DATABASE_URL: db });
+  expect(on("postgres://u:p@127.0.0.1:5433/lb").on).toBe(true);
+  expect(on("postgres://u:p@localhost/lb").on).toBe(true);
+  expect(on("postgres://u:p@[::1]:5432/lb").on).toBe(true);
+  const remoto = on("postgres://u:p@ep-abc.neon.tech/lb");
+  expect(remoto.on).toBe(false);
+  expect(remoto.msg).toContain("IGNORADA");
+  expect(on("postgres://u:p@db:5432/lb").on).toBe(false); // docker-compose: host "db"
+  expect(on(undefined).on).toBe(false);
+  expect(on("não é url").on).toBe(false);
+  expect(on("postgres://u:p@127.0.0.1/lb", "false")).toEqual({ on: false });
+  expect(unsafeNetwork({}).on).toBe(false);
 });

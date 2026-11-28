@@ -14,6 +14,8 @@ npm run test:e2e                                      # CHROME_PATH=… se neces
 
 `LB_UNSAFE_ALLOW_PRIVATE_NETWORK=true` só existe para o leitor alcançar as fixtures locais.
 
+`tests/access.spec.ts` deve rodar com essa variável **desligada**: o teste 7 valida o bloqueio de rede interna (SSRF), que a variável desliga. Com ela ligada, o teste 7 falha de propósito.
+
 | # | Fluxo |
 |---|---|
 | 1 | Primeiro acesso, conta principal, cadastro fechado depois |

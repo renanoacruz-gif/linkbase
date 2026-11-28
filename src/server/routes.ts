@@ -1,4 +1,5 @@
 import { sql, ensureMigrated } from "./db";
+import { appBaseUrl } from "../lib/app-url";
 import { clientIp } from "../lib/client-ip";
 import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
@@ -123,7 +124,7 @@ async function sendVerification(ctx: Ctx, userId: string, email: string, pending
   if (!emailEnabled()) return false;
   const token = newToken();
   await sql`insert into email_verifications (user_id, token_hash, pending_hash, expires_at) values (${userId}, ${sha(token)}, ${pendingHash}, now() + interval '24 hours')`;
-  const link = `${process.env.APP_URL || ctx.url.origin}/login?verificar=${token}`;
+  const link = `${appBaseUrl(process.env, ctx.url.origin)}/login?verificar=${token}`;
   try {
     await sendEmail(email, "Confirme seu e-mail no LinkBase", `<p>Confirme seu endereço para ativar sua conta no LinkBase. O link vale por 24 horas e só funciona uma vez.</p><p><a href="${link}">${link}</a></p><p>Se você não criou esta conta, ignore este e-mail.</p>`);
     return true;
@@ -187,7 +188,7 @@ on("POST", "auth/forgot", async (ctx) => {
   if (u) {
     const token = newToken();
     await sql`insert into password_resets (user_id, token_hash, expires_at) values (${u.id}, ${sha(token)}, now() + interval '1 hour')`;
-    const link = `${process.env.APP_URL || ctx.url.origin}/login?redefinir=${token}`;
+    const link = `${appBaseUrl(process.env, ctx.url.origin)}/login?redefinir=${token}`;
     try {
       await sendEmail(email, "Redefinir sua senha do LinkBase", `<p>Use o link abaixo para criar uma nova senha. Ele vale por 1 hora e só funciona uma vez.</p><p><a href="${link}">${link}</a></p><p>Se você não pediu, ignore este e-mail.</p>`);
     } catch { /* resposta idêntica para não revelar contas */ }

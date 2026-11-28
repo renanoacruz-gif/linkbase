@@ -1,3 +1,4 @@
+import { isWeakSecret } from "../lib/app-secret";
 import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import { promisify } from "node:util";
 import { sql } from "./db";
@@ -83,9 +84,14 @@ export async function rateLimit(key: string, max: number, windowSec: number) {
 }
 
 // Cifra chaves de API em repouso (AES-256-GCM, chave derivada de APP_SECRET).
+let warnedWeakSecret = false;
 function secretKey() {
   const s = process.env.APP_SECRET;
   if (!s || s.length < 16) throw new ApiError(500, "APP_SECRET ausente ou curto demais. Configure-o no ambiente.");
+  if (!warnedWeakSecret && isWeakSecret(s)) {
+    warnedWeakSecret = true; // só avisa: recusar tornaria ilegível o que já foi cifrado com este segredo
+    console.warn("[LinkBase] ATENÇÃO: APP_SECRET fraco (menos de 32 caracteres ou o valor de exemplo). Gere um aleatório de 64 caracteres e troque quando puder recadastrar as chaves de IA e o segundo fator.");
+  }
   return createHash("sha256").update("linkbase:" + s).digest();
 }
 export function encrypt(plain: string) {

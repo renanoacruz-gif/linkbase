@@ -3,9 +3,11 @@
 import { Agent, fetch as ufetch } from "undici";
 import dns from "node:dns";
 import net from "node:net";
+import { unsafeNetwork } from "../lib/unsafe-network";
 
-const UNSAFE = process.env.LB_UNSAFE_ALLOW_PRIVATE_NETWORK === "true";
-if (UNSAFE) console.warn("[LinkBase] ATENÇÃO: LB_UNSAFE_ALLOW_PRIVATE_NETWORK=true — proteção contra SSRF desativada. Use somente em testes.");
+const unsafe = unsafeNetwork(process.env);
+const UNSAFE = unsafe.on;
+if (unsafe.msg) console.warn(unsafe.msg);
 const UA = "Mozilla/5.0 (compatible; LinkBase/1.0; +https://github.com/) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 const ALLOWED_PORTS = new Set(["", "80", "443", "8080", "8443"]);
 

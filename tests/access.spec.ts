@@ -156,3 +156,15 @@ test("8. o limite de login não se burla forjando X-Forwarded-For: vale o IP ane
   expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
   expect(statuses.slice(10)).toEqual([429, 429]);
 });
+
+test("9. cabeçalhos de segurança: HSTS e CSP em modo somente relatório, em páginas e na API", async () => {
+  for (const path of ["/login", "/api/health"]) {
+    const h = (await anon.get(path)).headers();
+    expect(h["strict-transport-security"], path).toMatch(/max-age=\d+/);
+    const csp = h["content-security-policy-report-only"];
+    expect(csp, path).toContain("default-src 'self'");
+    expect(csp, path).toContain("frame-ancestors 'none'");
+    expect(csp, path).toContain("object-src 'none'");
+    expect(h["content-security-policy"], `${path}: ainda só relatório`).toBeUndefined();
+  }
+});
