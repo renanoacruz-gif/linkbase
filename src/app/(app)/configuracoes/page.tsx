@@ -203,18 +203,19 @@ function Backup() {
     try {
       const data = JSON.parse(await f.text());
       if (mode === "replace" && !(await confirmDialog("Substituir toda a biblioteca por este backup?", { detail: "Os registros atuais serão movidos para a lixeira (exclusão lógica).", danger: true, confirm: "Substituir" }))) return;
-      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number; promptsIgnorados?: number; colecoesIgnoradas?: number }>("backup/restore", { body: { data, mode } });
+      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number; promptsIgnorados?: number; colecoesIgnoradas?: number; semArquivos?: number }>("backup/restore", { body: { data, mode } });
       // "já existiam" é só de referências; prompts e coleções com o mesmo nome têm aviso próprio.
       const pi = r.promptsIgnorados || 0, ci = r.colecoesIgnoradas || 0;
       const prompts = pi ? ` ${pi === 1 ? "1 prompt com o mesmo nome já existia e foi mantido" : `${pi} prompts com o mesmo nome já existiam e foram mantidos`} como estava, sem importar as versões do backup.` : "";
       const colecoes = ci ? ` ${ci === 1 ? "1 coleção com o mesmo nome já existia" : `${ci} coleções com o mesmo nome já existiam`}: as referências do backup foram adicionadas a ${ci === 1 ? "ela" : "elas"}.` : "";
-      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${prompts}${colecoes}${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
+      const sem = r.semArquivos ? ` ${r.semArquivos === 1 ? "1 referência voltou" : `${r.semArquivos} referências voltaram`} sem o arquivo, print ou imagem original: o backup não carrega arquivos.` : "";
+      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${prompts}${colecoes}${sem}${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
       changed();
     } catch (e) { toast((e as Error).message, { error: true }); }
   };
   return (
     <>
-      <div className="setting"><div className="txt"><b>Exportar biblioteca</b><span>JSON é o backup completo (inclui projetos, coleções, prompts, relações e histórico; não inclui chaves de API nem arquivos).</span></div>
+      <div className="setting"><div className="txt"><b>Exportar biblioteca</b><span>JSON é o backup completo (inclui projetos, coleções, prompts, relações e histórico; não inclui chaves de API, arquivos, prints nem imagens: ao restaurar, essas referências voltam com o texto e as anotações, sem o arquivo original).</span></div>
         <div className="row-gap">{["json", "csv", "html", "md"].map((f) => <a key={f} className="btn sm" href={`/api/export?format=${f}`} download><Icon name="download" /> {f.toUpperCase()}</a>)}</div></div>
       <div className="setting"><div className="txt"><b>Restaurar backup</b><span>Mesclar mantém o que já existe e ignora endereços repetidos.</span></div>
         <div className="row-gap"><Seg label="Modo" value={mode} onChange={setMode} options={[{ value: "merge", label: "Mesclar" }, { value: "replace", label: "Substituir" }]} />

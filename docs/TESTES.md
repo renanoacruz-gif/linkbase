@@ -68,6 +68,10 @@ Requer banco novo, `ALLOW_SIGNUP=false`, `DATABASE_URL` (o mesmo do app: o teste
 
 9 fluxos: três origens de arquivo (anexo enviado, print da extensão, imagem da ficha); excluir só manda para a Lixeira e os bytes continuam; remoção sem `confirm: true` (ou com formato parecido) é recusada e nada sai; só sai o que está na Lixeira e só do dono; excluir definitivamente apaga o item e só os arquivos dele; arquivo ainda usado por outro item vivo é mantido; esvaziar a Lixeira preserva itens vivos; restaurar tira da Lixeira; tela: cancelar não apaga, confirmar apaga, esvaziar pede confirmação, e a página de privacidade descreve o comportamento.
 
+## Backup sem referências quebradas (`tests/backup-arquivos.spec.ts`)
+
+Mesmos requisitos da retenção (inclui `DATABASE_URL`). 6 fluxos: o JSON exportado não traz `file_id`, prints nem id de arquivo e informa `files_omitted`; restaurar em outra conta devolve os itens sem arquivo e sem referência pendurada (checado no banco); backup antigo com `file_id` e prints de outra conta é neutralizado; substituir na própria conta e esvaziar a Lixeira não afeta os itens restaurados; a tela de Configurações avisa o que o backup não inclui e quantas referências voltaram sem arquivo.
+
 ## Segurança (manual, servidor sem a variável de teste)
 
 | Verificação | Resultado |

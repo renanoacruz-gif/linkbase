@@ -9,9 +9,34 @@ const ITEM_FIELDS = `id, seq, client_id, kind, url, url_normalized, domain, titl
   analysis_source, analysis_error, completeness, personal_status, favorite, priority, notes, decision, is_private, source, source_ref, file_id, added_at,
   analyzed_at, last_checked_at, created_at, updated_at`;
 
+// O backup não carrega arquivos (anexos, prints da captura, imagens da ficha). Para não deixar referências quebradas,
+// file_id e os prints saem do backup e o item é marcado com files_omitted (quantos arquivos ficaram de fora).
+type Rec = Record<string, unknown>;
+const shotsOf = (details: unknown) => {
+  const cap = (details as Rec | null)?.capture as Rec | undefined;
+  return Array.isArray(cap?.screenshots) ? (cap!.screenshots as unknown[]).length : 0;
+};
+export function withoutFileRefs(details: unknown) {
+  const d = details && typeof details === "object" && !Array.isArray(details) ? (details as Rec) : {};
+  const cap = d.capture as Rec | undefined;
+  if (!cap || typeof cap !== "object" || !("screenshots" in cap)) return d;
+  return { ...d, capture: { ...cap, screenshots: [] } };
+}
+
+const withoutSnapshotFiles = (snap: unknown) => (snap && typeof snap === "object" && !Array.isArray(snap) && "details" in snap ? { ...(snap as Rec), details: withoutFileRefs((snap as Rec).details) } : snap);
+
 export async function buildExport(userId: string, format: string) {
   const items = await sql.unsafe(`select ${ITEM_FIELDS} from items where user_id = $1 and deleted_at is null order by seq`, [userId]);
   if (format === "json") {
+    const imageCounts = new Map<string, number>(
+      (await sql`select ii.item_id::text as id, count(*)::int as n from item_images ii join items i on i.id = ii.item_id where i.user_id = ${userId} and i.deleted_at is null group by 1`).map((r) => [r.id as string, r.n as number]),
+    );
+    let filesOmitted = 0;
+    const itemsOut = (items as unknown as Rec[]).map((i) => {
+      const omitted = (i.file_id ? 1 : 0) + shotsOf(i.details) + (imageCounts.get(i.id as string) || 0);
+      filesOmitted += omitted;
+      return { ...i, file_id: null, details: withoutFileRefs(i.details), ...(omitted ? { files_omitted: omitted } : {}) };
+    });
     const [collections, collectionItems, projects, projectItems, prompts, promptVersions, relations, history, settings, conversations, messages, batches] = await Promise.all([
       sql`select * from collections where user_id = ${userId} and deleted_at is null`,
       sql`select ci.* from collection_items ci join collections c on c.id = ci.collection_id where c.user_id = ${userId}`,
@@ -27,7 +52,7 @@ export async function buildExport(userId: string, format: string) {
       sql`select * from import_batches where user_id = ${userId}`,
     ]);
     const body = JSON.stringify(
-      { format: "linkbase-backup", version: 1, exported_at: new Date().toISOString(), counts: { items: items.length }, items, collections, collectionItems, projects, projectItems, prompts, promptVersions, relations, history, settings: settings[0]?.data || {}, conversations, messages, importBatches: batches, note: "Chaves de API e arquivos binários não são incluídos." },
+      { format: "linkbase-backup", version: 1, exported_at: new Date().toISOString(), counts: { items: items.length, files_omitted: filesOmitted }, items: itemsOut, collections, collectionItems, projects, projectItems, prompts, promptVersions, relations, history, settings: settings[0]?.data || {}, conversations, messages, importBatches: batches, note: "Chaves de API, arquivos, prints e imagens não são incluídos. As referências a eles foram retiradas (file_id nulo, prints removidos); files_omitted indica quantos arquivos cada item tinha." },
       null,
       1,
     );
@@ -70,7 +95,7 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
   if (!data || data.format !== "linkbase-backup" || !Array.isArray(data.items)) throw new ApiError(400, "Arquivo não é um backup do LinkBase.");
   const idMap = new Map<string, string>();
   // skipped conta só referências (itens) que já existiam; prompts e coleções homônimos ignorados têm contadores próprios.
-  const report = { mode, items: 0, skipped: 0, collections: 0, projects: 0, prompts: 0, relations: 0, blocked: 0, promptsIgnorados: 0, colecoesIgnoradas: 0 };
+  const report = { mode, items: 0, skipped: 0, collections: 0, projects: 0, prompts: 0, relations: 0, blocked: 0, promptsIgnorados: 0, colecoesIgnoradas: 0, semArquivos: 0 };
   const itemIds: string[] = [];
   await sql.begin(async (tx) => {
     if (mode === "replace") {
@@ -120,12 +145,15 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
         summary: raw.summary ?? null, what_it_does: raw.what_it_does ?? null, use_cases: raw.use_cases ?? null, how_to_use: raw.how_to_use ?? null,
         content_type: raw.content_type ?? null, categories: raw.categories || [], subcategory: raw.subcategory ?? null, tags: raw.tags || [], pricing: raw.pricing || "desconhecido",
         open_source: raw.open_source || "nao_verificado", platforms: raw.platforms || [], install: raw.install || [], requirements: raw.requirements ?? null,
-        details: raw.details || {}, meta: raw.meta || {}, content_text: raw.content_text ?? null, content_hash: raw.content_hash ?? null, link_status: raw.link_status || "pendente",
+        details: withoutFileRefs(raw.details), meta: raw.meta || {}, content_text: raw.content_text ?? null, content_hash: raw.content_hash ?? null, link_status: raw.link_status || "pendente",
         http_status: raw.http_status ?? null, final_url: raw.final_url ?? null, analysis_status: raw.analysis_status || "pendente", analysis_source: raw.analysis_source ?? null,
         completeness: raw.completeness || "completo", personal_status: raw.personal_status || "salvo", favorite: !!raw.favorite, priority: Number(raw.priority) || 0,
         notes: raw.notes ?? null, decision: raw.decision ?? null, is_private: !!raw.is_private, source: "backup", source_ref: (raw.source as string) ?? null,
         added_at: raw.added_at || new Date(), analyzed_at: raw.analyzed_at ?? null, last_checked_at: raw.last_checked_at ?? null,
       };
+      // Nunca grava file_id nem prints do backup: o backup não carrega os arquivos, e a referência ficaria quebrada (ou apontaria para arquivo de outro registro).
+      const lost = (raw.file_id ? 1 : 0) + shotsOf(raw.details) + (Number(raw.files_omitted) || 0);
+      if (lost > 0) report.semArquivos++;
       const [ins] = await tx`insert into items ${tx(row as never)} returning id`;
       idMap.set(raw.id as string, ins.id);
       if (norm) existing.set(norm, ins.id);
@@ -185,7 +213,7 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
     }
     for (const h of (data.history || []) as Record<string, unknown>[]) {
       const i = idMap.get(h.item_id as string);
-      if (i) await tx`insert into item_history (item_id, user_id, reason, snapshot, created_at) values (${i}, ${userId}, ${h.reason as string}, ${tx.json(h.snapshot as never)}, ${(h.created_at as string) || new Date()})`;
+      if (i) await tx`insert into item_history (item_id, user_id, reason, snapshot, created_at) values (${i}, ${userId}, ${h.reason as string}, ${tx.json(withoutSnapshotFiles(h.snapshot) as never)}, ${(h.created_at as string) || new Date()})`;
     }
     if (data.settings && mode === "replace") await tx`insert into settings (user_id, data) values (${userId}, ${tx.json(data.settings as never)}) on conflict (user_id) do update set data = excluded.data`;
   });
