@@ -869,7 +869,7 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await expect(page.locator(".of-ind", { hasText: "Repositório" }).getByText("Não conectado")).toBeVisible();
   await page.getByRole("button", { name: "Coletar agora" }).click();
   await expect(page.locator(".of-metric", { hasText: "Commit em execução" })).toBeVisible();
-  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("14");
+  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("15");
   await expect(page.locator(".of-ind", { hasText: "Testes automatizados" }).getByText("Sem dados")).toBeVisible();
   await expect(page.locator(".of-ind", { hasText: "Commits" }).getByText("Sem dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
