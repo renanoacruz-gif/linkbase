@@ -2,6 +2,7 @@ import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash, createCiph
 import { promisify } from "node:util";
 import { sql } from "./db";
 import { ApiError } from "./http";
+import { SCOPE_LIST, type GrantableScope } from "./connect/scopes";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 export const SESSION_COOKIE = "lb_session";
@@ -36,8 +37,9 @@ export function sessionCookie(token: string, secure: boolean) {
 export const clearCookie = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
 export type User = { id: string; email: string; name: string | null; scopes?: string[] };
-export const TOKEN_SCOPES = ["captura", "analise"] as const;
-export type TokenScope = (typeof TOKEN_SCOPES)[number];
+// Modelo de permissões em connect/scopes.ts (captura e analise são as legadas; as demais são do LinkBase Connect).
+export const TOKEN_SCOPES: readonly GrantableScope[] = SCOPE_LIST;
+export type TokenScope = GrantableScope;
 export const parseScopes = (s: string | null | undefined) => (s || "captura").split(",").map((x) => x.trim()).filter((x): x is TokenScope => (TOKEN_SCOPES as readonly string[]).includes(x));
 
 export async function userFromToken(token: string | undefined): Promise<User | null> {
