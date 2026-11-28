@@ -3,7 +3,25 @@
 import { api, bus, changed, toast, OfflineError } from "./api";
 import { idb } from "./idb";
 
-type Op = { qid?: number; op: "create" | "patch" | "delete"; text?: string; kind?: string; client_id?: string; id?: string; fields?: Record<string, unknown>; base_version?: number; at: number };
+type Op = { qid?: number; op: "create" | "patch" | "delete"; text?: string; kind?: string; client_id?: string; id?: string; fields?: Record<string, unknown>; base_version?: number; at: number; account?: string };
+
+// Toda operação pendente carrega a conta que a criou. Sem isso, o que uma conta
+// enfileirou sem conexão seria enviado pela próxima conta que entrasse no mesmo
+// navegador — a sessão pode expirar sozinha, sem ninguém clicar em sair.
+const PENDENTE_VALIDADE = 14 * 24 * 60 * 60 * 1000;
+
+export async function contaLocal() {
+  return (await idb.meta.get<string>("account")) || null;
+}
+
+/** Zera os espelhos locais e a fila. Chamado ao sair e ao detectar troca de conta. */
+export async function limparLocal() {
+  for (const s of ["items", "collections", "projects", "prompts", "outbox"] as const) await idb.clear(s);
+  await idb.meta.set("since", null);
+  await idb.meta.set("collectionItems", []);
+  await idb.meta.set("account", null);
+  bus.emit("outbox");
+}
 
 let syncing = false;
 
@@ -12,7 +30,12 @@ export async function syncDown() {
   syncing = true;
   try {
     const since = (await idb.meta.get<string>("since")) || "1970-01-01T00:00:00Z";
-    const d = await api<{ now: string; items: Record<string, unknown>[]; collections: Record<string, unknown>[]; projects: Record<string, unknown>[]; prompts: Record<string, unknown>[]; collectionItems: { collection_id: string; item_id: string }[] }>(`sync?since=${encodeURIComponent(since)}`);
+    const d = await api<{ account?: string; now: string; items: Record<string, unknown>[]; collections: Record<string, unknown>[]; projects: Record<string, unknown>[]; prompts: Record<string, unknown>[]; collectionItems: { collection_id: string; item_id: string }[] }>(`sync?since=${encodeURIComponent(since)}`);
+    // Conta diferente da que o espelho guarda: o aparelho trocou de usuário. Apaga tudo
+    // o que era da anterior antes de escrever qualquer coisa da nova.
+    const anterior = await idb.meta.get<string>("account");
+    if (d.account && anterior && anterior !== d.account) await limparLocal();
+    if (d.account) await idb.meta.set("account", d.account);
     const alive = (l: Record<string, unknown>[]) => l.filter((x) => !x.deleted_at);
     await idb.bulkPut("items", alive(d.items));
     for (const x of d.items.filter((x) => x.deleted_at)) await idb.del("items", x.id as string);
@@ -36,14 +59,24 @@ export async function outboxCount() {
 }
 
 export async function enqueueOp(op: Omit<Op, "at">) {
-  await idb.put("outbox", { ...op, at: Date.now() });
+  await idb.put("outbox", { ...op, at: Date.now(), account: (await contaLocal()) || undefined });
   bus.emit("outbox");
 }
 
 let flushing = false;
 export async function flushOutbox() {
   if (flushing || !navigator.onLine) return;
-  const ops = (await idb.all<Op>("outbox")).sort((a, b) => a.at - b.at);
+  const todas = (await idb.all<Op>("outbox")).sort((a, b) => a.at - b.at);
+  const conta = await contaLocal();
+  const agora = Date.now();
+  // Descarta antes de enviar: de outra conta (nunca envia) e vencidas (não se aplicam
+  // mais ao estado atual da biblioteca e surpreenderiam o usuário semanas depois).
+  const alheias = todas.filter((o) => o.account && conta && o.account !== conta);
+  const vencidas = todas.filter((o) => !alheias.includes(o) && agora - o.at > PENDENTE_VALIDADE);
+  for (const o of [...alheias, ...vencidas]) await idb.del("outbox", o.qid!);
+  if (vencidas.length) toast(`${vencidas.length} alteração(ões) pendente(s) de mais de 14 dias foram descartadas.`, { error: true });
+  const ops = todas.filter((o) => !alheias.includes(o) && !vencidas.includes(o));
+  if (alheias.length || vencidas.length) bus.emit("outbox");
   if (!ops.length) return;
   flushing = true;
   try {
@@ -85,6 +118,37 @@ export async function saveText(text: string, extra: { kind?: "note"; collection_
   }
   await enqueueOp({ op: "create", text, kind: extra.kind, client_id });
   return { queued: true, created: [], duplicates: [], invalid: [], blocked: [] as string[] };
+}
+
+export type ShareResult = {
+  queued: boolean;
+  saved: number;
+  duplicates: number;
+  invalid: string[];
+  blocked: string[];
+  item: { id: string; seq: number; title: string | null; url: string | null; duplicate: boolean } | null;
+  message: string;
+  app_url?: string;
+};
+
+// Captura por compartilhamento: com rede vai pelo endpoint único; sem rede entra na fila local.
+// Offline a anotação viaja na mesma linha do endereço, que é como o leitor de texto livre a preserva.
+export async function shareCapture(body: { url?: string; text?: string; title?: string; note?: string; collection_id?: string; channel?: string; received_at?: string }): Promise<ShareResult> {
+  const client_id = crypto.randomUUID();
+  if (navigator.onLine) {
+    try {
+      const r = await api<Omit<ShareResult, "queued">>("capture/share", { body: { ...body, client_id } });
+      bus.emit("jobs");
+      changed();
+      return { queued: false, ...r };
+    } catch (e) {
+      if (!(e instanceof OfflineError)) throw e;
+    }
+  }
+  const head = [body.url, body.title].filter(Boolean).join(" ");
+  const text = [[head, body.note].filter(Boolean).join(" — "), body.text].filter(Boolean).join("\n");
+  await enqueueOp({ op: "create", text, client_id });
+  return { queued: true, saved: 0, duplicates: 0, invalid: [], blocked: [], item: null, message: "" };
 }
 
 export async function patchOffline(id: string, fields: Record<string, unknown>, base_version?: number) {

@@ -11,6 +11,7 @@ import { capture, lookup, undoCapture } from "./capture";
 import { createEntries, getOwned, patchItem, writeSearchDoc, LIST_COLS, type Entry } from "./items";
 import { enqueue, processQueue, scheduleChecks } from "./pipeline";
 import { detectAndParse, parseFreeText, type Parsed } from "./importers";
+import { receiveShare, SHARE_CHANNELS, type ShareChannel } from "./share";
 import { listItems, search, type Filters } from "./search";
 import { ask } from "./assistant";
 import { getSettings, saveSettings } from "./settings";
@@ -1067,7 +1068,9 @@ on("GET", "sync", async (ctx) => {
     sql`select * from projects where user_id = ${uid} and updated_at > ${since}`,
     sql`select p.*, (select body from prompt_versions v where v.prompt_id = p.id order by n desc limit 1) as body from prompts p where p.user_id = ${uid} and p.updated_at > ${since}`,
   ]);
-  return json({ now, items, collections, collectionItems: links, projects, prompts });
+  // `account` deixa o cliente amarrar a fila local à conta: operação pendente de
+  // outra conta nunca é enviada por quem entrar depois no mesmo navegador.
+  return json({ account: uid, now, items, collections, collectionItems: links, projects, prompts });
 });
 
 on("POST", "sync/push", async (ctx) => {
@@ -1284,6 +1287,37 @@ on("POST", "capture/batch", async (ctx) => {
   return json(await ingest(ctx, entries, "extensao"), 201);
 }, { token: true });
 on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });
+
+// ---------------- Captura por compartilhamento ----------------
+
+// Rota fina: a regra toda está em `receiveShare` (src/server/share.ts), que também serve
+// o endpoint do service worker. A identidade vem de `ctx.user`, resolvido pela sessão
+// validada ou pelo token de captura — nunca de um campo do corpo.
+on("POST", "capture/share", async (ctx) => {
+  await rateLimit("share:" + ctx.user.id, 60, 300);
+  const b = await readJson(ctx.req, 200_000);
+  const recebido = typeof b.received_at === "string" ? new Date(b.received_at) : null;
+  const out = await receiveShare(
+    ctx.user.id,
+    {
+      url: b.url,
+      text: b.text,
+      title: b.title,
+      note: b.note,
+      collectionId: b.collection_id ? v.uuid(b.collection_id) : null,
+      channel: SHARE_CHANNELS.includes(b.channel as ShareChannel) ? (b.channel as ShareChannel) : "compartilhar",
+      idempotencyKey: ctx.req.headers.get("idempotency-key") || v.str(b.client_id, 80),
+      receivedAt: recebido && !Number.isNaN(+recebido) ? recebido : null,
+    },
+    async (completos: string[], incompletos: string[]) => {
+      if (completos.length) await enqueue(ctx.user.id, completos);
+      for (const id of incompletos) await writeSearchDoc(id);
+      ctx.defer(() => processQueue({ userId: ctx.user.id, budgetMs: 25_000, maxJobs: 12 }));
+    },
+  );
+  if (b.collection_id && out.item && !out.item.duplicate) await addToCollection(ctx.user.id, v.uuid(b.collection_id), [out.item.id]);
+  return json(out, out.saved ? 201 : 200);
+}, { token: true });
 
 // ---------------- Análise e imagens do assistente (permissão "analise") ----------------
 

@@ -374,10 +374,11 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   // coleta geral: fontes conectadas geram métricas; GitHub não conectado não gera execução nem número
   const res = (await (await admin.post("/api/office/collect", { data: {} })).json()).results as { department_id: string; tool_id: string; status: string; metrics: number }[];
-  expect(res).toHaveLength(12);
+  expect(res).toHaveLength(13);
   expect(res.filter((r) => r.status === "erro")).toEqual([]);
   expect(res.filter((r) => r.status === "nao_conectado").map((r) => r.tool_id)).toEqual(["github.repositorio"]);
   expect(res.find((r) => r.tool_id === "sistema.agendador")).toMatchObject({ status: "ok", metrics: 0 }); // agendador nunca rodou: sem métrica, não zero
+  expect(res.find((r) => r.tool_id === "banco.origem")).toMatchObject({ department_id: "produto", status: "ok", metrics: 1 }); // sem itens ainda: só o total, que é zero de verdade
 
   const get = async (dept: string) => {
     const d = await (await admin.get(`/api/office/departments/${dept}`)).json();
@@ -400,7 +401,7 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   eng = (await get("engenharia")).d;
   const em = (await get("engenharia")).m;
-  expect(em.migracoes.value).toBe(14);
+  expect(em.migracoes.value).toBe(15); // 10 do app + 5 do Office (a 014 do Office e a 014 da conta pendente coexistem)
   expect(em.migracao_ultima.text_value).toBe("014_pending_password.sql");
   expect(em.versao.text_value).toMatch(/^[0-9a-f]{40}$/);
   expect(Object.keys(em).some((k) => k.startsWith("gh_"))).toBe(false);
@@ -452,13 +453,13 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
     // a) o agendador do teste 7 abriu um ciclo: 11 coletas, 1 fonte não conectada
     let cs = await cycles();
     expect(cs.filter((c) => c.trigger === "agendado")).toHaveLength(1);
-    expect(cs[0]).toMatchObject({ trigger: "agendado", status: "completo", ok: 11, sem_fonte: 1, erro: 0, negado: 0, pendentes: 0 });
-    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(11);
+    expect(cs[0]).toMatchObject({ trigger: "agendado", status: "completo", ok: 12, sem_fonte: 1, erro: 0, negado: 0, pendentes: 0 });
+    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(12);
     // três disparos simultâneos na mesma janela: continua um ciclo, nenhuma coleta repetida
     expect((await Promise.all([cron(), cron(), cron()])).map((r) => r.status())).toEqual([200, 200, 200]);
     cs = await cycles();
     expect(cs.filter((c) => c.trigger === "agendado")).toHaveLength(1);
-    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(11);
+    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(12);
     expect(Number((await sql`select beats from office.heartbeats where name = 'cron'`)[0].beats)).toBe(4);
 
     // b) ciclo manual: dois pedidos simultâneos abrem um só e cada etapa roda uma vez
@@ -468,8 +469,8 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
     const id = (await m1.json()).cycle.id as string;
     expect((await m2.json()).cycle.id).toBe(id);
     expect([m1.status(), m2.status()].sort()).toEqual([200, 201]);
-    expect((await cycle(id)).cycle).toMatchObject({ status: "completo", ok: 11, sem_fonte: 1, pendentes: 0 });
-    expect((await count(sql`office.runs where trigger = 'manual'`)) - before).toBe(11);
+    expect((await cycle(id)).cycle).toMatchObject({ status: "completo", ok: 12, sem_fonte: 1, pendentes: 0 });
+    expect((await count(sql`office.runs where trigger = 'manual'`)) - before).toBe(12);
 
     // c) etapa interrompida (trava vencida) é retomada; trava ainda válida não é tomada
     const stepId = (await cycle(id)).steps.find((x) => x.tool_id === "banco.saude")!.id;
@@ -894,7 +895,7 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await page.getByRole("button", { name: "Ciclos" }).click();
   await expect(page.getByRole("button", { name: "Executar ciclo agora" })).toBeVisible();
   await page.locator(".of-task", { hasText: "Manual" }).first().click();
-  await expect(page.locator(".of-steps .of-ind")).toHaveCount(12);
+  await expect(page.locator(".of-steps .of-ind")).toHaveCount(13);
   await page.screenshot({ path: join(SHOTS, "office-07-ciclos.png"), fullPage: true });
   // Sala de Reuniões: abrir a reunião, ver os 11 blocos e o relatório de um departamento no formato padrão
   await page.locator('.side a[href="#reunioes"]').click();

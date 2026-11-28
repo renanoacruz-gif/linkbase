@@ -385,8 +385,10 @@ test("sincronização entre dispositivos: salvo no celular, encontrado no comput
   await expect(page.locator(".irow", { hasText: "Curso de React Native" }).first()).toBeVisible();
   const synced = (await items(page.request)).find((i) => i.url?.includes("via=celular"))!;
   expect(synced.analysis_status).toBe("concluido");
-  // compartilhamento nativo / atalho
+  // compartilhamento nativo / atalho: a tela mostra o alvo e salva no toque
   await p.goto(`/compartilhar?url=${encodeURIComponent(FX + "/docs?via=share")}&title=Docs`);
+  await expect(p.getByText(`${FX}/docs?via=share`)).toBeVisible();
+  await p.getByRole("button", { name: "Salvar referência" }).click();
   await expect(p.getByText(/Salvo como #\d+/)).toBeVisible();
   await phone.close();
 });
