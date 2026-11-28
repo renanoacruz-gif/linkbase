@@ -279,3 +279,74 @@ test("11. print que sai dos 3 mais recentes por nova captura: apagado se ningué
   expect((await purge(owner, { all: true, confirm: true })).status()).toBe(200);
   expect((await filesInDb()).length).toBe(0);
 });
+
+// Print que só o histórico do próprio item cita (trocado por nova captura e preservado pelo snapshot da mesclagem): ao purgar o item,
+// ele não pode ficar órfão em files (continuaria contando na cota até a conta ser excluída).
+async function printSoNoHistorico(label: string) {
+  n++;
+  const url = `${FX}/tool?r=${label}${n}`;
+  const capture = async () => {
+    const r = await owner.post("/api/capture", { data: { url, title: `Print só no histórico ${label} ${n}`, screenshot: PNG } });
+    expect(r.status(), await r.text()).toBe(201);
+    return (await r.json()).item.id as string;
+  };
+  let id = "";
+  for (let i = 0; i < 3; i++) id = await capture();
+  const shots = async () => (await db`select s.v->>'file_id' as id from items i, jsonb_array_elements(i.details->'capture'->'screenshots') with ordinality s(v, o) where i.id = ${id} order by s.o`).map((r) => r.id as string);
+  const velho = (await shots())[2];
+  await db.unsafe(`insert into item_history (item_id, user_id, reason, snapshot) select id, user_id, 'mesclado_em:teste', ${SNAPSHOT} from items where id = $1::uuid`, [id]);
+  await capture(); // o 4º print empurra o mais antigo para fora dos 3 recentes; o snapshot ainda o cita
+  expect(await shots()).not.toContain(velho);
+  expect(await hasFile(velho), "o print citado pelo histórico sobrevive à troca (ECC-F3-019)").toBe(true);
+  return { id, velho };
+}
+
+test("12. excluir definitivamente um item leva o print que só o histórico dele cita: sai do banco e /api/files responde 404", async () => {
+  const a = await printSoNoHistorico("solto-a");
+  const b = await printSoNoHistorico("solto-b"); // outro item na Lixeira, que não deve ser tocado por esta purga
+  await del(a.id);
+  await del(b.id);
+  const r = await purge(owner, { ids: [a.id], confirm: true });
+  expect(r.status(), await r.text()).toBe(200);
+  expect(await hasFile(a.velho), "print órfão depois da purga do item").toBe(false);
+  expect((await owner.get(`/api/files/${a.velho}`)).status()).toBe(404);
+  expect(await hasFile(b.velho)).toBe(true); // o item b segue na Lixeira com o histórico dele
+  expect((await purge(owner, { all: true, confirm: true })).status()).toBe(200);
+  expect(await hasFile(b.velho)).toBe(false);
+  expect((await filesInDb()).length).toBe(0);
+});
+
+test("13. esvaziar a Lixeira leva os prints que só o histórico dos itens cita", async () => {
+  const a = await printSoNoHistorico("vazia-a");
+  const b = await printSoNoHistorico("vazia-b");
+  await del(a.id);
+  await del(b.id);
+  const t = await trash();
+  const r = await purge(owner, { all: true, confirm: true });
+  expect(r.status(), await r.text()).toBe(200);
+  for (const x of [a, b]) {
+    expect(await hasFile(x.velho), "print órfão depois de esvaziar a Lixeira").toBe(false);
+    expect((await owner.get(`/api/files/${x.velho}`)).status()).toBe(404);
+  }
+  expect(t.files, "a tela de confirmação já conta os arquivos que só o histórico cita").toBeGreaterThanOrEqual(8); // 3 prints + 1 do histórico, por item
+  expect((await filesInDb()).length).toBe(0);
+  expect((await db`select count(*)::int as n from item_history where user_id = ${ownerId}`)[0].n).toBe(0);
+});
+
+test("14. o histórico de um item que fica continua protegendo o print mesmo se o item purgado também o citava", async () => {
+  const a = await printSoNoHistorico("protegido");
+  // Um item vivo cita o mesmo print no próprio histórico: o print não pode sair com a purga do item a.
+  const nl = await owner.post("/api/items", { data: { kind: "note", title: "Nota viva que cita o print", text: "histórico alheio" } });
+  const keeper = (await nl.json()).created[0].id as string;
+  await db`insert into item_history (item_id, user_id, reason, snapshot) values (${keeper}, ${ownerId}, 'mesclado_em:teste', ${db.json({ details: { capture: { screenshots: [{ file_id: a.velho }] } } })})`;
+  await del(a.id);
+  expect((await purge(owner, { all: true, confirm: true })).status()).toBe(200);
+  expect(await hasFile(a.velho)).toBe(true);
+  expect((await owner.get(`/api/files/${a.velho}`)).status()).toBe(200);
+  // Limpeza do teste.
+  await db`delete from item_history where item_id = ${keeper}`;
+  await db`delete from files where id = ${a.velho}`;
+  await del(keeper);
+  expect((await purge(owner, { all: true, confirm: true })).status()).toBe(200);
+  expect((await filesInDb()).length).toBe(0);
+});

@@ -17,7 +17,13 @@ async function filesByItem(tx: Tx, userId: string, items: Row[]) {
     out.set(it.id as string, set);
   }
   if (items.length) {
-    for (const r of await tx`select item_id, file_id from item_images where user_id = ${userId} and item_id = any(${items.map((i) => i.id as string)})`) out.get(r.item_id as string)?.add(r.file_id as string);
+    const ids = items.map((i) => i.id as string);
+    for (const r of await tx`select item_id, file_id from item_images where user_id = ${userId} and item_id = any(${ids})`) out.get(r.item_id as string)?.add(r.file_id as string);
+    // Arquivos citados só pelo histórico do próprio item (ex.: print trocado por nova captura, que não está mais em details): sem isto
+    // ficariam órfãos em files depois da purga. Mesma busca textual da checagem de uso: qualquer id citado em qualquer ponto do snapshot.
+    // Só vira candidato; o delete abaixo só apaga o que existe em files do usuário e ninguém mais cita.
+    for (const r of await tx`select item_id::text as item_id, snapshot::text as s from item_history where user_id = ${userId} and item_id = any(${ids})`)
+      for (const m of String(r.s).matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)) out.get(r.item_id as string)?.add(m[0]);
   }
   return out;
 }
