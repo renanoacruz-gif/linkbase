@@ -69,7 +69,8 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
   const ent = await entitlementsOf(userId);
   if (!data || data.format !== "linkbase-backup" || !Array.isArray(data.items)) throw new ApiError(400, "Arquivo não é um backup do LinkBase.");
   const idMap = new Map<string, string>();
-  const report = { mode, items: 0, skipped: 0, collections: 0, projects: 0, prompts: 0, relations: 0, blocked: 0 };
+  // skipped conta só referências (itens) que já existiam; prompts e coleções homônimos ignorados têm contadores próprios.
+  const report = { mode, items: 0, skipped: 0, collections: 0, projects: 0, prompts: 0, relations: 0, blocked: 0, promptsIgnorados: 0, colecoesIgnoradas: 0 };
   const itemIds: string[] = [];
   await sql.begin(async (tx) => {
     if (mode === "replace") {
@@ -137,6 +138,7 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
       const same = existingCols.get(String(c.name).toLowerCase());
       if (same) {
         colMap.set(c.id as string, same);
+        report.colecoesIgnoradas++;
         continue;
       }
       const [ins] = await tx`insert into collections (user_id, name, description, icon) values (${userId}, ${c.name as string}, ${(c.description as string) ?? null}, ${(c.icon as string) ?? null}) returning id`;
@@ -161,9 +163,9 @@ export async function restoreBackup(userId: string, data: Backup, mode: "merge" 
     const prMap = new Map<string, string>();
     const existingPrompts = new Set((await tx`select title from prompts where user_id = ${userId} and deleted_at is null`).map((r) => String(r.title).toLowerCase()));
     for (const p of (data.prompts || []) as Record<string, unknown>[]) {
-      // Prompt com o mesmo título de um que já existia: o existente prevalece. Não é alterado, não recebe versões do backup (fora do prMap) e conta como ignorado.
+      // Prompt com o mesmo título de um que já existia: o existente prevalece. Não é alterado, não recebe versões do backup (fora do prMap) e conta em promptsIgnorados (não em skipped, que é só de itens).
       if (existingPrompts.has(String(p.title).toLowerCase())) {
-        report.skipped++;
+        report.promptsIgnorados++;
         continue;
       }
       const [ins] = await tx`insert into prompts (user_id, title, objective, tool, context, applications, tags, favorite, item_id) values (${userId}, ${p.title as string}, ${(p.objective as string) ?? null}, ${(p.tool as string) ?? null}, ${(p.context as string) ?? null}, ${(p.applications as string) ?? null}, ${(p.tags as string[]) || []}, ${!!p.favorite}, ${idMap.get(p.item_id as string) ?? null}) returning id`;

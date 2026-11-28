@@ -160,11 +160,11 @@ test("2. JSON ida e volta: restaurar em conta vazia e exportar de novo dá o mes
 
 test("3. JSON: restaurar de novo (mesclar) é idempotente e não duplica nada", async () => {
   const rep = await restore(destJson, ownerBackup, "merge");
-  expect(rep).toMatchObject({ items: 0, skipped: 5, blocked: 0 }); // 4 itens + 1 prompt (o existente prevalece e conta como ignorado)
+  expect(rep).toMatchObject({ items: 0, skipped: 4, blocked: 0, promptsIgnorados: 1, colecoesIgnoradas: 1 }); // skipped é só de itens
   expect((await list(destJson)).length).toBe(4);
   // O backup lido na própria conta de origem também não cria cópias.
   const same = await restore(owner, ownerBackup, "merge");
-  expect(same).toMatchObject({ items: 0, skipped: 5 });
+  expect(same).toMatchObject({ items: 0, skipped: 4, promptsIgnorados: 1, colecoesIgnoradas: 1 });
   expect((await list(owner)).length).toBe(4);
 });
 
@@ -177,7 +177,8 @@ test("4. JSON: item excluído não sai na exportação e volta ao mesclar o back
   expect(after.items.some((i) => keyOf(i) === keyOf(victim))).toBe(false);
   const rep = await restore(destJson, ownerBackup, "merge");
   expect(rep.items).toBe(1);
-  expect(rep.skipped).toBe(4); // 3 itens já existentes + 1 prompt
+  expect(rep.skipped).toBe(3); // só itens já existentes
+  expect(rep).toMatchObject({ promptsIgnorados: 1, colecoesIgnoradas: 1 });
   const again = await exportJson(destJson);
   expect(again.items).toHaveLength(4);
   expect(byKey(again.items)[keyOf(victim)]).toEqual(byKey(ownerBackup.items)[keyOf(victim)]);
@@ -294,7 +295,8 @@ test("10. regressão: prompt com o mesmo nome prevalece, não recebe versões do
   // O backup traz o prompt "Prompt de teste" (mesmo título, outra caixa) com 2 versões.
   const rep = await restore(conta, ownerBackup, "merge");
   expect(rep.prompts).toBe(0);
-  expect(rep.skipped).toBe(1); // só o prompt foi ignorado; os 4 itens são novos
+  expect(rep.promptsIgnorados).toBe(1);
+  expect(rep.skipped).toBe(0); // skipped é só de itens: os 4 itens são novos (a tela diz "N já existiam" com esse número)
   expect(rep.items).toBe(4);
 
   const prompts = await promptsOf(conta);
@@ -307,7 +309,7 @@ test("10. regressão: prompt com o mesmo nome prevalece, não recebe versões do
 
   // Restaurar de novo continua sem mexer no prompt.
   const again = await restore(conta, ownerBackup, "merge");
-  expect(again).toMatchObject({ prompts: 0, items: 0, skipped: 5 });
+  expect(again).toMatchObject({ prompts: 0, items: 0, skipped: 4, promptsIgnorados: 1 });
   expect((await promptDetail(conta, localId)).versions).toHaveLength(1);
 });
 
