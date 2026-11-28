@@ -242,3 +242,40 @@ test("10. o histórico do próprio item removido (mesclagem real) não protege o
   await purge(owner, { all: true, confirm: true });
   expect((await filesInDb()).length).toBe(0);
 });
+
+test("11. print que sai dos 3 mais recentes por nova captura: apagado se ninguém o cita; mantido se um snapshot do histórico o cita", async () => {
+  const shotsOf = async (id: string) => (await db`select s.v->>'file_id' as id from items i, jsonb_array_elements(i.details->'capture'->'screenshots') with ordinality s(v, o) where i.id = ${id} order by s.o`).map((r) => r.id as string);
+  const capture = async (url: string) => {
+    const r = await owner.post("/api/capture", { data: { url, title: "Prints trocados", screenshot: PNG } });
+    expect(r.status(), await r.text()).toBe(201);
+    return (await r.json()).item.id as string;
+  };
+  const rodada = async (label: string, citar: boolean) => {
+    n++;
+    const url = `${FX}/tool?r=${label}${n}`;
+    let id = "";
+    for (let i = 0; i < 3; i++) id = await capture(url);
+    const antes = await shotsOf(id);
+    expect(antes.length).toBe(3);
+    const velho = antes[2]; // o mais antigo: o próximo print o empurra para fora dos 3 mais recentes
+    if (citar) await db.unsafe(`insert into item_history (item_id, user_id, reason, snapshot) select id, user_id, 'mesclado_em:teste', ${SNAPSHOT} from items where id = $1::uuid`, [id]);
+    await capture(url);
+    const depois = await shotsOf(id);
+    expect(depois.length).toBe(3); // a regra dos 3 mais recentes não mudou
+    expect(depois).not.toContain(velho);
+    expect(depois).toEqual([depois[0], antes[0], antes[1]]);
+    return { id, velho };
+  };
+  const solto = await rodada("sem-historico", false);
+  expect(await hasFile(solto.velho), "print substituído e sem citação deve continuar sendo apagado").toBe(false);
+  const citado = await rodada("com-historico", true);
+  expect(await hasFile(citado.velho), "print substituído mas citado num snapshot não pode ser apagado").toBe(true);
+  expect((await owner.get(`/api/files/${citado.velho}`)).status()).toBe(200);
+  // Limpeza: sem o snapshot, o print citado é um arquivo solto; os itens vão para a Lixeira e saem pela purga.
+  await db`delete from item_history where item_id = any(${[solto.id, citado.id]})`;
+  await db`delete from files where id = ${citado.velho}`;
+  await del(solto.id);
+  await del(citado.id);
+  expect((await purge(owner, { all: true, confirm: true })).status()).toBe(200);
+  expect((await filesInDb()).length).toBe(0);
+});
