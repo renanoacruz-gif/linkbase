@@ -24,7 +24,7 @@ const FEATURES: [string, string, string][] = [
 
 const TRUST: [string, string][] = [
   ["Nada é executado", "Comandos, scripts e instaladores encontrados nas páginas são guardados só como texto."],
-  ["Respeito aos sites", "O LinkBase não contorna login, bloqueios ou páginas privadas."],
+  ["Respeito aos sites", "O servidor não contorna login. Já a extensão lê, no seu navegador, a página que você abre e manda salvar, inclusive as que exigem login, e envia o texto (e o print, se marcado) ao seu servidor LinkBase."],
   ["Seus dados saem quando quiser", "Exportação completa em JSON, CSV, HTML e Markdown, em qualquer plano."],
   ["Sem venda de dados", "Nada é vendido nem usado para publicidade. Senhas e campos de formulário nunca são capturados."],
 ];
@@ -38,7 +38,7 @@ const FAQ: [string, string][] = [
   ["A inteligência artificial tem acesso a tudo o que eu salvo?", "Não. A IA vem desligada por padrão. Se quiser usar resumos ou assistente, você conecta a chave do provedor que preferir (BYOK). Itens marcados como privados nunca saem do LinkBase."],
   ["O que acontece se eu atingir os 300 itens do plano Grátis ou mudar de plano?", "Nada do que você salvou é apagado. Mudar de plano nunca remove seus itens, anotações ou coleções — o limite vale apenas para adicionar novos registros acima da cota do plano Grátis."],
   ["Consigo exportar minha biblioteca se quiser sair?", "Sim, a qualquer momento e em qualquer plano (inclusive no Grátis). Você pode exportar tudo em JSON, CSV, HTML e Markdown, sem ficar preso à plataforma."],
-  ["Salvar páginas com comandos, scripts ou acesso restrito é seguro?", "Sim. Comandos, scripts e instaladores são guardados apenas como texto — nada é executado. O LinkBase também não captura senhas ou campos de formulário e não tenta contornar login ou bloqueios de sites."],
+  ["Salvar páginas com comandos, scripts ou acesso restrito é seguro?", "Sim. Comandos, scripts e instaladores são guardados apenas como texto — nada é executado. O LinkBase também não captura senhas ou campos de formulário, e o servidor não tenta contornar login ou bloqueios de sites. A extensão, porém, lê no seu navegador o que você abre, inclusive páginas em que você está logado, e envia o texto ao servidor quando você manda salvar."],
 ];
 
 export default async function LandingPage({ searchParams }: { searchParams: SP }) {

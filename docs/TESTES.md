@@ -72,6 +72,10 @@ Requer banco novo, `ALLOW_SIGNUP=false`, `DATABASE_URL` (o mesmo do app: o teste
 
 Mesmos requisitos da retenção (inclui `DATABASE_URL`). 6 fluxos: o JSON exportado não traz `file_id`, prints nem id de arquivo e informa `files_omitted`; restaurar em outra conta devolve os itens sem arquivo e sem referência pendurada (checado no banco); backup antigo com `file_id` e prints de outra conta é neutralizado; substituir na própria conta e esvaziar a Lixeira não afeta os itens restaurados; a tela de Configurações avisa o que o backup não inclui e quantas referências voltaram sem arquivo.
 
+## Texto de privacidade (`tests/privacidade-texto.spec.ts`)
+
+Não precisa de conta nem de banco, só do app no ar. Confere, em `/conheca` e `/privacidade`, que a frase antiga ("não contorna login, bloqueios ou páginas privadas") saiu e que o texto diz que o servidor não contorna login e que a extensão lê no navegador, inclusive páginas logadas, e envia o texto e o print ao servidor.
+
 ## Segurança (manual, servidor sem a variável de teste)
 
 | Verificação | Resultado |

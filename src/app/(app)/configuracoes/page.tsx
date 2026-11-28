@@ -90,7 +90,7 @@ export default function SettingsPage() {
         <Section id="privacidade" title="Privacidade">
           <Row title="Documentos enviados são privados por padrão" sub="Conteúdo privado não vai para provedores externos de IA, só para modelos locais (Ollama)." on={s.privacy.privateByDefaultForFiles} set={(v) => save({ privacy: { privateByDefaultForFiles: v } })} />
           <Row title="Permitir enviar conteúdo privado a IA externa" sub="Mantenha desligado, salvo necessidade explícita." on={s.ai.allowPrivateToExternal} set={async (v) => { if (!v || (await confirmDialog("Permitir envio de conteúdo privado a provedores externos?", { detail: "Documentos e notas marcados como privados poderão ser enviados ao provedor configurado.", confirm: "Permitir" }))) save({ ai: { allowPrivateToExternal: v } }); }} />
-          <p className="label">Comandos, scripts e instaladores encontrados nos links nunca são executados. Páginas privadas e bloqueios de acesso não são contornados. <Link href="/privacidade">Termos e Política de Privacidade</Link>.</p>
+          <p className="label">Comandos, scripts e instaladores encontrados nos links nunca são executados. O servidor não contorna login nem bloqueios de acesso (a extensão lê, no seu navegador, as páginas que você abre, inclusive as logadas). <Link href="/privacidade">Termos e Política de Privacidade</Link>.</p>
         </Section>
 
         <Section id="notificacoes" title="Notificações"><Push enabled={!!data?.push.enabled} publicKey={data?.push.publicKey || null} on={s.notifications.pushOnBatchDone} set={(v) => save({ notifications: { pushOnBatchDone: v } })} /></Section>
