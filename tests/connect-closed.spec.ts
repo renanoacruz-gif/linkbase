@@ -38,4 +38,10 @@ test("Connect desligado: v1 responde 503 padronizado, permissões novas não sã
   const sh = await anon.post("/api/capture/share", { headers: h, data: { url: U("/legado") } });
   expect(sh.status(), await sh.text()).toBe(201);
   expect((await s.get("/api/items?limit=5")).status()).toBe(200);
+
+  // a tela de integrações consulta o catálogo pela sessão: informa que a API está desligada e não oferece permissões novas a conceder
+  const cat = await (await s.get("/api/connect/catalog")).json();
+  expect(cat.api_enabled).toBe(false);
+  expect(cat.integrations.find((i: { id: string }) => i.id === "rest-api-v1")).toMatchObject({ enabled: false, state: "desativada" });
+  expect((await anon.get("/api/connect/catalog")).status()).toBe(401);
 });

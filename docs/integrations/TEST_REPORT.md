@@ -10,8 +10,9 @@ Data: 27/11/2026 · Ramo `feat/linkbase-connect` (base `285be4c`) · build de pr
 | `connect-unit.spec.ts` (21, sem servidor) | **21 aprovados** |
 | `connect.spec.ts` (15, Connect ligado, `LB_CONNECT_EXPORT_PER_HOUR=20`) | **15 aprovados** |
 | `connect-closed.spec.ts` (1, Connect desligado) | **1 aprovado** |
-| **Novos: total** | **37/37** |
-| Regressão: `e2e.spec.ts` | 18/18 |
+| `connect-ui.spec.ts` (2: tela, token usado na API, confirmação de exportação, 375/768/1280 px sem rolagem horizontal) | **2 aprovados** |
+| **Novos: total** | **39/39** |
+| Regressão: `e2e.spec.ts` (reexecutado após a tela) | 18/18 |
 | Regressão: `extension.spec.ts` | 7/7 |
 | Regressão: `share.spec.ts` | 21/21 |
 | Regressão: `assistant-api.spec.ts` | 12/12 |
@@ -34,6 +35,7 @@ Nenhuma regressão atribuível ao Connect.
 |---|---|
 | `connect-unit` | Escopos (legado sem ganho de poder, nada destrutivo concedível, só `captura` livre); catálogo (consistência, evidência existente, validador reprova catálogo desonesto, gate); ZIP (CRC, `unzip -t`, python, caminho seguro, repetidos); Obsidian (frontmatter, tags, título hostil, conteúdo da web neutralizado, nomes, URI); eventos (ouvinte com erro não derruba; sem `user_id`); paginação e erro padronizado |
 | `connect` | 1 envelope/cabeçalhos/token na URL · 2 escopos e exportação separada · 3 plano Pro a cada chamada e rebaixamento · 4 criação idempotente, origem, tags, entrada inválida · 5 captura universal · 6 paginação completa sem repetir, filtros, campos internos ausentes · 7 PATCH aditivo, 409 sem vazamento · 8 isolamento entre contas (inclui ZIP) · 9 busca/categorias/tags · 10 importação · 11 exportação Obsidian com conteúdo hostil · 12 catálogo honesto · 13 OpenAPI coerente, sem `DELETE`, sem webhooks/MCP, token não exclui · 14 captura legada intacta · 15 429 na exportação e revogação imediata |
+| `connect-ui` | Catálogo honesto na tela, 6 permissões (padrão só `links:write`), nada destrutivo oferecido, token gerado pela tela funciona na API e não exporta, confirmação ao conceder exportação (cancelar não gera), botão inativo sem permissão, 3 larguras sem rolagem horizontal |
 | `connect-closed` | Gate fechado: 503 padronizado, escopos novos recusados, captura legada e app intactos |
 
 ## 4. Defeitos encontrados e corrigidos durante os testes

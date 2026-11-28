@@ -13,10 +13,14 @@ Tudo abaixo está **desligado por padrão** (`LB_CONNECT_ENABLED` vazio) e **sem
 - Envelope de erro padronizado, `x-request-id`, `x-linkbase-api-version`, limites por classe de rota, idempotência por `Idempotency-Key` e por URL.
 - Log estruturado por requisição (sem corpo, sem token, usuário abreviado por hash).
 - `LB_CONNECT_ENABLED` e `LB_CONNECT_EXPORT_PER_HOUR`.
-- Testes: `connect-unit`, `connect`, `connect-closed` (37).
+- Testes: `connect-unit`, `connect`, `connect-closed` (39).
 - Documentação em `docs/integrations/` (10 arquivos).
 
+- Tela **API e automações** em Configurações › Integrações e celular (`ConnectPanel`): estado real de cada integração (com “o que ainda não foi comprovado”), geração de token por permissão com selo de risco, confirmação explícita para `library:export`, valor mostrado uma única vez. Rota de sessão `GET /api/connect/catalog` (responde mesmo com a v1 desligada; então a tela só informa e não oferece tokens de API).
+- Testes de UI: `connect-ui` (2). Total de testes novos: 39.
+
 ### Alterado
+- `ExtensionTokens`: tokens de API exibem suas permissões (`library:export` em vermelho).
 - `auth.ts`: `TOKEN_SCOPES` derivam de `connect/scopes`.
 - `routes.ts`: registra `registerConnect`; dispatcher aplica o envelope v1 só em `v1/*`, generaliza a checagem de plano (`needsPaidApi`) e recusa escopos novos com a v1 desligada. Rotas legadas: caminhos e respostas **sem mudança**.
 - `share.ts`: aceita `tags` e `sourceRef` (origem do cliente, até 40 caracteres).

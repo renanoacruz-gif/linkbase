@@ -10,7 +10,7 @@ Prioridades vigentes, para referência: **P0** A1/A2, backup externo, deploy ún
 |---|---|---|---|---|
 | **0 — Fundação** (**feita**, ramo `feat/linkbase-connect`) | Contrato/registro, escopos, API v1 + OpenAPI, exportação Obsidian, barramento de eventos, catálogo honesto; sem migração; desligada | — | — | Typecheck limpo; 36 testes novos passam; regressão das suítes existentes sem novas falhas (`TEST_REPORT.md`) |
 | **1 — Exposição controlada** | Integrar o ramo à `main` e ligar `LB_CONNECT_ENABLED=all` no **mesmo deploy único** de 30/11 ou posterior | Revisão do ramo; plano de deploy | **(aprovação)**: exposição pública da API, deploy | v1 responde em produção com token de teste; `GET /api/v1/openapi.json` público; `connect-closed` ainda passa com a variável vazia |
-| **2 — Tela “Integrações”** | Gerar/revogar token por escopo, aviso de risco (`library:export` = alto), estado de cada integração | Fase 1 | Deploy | Escopos e risco visíveis; revogação em 1 clique; sem rolagem horizontal nas 6 resoluções |
+| **2 — Tela “Integrações”** (**feita no ramo**, vai no mesmo deploy) | Gerar token por escopo, aviso de risco (`library:export` = alto), estado de cada integração; revogar pela lista de conexões já existente | Fase 1 (a geração de token só aparece com a v1 ligada) | Deploy | Escopos e risco visíveis; revogação em 1 clique; sem rolagem horizontal nas 6 resoluções |
 | **3 — Endurecimento** | Expiração/rotação de token; log de integração persistido (sem dados pessoais); CI mínimo | Fase 1 | **(aprovação)**: migração de banco | Token expira sozinho; chamadas auditáveis; CI roda typecheck + suítes a cada ramo |
 | **4 — Automação** | Webhooks assinados (HMAC, replay, backoff, histórico, egress que bloqueia rede interna); PoC no n8n self-hosted; MCP stdio somente leitura | Fase 3 | **(aprovação)**: migração, saída de rede, e exposição do MCP | Entrega assinada e reentrega testadas; SSRF de saída bloqueado; MCP conforme `MCP_SPECIFICATION.md` §6 |
 | **5 — Ampliação** | Captura por e-mail; RSS; MCP remoto (OAuth); conectores de terceiros por prioridade de demanda | Fase 4 | **(aprovação)**: provedor/domínio/DNS, custo, OAuth, dados pessoais, política de privacidade | Critérios da matriz em `INTEGRATION_REGISTRY.md`; cada um com teste e catálogo atualizado |
@@ -28,7 +28,7 @@ Prioridades vigentes, para referência: **P0** A1/A2, backup externo, deploy ún
 
 ## Próximas integrações recomendadas (ordem)
 
-1. **Tela “Integrações”** (Fase 2): torna a API usável sem terminal.
+1. ~~Tela “Integrações”~~ (feita no ramo).
 2. **Expiração de token** (Fase 3): fecha o maior risco residual de baixo custo.
 3. **Webhooks com HMAC** (Fase 4): habilita n8n/Make/Zapier.
 4. **PoC n8n self-hosted** sobre a v1: valida o desenho antes de qualquer conector pago.

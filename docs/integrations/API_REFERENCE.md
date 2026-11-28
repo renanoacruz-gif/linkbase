@@ -99,6 +99,10 @@ Cada nota do Obsidian tem frontmatter YAML (`title`, `source`, `linkbase_id`, `c
 | `GET /integrations/{id}/status` | Estado de uma; para a API v1 inclui `active_tokens` da conta |
 | `GET /openapi.json` | Público |
 
+### Interno (não faz parte da v1)
+
+`GET /api/connect/catalog` — só sessão do navegador; alimenta a tela Configurações › API e automações. Responde mesmo com a v1 desligada (`api_enabled: false`).
+
 ## Exemplos
 
 ```bash

@@ -13,7 +13,7 @@ import { buildExport } from "../backup";
 import { CATEGORIES, CATEGORY_BY_SLUG, PERSONAL_STATUS } from "@/lib/taxonomy";
 import { fold } from "@/lib/text";
 import type { Ctx } from "../routes";
-import { hasScope, type GrantableScope } from "./scopes";
+import { GRANTABLE_SCOPES, hasScope, type GrantableScope } from "./scopes";
 import { MANIFESTS, REST_V1_ID, enabledIds, isEnabled, manifestById } from "./registry";
 import { linkView, pageOf, pagination } from "./views";
 import { emit, makeEvent } from "./events";
@@ -386,6 +386,14 @@ export function registerV1(on: On) {
     };
     on(op.method, `v1/${op.path}`, run, op.public ? { public: true } : ({ token: true, scope: op.scope ?? "any" } as never));
   }
+  // Catálogo para a tela de Integrações: só sessão do dono, responde mesmo com a API v1 desligada.
+  on("GET", "connect/catalog", async () => json({
+    api_enabled: isEnabled(REST_V1_ID),
+    integrations: MANIFESTS.map(integrationView),
+    scopes: (Object.entries(GRANTABLE_SCOPES) as [GrantableScope, { risk: string; summary: string; legacy?: boolean }][]).filter(([, x]) => !x.legacy).map(([id, x]) => ({ id, risk: x.risk, summary: x.summary })),
+    openapi: "/api/v1/openapi.json",
+    export_per_hour: RATES.export[0],
+  }));
 }
 
 export { enabledIds, makeEvent, OBSIDIAN_MANIFEST };

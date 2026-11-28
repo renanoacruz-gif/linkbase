@@ -24,10 +24,11 @@ Use o **menor conjunto de escopos** que a automação precisa. Não conceda `lib
 ## 3. Estrutura
 
 ```
+src/components/ConnectPanel.tsx   # tela API e automações (Configurações)
 src/server/connect/
   contracts.ts  scopes.ts  registry.ts  events.ts  views.ts
   v1.ts         openapi.ts  obsidian.ts  zip.ts    index.ts
-tests/connect-unit.spec.ts  connect.spec.ts  connect-closed.spec.ts
+tests/connect-unit.spec.ts  connect.spec.ts  connect-closed.spec.ts  connect-ui.spec.ts
 ```
 
 `registerConnect(on)` é chamado em `routes.ts` logo após `registerOffice(on)`.
@@ -60,6 +61,8 @@ npx playwright test tests/connect-unit.spec.ts                       # sem servi
 # servidor ligado (banco novo, cadastro fechado)
 LB_CONNECT_ENABLED=all ALLOW_SIGNUP=false LB_CONNECT_EXPORT_PER_HOUR=20 DATABASE_URL=… npx next start
 LB_CONNECT_EXPORT_PER_HOUR=20 BASE_URL=http://127.0.0.1:3000 npx playwright test tests/connect.spec.ts
+# tela (Connect ligado, banco novo)
+BASE_URL=http://127.0.0.1:3000 npx playwright test tests/connect-ui.spec.ts
 # servidor desligado (padrão de produção): sem LB_CONNECT_ENABLED
 BASE_URL=http://127.0.0.1:3000 npx playwright test tests/connect-closed.spec.ts
 ```
