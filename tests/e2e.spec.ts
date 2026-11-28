@@ -92,6 +92,8 @@ test("cadastro individual pelo botão Adicionar", async () => {
 });
 
 test("cadastro em lote com mensagem do WhatsApp colada (inclui duplicado)", async () => {
+  // O contador da fixture é cumulativo (a fixture pode ser reutilizada entre execuções): a guarda abaixo compara com o valor de antes deste teste.
+  const ghBefore: number = (await (await fetch(`${FX}/gh/_stats`)).json()).hits;
   await page.keyboard.press("n");
   const dlg = page.getByRole("dialog", { name: "Adicionar à biblioteca" });
   const msg = `[19/11/2026 09:00] Renan: olha esses links\n${FX}/tool (de novo) ${FX}/guide\nRepo oficial https://github.com/anthropics/claude-cookbooks\n${FX}/tool-paid, ${FX}/gone ${FX}/private ${FX}/blocked\n${FX}/redirect ${FX}/doc.pdf ${FX}/whatsapp-api https://github.com/x/nao-existe\n${FX}/design-skill ${FX}/curso ${FX}/docs`;
@@ -102,13 +104,13 @@ test("cadastro em lote com mensagem do WhatsApp colada (inclui duplicado)", asyn
   // Os links github.com acima são só dados: a leitura vai pela API configurada em GITHUB_API_BASE. Se o servidor do app estiver sem ela,
   // o teste leria o GitHub ao vivo (falha sem internet, ou resultado diferente da fixture). Antes de esperar a fila, que ficaria
   // tentando de novo até estourar o tempo, confirma que a fixture local recebeu leituras e, se não, falha com a causa.
-  let hits = 0;
-  for (let i = 0; i < 20 && hits === 0; i++) {
+  let novas = 0;
+  for (let i = 0; i < 20 && novas === 0; i++) {
     await page.request.post("/api/jobs/run", { headers: { origin: "http://127.0.0.1:3000" } });
-    hits = (await (await fetch(`${FX}/gh/_stats`)).json()).hits;
-    if (!hits) await new Promise((r) => setTimeout(r, 1000));
+    novas = (await (await fetch(`${FX}/gh/_stats`)).json()).hits - ghBefore;
+    if (!novas) await new Promise((r) => setTimeout(r, 1000));
   }
-  expect(hits, "o servidor do app deve subir com GITHUB_API_BASE=http://127.0.0.1:4010/gh (fixture); sem isso o e2e lê o GitHub ao vivo").toBeGreaterThan(0);
+  expect(novas, "o servidor do app deve subir com GITHUB_API_BASE=http://127.0.0.1:4010/gh (fixture); sem isso o e2e lê o GitHub ao vivo").toBeGreaterThan(0);
   await waitQueue(page.request, 90000);
 });
 
