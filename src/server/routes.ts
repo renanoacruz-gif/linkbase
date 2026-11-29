@@ -2,6 +2,7 @@ import { sql, ensureMigrated } from "./db";
 import { appBaseUrl } from "../lib/app-url";
 import { normalizeWhatsapp } from "../lib/phone";
 import { sendInviteEmail } from "./invite-email";
+import { sendInviteReminders } from "./invite-reminders";
 import { clientIp } from "../lib/client-ip";
 import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
@@ -279,7 +280,7 @@ on("POST", "admin/waitlist/:id/invite", async (ctx) => {
   if (!w) throw new ApiError(404, "Pedido não encontrado.");
   const token = newToken();
   const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${ctx.user.id}, now() + interval '7 days') returning id`;
-  await sql`update waitlist set invited_at = now(), invite_id = ${inv.id} where id = ${w.id}`;
+  await sql`update waitlist set invited_at = now(), invite_id = ${inv.id}, reminder_count = 0, reminded_at = null where id = ${w.id}`;
   const emailSent = await sendInviteEmail(w.email, token, 7, true, ctx.url.origin);
   return json({ token, email: w.email, emailSent }, 201);
 });
@@ -1236,6 +1237,7 @@ on("POST", "cron", async (ctx) => {
   await sql`delete from rate_limits where window_start < now() - interval '1 day'`; // nenhuma janela de limite passa de 1 h
   await sql`delete from sessions where expires_at < now()`;
   await sql`update waitlist set whatsapp = null, whatsapp_consent_at = null where whatsapp is not null and exists (select 1 from users u where u.email = waitlist.email)`; // o número só serve para o convite: sai quando a conta existe
+  await sendInviteReminders(ctx.url.origin).catch((e) => console.error("[convite] lembretes", e)); // convites da lista de espera ainda não usados: dia 3 e dia 6
   await officeCron().catch((e) => console.error("[office] ciclo do agendador", e)); // batimento, coleta e cobrança do Office; falha aqui não interrompe o agendador
   await scheduleChecks();
   return json(await processQueue({ budgetMs: 30000, maxJobs: 20 }));
