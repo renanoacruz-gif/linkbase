@@ -3,6 +3,7 @@ import { appBaseUrl } from "../lib/app-url";
 import { normalizeWhatsapp } from "../lib/phone";
 import { sendInviteEmail } from "./invite-email";
 import { sendInviteReminders } from "./invite-reminders";
+import { sendProAviso } from "./pro-aviso";
 import { clientIp } from "../lib/client-ip";
 import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
@@ -218,6 +219,13 @@ on("POST", "auth/reset", async (ctx) => {
 }, { public: true });
 
 // ---------------- Administração (convites e usuários) ----------------
+
+// Aviso único "o Pro abriu" a quem pediu "Avise-me". Sem { confirmar: true } só conta quem receberia; com confirmação envia até 20 por chamada.
+on("POST", "admin/pro-aviso", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const b = await readJson(ctx.req).catch(() => ({}) as Record<string, unknown>);
+  return json(await sendProAviso(ctx.url.origin, b.confirmar === true));
+});
 
 // Uso dos planos, só números agregados (nada de conteúdo): onde o Grátis aperta, quem pediu o Pro e como vai o teste. Exclui a conta do administrador.
 on("GET", "admin/plan-stats", async (ctx) => {
