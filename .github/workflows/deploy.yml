@@ -1,0 +1,76 @@
+name: deploy
+
+# Deploy automático na Cloudflare (Worker + Container) a cada merge na main.
+# Exige os segredos CLOUDFLARE_API_TOKEN (e CLOUDFLARE_ACCOUNT_ID, ou R2_ACCOUNT_ID, que é a mesma conta) no ambiente "production".
+# Segredos e vars do app (DATABASE_URL, APP_SECRET...) ficam no Worker (wrangler secret put) e NÃO passam por aqui.
+# Se um segredo/var do app mudar, trocar também o nome da instância em cloudflare/src/index.ts (app-N) no mesmo PR.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "tests/**"
+      - "**/*.md"
+      - ".github/workflows/backup-db.yml"
+      - ".github/workflows/restore-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # nunca interrompe um deploy em andamento; o próximo espera
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - name: Typecheck do Worker
+        run: |
+          cd cloudflare
+          npm ci
+          npm run typecheck
+
+  deploy:
+    needs: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production # permite exigir aprovação manual (Settings → Environments → production → Required reviewers)
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+    steps:
+      - name: Segredos presentes
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Falta o segredo CLOUDFLARE_API_TOKEN (ambiente production)."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Falta CLOUDFLARE_ACCOUNT_ID (ou R2_ACCOUNT_ID)."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar wrangler
+        working-directory: cloudflare
+        run: npm ci
+      - name: Deploy (build da imagem no runner, que já traz Docker)
+        working-directory: cloudflare
+        run: npx wrangler deploy --containers-rollout=immediate
+      - name: Conferir saúde em produção
+        run: |
+          # o container novo pode levar de 12 a 25 s para subir (e o primeiro /api/health às vezes responde 500): tenta por até ~6 min
+          for i in $(seq 1 36); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://getlinkbase.app/api/health || true)
+            echo "tentativa $i: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::/api/health não respondeu 200 após o deploy. Conferir o Worker e o container; rollback: reverter o merge e rodar este workflow."
+          exit 1
