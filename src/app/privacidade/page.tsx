@@ -79,7 +79,7 @@ export default function PrivacyPage() {
         <li><b>Fila offline:</b> sem conexão, a captura fica guardada no navegador e é reenviada automaticamente (verificação a cada 5 minutos).</li>
       </UL>
       <H3>Para onde vai</H3>
-      <P>Somente para o servidor do LinkBase ao qual você conectou a extensão (por padrão, linkbaseapp.netlify.app), com HTTPS e um token próprio, que você revoga a qualquer momento em Configurações. Os dados não vão a anunciantes, corretores de dados ou terceiros, não são vendidos, não são usados para publicidade, crédito ou perfilamento e não são lidos por pessoas, exceto com o seu consentimento (por exemplo, suporte que você pedir), para segurança e combate a abuso ou por obrigação legal. Eles são usados exclusivamente para entregar as funções que você usa na extensão.</P>
+      <P>Somente para o servidor do LinkBase ao qual você conectou a extensão (por padrão, getlinkbase.app), com HTTPS e um token próprio, que você revoga a qualquer momento em Configurações. Os dados não vão a anunciantes, corretores de dados ou terceiros, não são vendidos, não são usados para publicidade, crédito ou perfilamento e não são lidos por pessoas, exceto com o seu consentimento (por exemplo, suporte que você pedir), para segurança e combate a abuso ou por obrigação legal. Eles são usados exclusivamente para entregar as funções que você usa na extensão.</P>
       <H3>Permissões que a extensão pede, e por quê</H3>
       <UL>
         <li><b>activeTab e scripting:</b> ler a aba atual somente quando você aciona o salvamento.</li>

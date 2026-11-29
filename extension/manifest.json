@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LinkBase — Salvar no cofre",
   "short_name": "LinkBase",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Salva a aba atual no seu LinkBase com texto legível, metadados, trechos, imagens, código e print — lidos no seu navegador.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxIjL9pgZj4PfShMyOa+KJV3//aBgvNn1qtpK+q6mNupMeY4ox+txVon9jsGx7nJCcoUTI3PPFlLfj+cJ6fh1eMXZ0GOMFlyzVZCWyVKSYcpHDLqaCQYfazuKnIoZOLsivpZ/98X96sI2cjEJ0il7iWN3FRD8/sj/mgJP3HoTpmYJuV16mLvhKw5fUZlw6PrtfdgSc/yp47AGSXYb6L63m/baKxEJVdwn7jwZRwhYPmVY9DEeXOWhlCWZDEwx00o+w7mJOxniDUgLUuRY5SF31xjPE5xAAFN2X6EXCrAxp2ZH3ffPRg/P4CzVsDYcY01VhWsvQUgcxOxKFyNhg+d2gQIDAQAB",
   "minimum_chrome_version": "116",
@@ -15,7 +15,7 @@
   "background": { "service_worker": "background.js", "type": "module" },
   "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage", "contextMenus", "sidePanel", "alarms"],
   "optional_permissions": ["tabs"],
-  "host_permissions": ["https://linkbaseapp.netlify.app/*"],
+  "host_permissions": ["https://getlinkbase.app/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "commands": {
     "_execute_action": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Abrir o salvamento" },
@@ -23,5 +23,5 @@
   },
   "side_panel": { "default_path": "sidepanel.html" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
-  "externally_connectable": { "matches": ["https://linkbaseapp.netlify.app/*"] }
+  "externally_connectable": { "matches": ["https://getlinkbase.app/*"] }
 }

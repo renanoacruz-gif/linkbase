@@ -20,7 +20,7 @@ export function meta(title: string, description: string, path: string): Metadata
   return {
     title: { absolute: title }, // já contém a marca: evita o sufixo do template do layout
     description,
-    metadataBase: new URL(process.env.APP_URL || "https://linkbaseapp.netlify.app"),
+    metadataBase: new URL(process.env.APP_URL || "https://getlinkbase.app"),
     alternates: { canonical: path },
     openGraph: { type: "website", locale: "pt_BR", siteName: "LinkBase", url: path, title, description, images: [{ url: "/icons/og.png", width: 1200, height: 630 }] },
     twitter: { card: "summary_large_image", title, description, images: ["/icons/og.png"] },
