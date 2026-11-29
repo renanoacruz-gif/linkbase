@@ -44,7 +44,7 @@ export class LinkBase extends Container<Env> {
   }
 }
 
-const instance = (env: Env) => getContainer(env.LINKBASE, "app-3");
+const instance = (env: Env) => getContainer(env.LINKBASE, "app-4");
 
 export default {
   async fetch(req: Request, env: Env) {
