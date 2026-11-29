@@ -1,0 +1,61 @@
+import { Container, getContainer } from "@cloudflare/containers";
+
+interface Env {
+  LINKBASE: DurableObjectNamespace<LinkBase>;
+  DATABASE_URL: string;
+  APP_SECRET: string;
+  CRON_SECRET: string;
+  OWNER_EMAIL?: string;
+  ALLOW_SIGNUP?: string;
+  APP_URL?: string;
+  DB_POOL_MAX?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  GITHUB_TOKEN?: string;
+}
+
+const OPTIONAL = [
+  "OWNER_EMAIL", "ALLOW_SIGNUP", "APP_URL", "DB_POOL_MAX", "VAPID_PUBLIC_KEY",
+  "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "RESEND_API_KEY", "EMAIL_FROM", "GITHUB_TOKEN",
+] as const;
+
+export class LinkBase extends Container<Env> {
+  defaultPort = 8080;
+  requiredPorts = [8080];
+  sleepAfter = "15m";
+  enableInternet = true; // o app busca páginas externas, Neon e push
+  pingEndpoint = "/api/health";
+
+  constructor(ctx: DurableObjectState<{}>, env: Env) {
+    super(ctx, env);
+    const vars: Record<string, string> = {
+      PORT: "8080",
+      HOSTNAME: "0.0.0.0",
+      INPROCESS_WORKER: "false", // container dorme; o cron (6 h) acorda e dispara /api/cron
+      DATABASE_URL: env.DATABASE_URL,
+      APP_SECRET: env.APP_SECRET,
+      CRON_SECRET: env.CRON_SECRET,
+    };
+    for (const k of OPTIONAL) if (env[k]) vars[k] = env[k] as string;
+    this.envVars = vars;
+  }
+}
+
+const instance = (env: Env) => getContainer(env.LINKBASE, "main");
+
+export default {
+  fetch: (req: Request, env: Env) => instance(env).fetch(req),
+
+  async scheduled(_ev: ScheduledController, env: Env) {
+    const r = await instance(env).fetch(
+      new Request("http://linkbase/api/cron", {
+        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
+        signal: AbortSignal.timeout(25_000),
+      }),
+    );
+    console.log("cron", r.status);
+  },
+} satisfies ExportedHandler<Env>;

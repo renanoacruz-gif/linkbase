@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "linkbase",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "LinkBase",
+      "image": "../Dockerfile",
+      "image_build_context": "..",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "class_name": "LinkBase", "name": "LINKBASE" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LinkBase"] }],
+  "triggers": { "crons": ["0 */6 * * *"] }
+}
