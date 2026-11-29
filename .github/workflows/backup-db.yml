@@ -1,0 +1,48 @@
+name: backup-db
+
+on:
+  schedule:
+    - cron: "0 7 * * *" # 04:00 BRT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      RETENTION_DAYS: "30"
+    steps:
+      - name: Instalar pg_dump 17 (mesma versao da Neon)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          f="linkbase-$(date -u +%Y-%m-%dT%H%M)Z.dump"
+          pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" -f "$f"
+          test "$(stat -c%s "$f")" -gt 10000
+          echo "FILE=$f" >> "$GITHUB_ENV"
+
+      - name: Enviar ao R2
+        run: aws s3 cp "$FILE" "s3://$R2_BUCKET/daily/$FILE" --endpoint-url "$R2_ENDPOINT"
+
+      - name: Apagar backups com mais de N dias
+        run: |
+          cutoff=$(date -u -d "-$RETENTION_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
+          aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix daily/ --endpoint-url "$R2_ENDPOINT" \
+            --query "Contents[?LastModified<'$cutoff'].Key" --output text | tr '\t' '\n' | grep . | while read -r k; do
+              aws s3 rm "s3://$R2_BUCKET/$k" --endpoint-url "$R2_ENDPOINT"
+            done || true
