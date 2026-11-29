@@ -115,7 +115,7 @@ function Audit({ batchId, report: r }: { batchId: string; report: Report }) {
         <div><b>{r.duplicates}</b>duplicados</div>
         {!!r.blocked && <div><b className="warn">{r.blocked}</b>acima do limite</div>}
       </div>
-      {!!r.blocked && <div className="notice warn" style={{ marginTop: 14 }}><Icon name="warning" /><div>{r.blocked} registro(s) não foram salvos: o plano Grátis comporta 300 itens. Veja Configurações → Plano e uso.</div></div>}
+      {!!r.blocked && <div className="notice warn" style={{ marginTop: 14 }}><Icon name="warning" /><div>{r.blocked} registro(s) não foram salvos: o plano Grátis comporta 300 itens. Os que entraram continuam seus, e você segue buscando e exportando. Veja Grátis × Pro em Configurações → Plano e uso.</div></div>}
       {r.declared != null && (
         <div className={`notice ${r.difference === 0 ? "" : "warn"}`} style={{ marginTop: 14 }}>
           <Icon name={r.difference === 0 ? "check" : "warning"} />

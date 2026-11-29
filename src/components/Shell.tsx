@@ -40,7 +40,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const online = useOnline();
-  const { data: plan } = useApi<{ entitlements: { max_items: number | null }; usage: { items: number } }>("plan");
+  const { data: plan } = useApi<{ expires_at: string | null; entitlements: { max_items: number | null; trial?: boolean }; usage: { items: number } }>("plan");
   const jobs = useJobs();
   const { data: counts } = useApi<{ inbox: number; total: number }>("counts", { scope: "items" });
   const [rail, setRail] = useState(false);
@@ -178,7 +178,12 @@ export function Shell({ children }: { children: ReactNode }) {
         {!online && <div className="offline-bar" role="status">Sem conexão — consultando o que já foi sincronizado. {outbox ? `${outbox} alteração(ões) aguardando envio.` : ""}</div>}
         {online && plan && plan.entitlements.max_items != null && plan.usage.items >= plan.entitlements.max_items * 0.8 && (
           <div className="offline-bar" role="status">
-            {plan.usage.items >= plan.entitlements.max_items ? `Limite do plano Grátis atingido (${plan.entitlements.max_items} itens): novos itens não serão salvos.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver plano e uso</Link>
+            {plan.usage.items >= plan.entitlements.max_items ? `Você chegou a ${plan.entitlements.max_items} itens do Grátis. Seus itens continuam seus; para salvar novos, o Pro remove o limite.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis. O Pro remove esse limite.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver Grátis × Pro</Link>
+          </div>
+        )}
+        {online && plan?.entitlements.trial && plan.expires_at && new Date(plan.expires_at).getTime() - Date.now() < 3 * 86400000 && (
+          <div className="offline-bar" role="status">
+            Seu teste do Pro termina em {Math.max(0, Math.ceil((new Date(plan.expires_at).getTime() - Date.now()) / 86400000))} dia(s). Depois, a conta volta ao Grátis e nada do que você salvou é apagado. <Link href="/configuracoes#plano" className="btn sm ghost">Ver Grátis × Pro</Link>
           </div>
         )}
         {online && outbox > 0 && <div className="offline-bar" role="status">{outbox} alteração(ões) aguardando envio… <button className="btn sm ghost" onClick={() => flushOutbox()}>Enviar agora</button></div>}

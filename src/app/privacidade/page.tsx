@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <li><b>Uso do serviço.</b> Não tente acessar dados de outras contas, sobrecarregar o servidor ou burlar os limites de uso. O administrador pode suspender contas que façam isso.</li>
         <li><b>Disponibilidade.</b> O serviço é oferecido como está, em infraestrutura de plano gratuito, sem garantia de disponibilidade contínua. Exporte seus dados periodicamente em Configurações → Importação, exportação e backup.</li>
         <li><b>Resumos e classificações</b> são gerados automaticamente (por regras e, se você ativar, por IA) e podem conter erros. Confira a fonte original antes de decidir com base neles.</li>
-        <li><b>Planos e limites.</b> O plano Grátis tem limites de uso (itens, armazenamento e capturas completas pela extensão). Ao atingir um limite, novos itens são bloqueados, mas nada do que você já guardou é apagado, e leitura, busca, edição e exportação continuam funcionando.</li>
+        <li><b>Planos e limites.</b> O plano Grátis tem limites de uso (itens, armazenamento e capturas completas pela extensão). Ao atingir um limite, novos itens são bloqueados, mas nada do que você já guardou é apagado, e leitura, busca, edição e exportação continuam funcionando. Se você tocar em “Avise-me quando abrir” (plano Pro em lançamento), guardamos esse pedido (sua conta e o ponto da tela em que você tocou) só para avisar no seu e-mail quando o Pro abrir e para saber quanta gente o quer; você cancela o pedido na mesma tela.</li>
         <li><b>Encerramento.</b> Você pode excluir sua conta a qualquer momento em Configurações → Conta.</li>
       </UL>
 

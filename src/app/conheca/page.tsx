@@ -29,8 +29,8 @@ const TRUST: [string, string][] = [
   ["Sem venda de dados", "Nada é vendido nem usado para publicidade. Senhas e campos de formulário nunca são capturados."],
 ];
 
-const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "Extensão, painel lateral e fila offline", "10 capturas completas por mês", "Exportação e backup", "IA com a sua chave"];
-const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "5 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
+const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "Extensão, painel lateral e fila offline", "10 capturas completas por mês", "100 MB para arquivos e prints", "Exportação e backup", "IA com a sua chave"];
+const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "2 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
 
 const FAQ: [string, string][] = [
   ["Como funciona a lista de espera e o acesso por convite?", "O acesso está sendo liberado aos poucos para garantir estabilidade e ouvir quem usa no dia a dia. Quando chegar a sua vez, enviamos o convite direto para o e-mail cadastrado — sem spam e sem uso para outros fins."],

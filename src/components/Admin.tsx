@@ -35,6 +35,28 @@ function LinkBox({ title, link, wa, phone, sent }: Made) {
   );
 }
 
+type Stats = { contas: number; gratis: { n: number; itens_p50: number | null; itens_p90: number | null; itens_max: number | null; teto_itens: number | null; pct80: number; pct100: number; teto_bytes: number | null; bytes80: number; bytes_p90: number | null; captura_cota: number; captura_na_cota: number; captura_usaram: number }; teste: { ativos: number; encerrados: number }; interesse: { total: number; por_origem: { origem: string; n: number }[] } };
+const mbs = (b: number | null) => (b == null ? "—" : `${(b / 1024 / 1024).toFixed(1)} MB`);
+
+// Uso dos planos: só números agregados, sem conteúdo e sem a conta do administrador. Serve para decidir limites com dados.
+function PlanStats() {
+  const { data: s } = useApi<Stats>("admin/plan-stats");
+  if (!s) return null;
+  const g = s.gratis;
+  const pct = (n: number) => (g.n ? ` (${Math.round((n / g.n) * 100)}%)` : "");
+  return (
+    <div className="setting" style={{ display: "block" }}>
+      <b>Uso dos planos</b>
+      <div className="muted" style={{ fontSize: 13, marginTop: 6, lineHeight: 1.7 }}>
+        {s.contas} conta(s) fora a sua; {g.n} no Grátis. Itens no Grátis: mediana {g.itens_p50 ?? "—"}, 90% abaixo de {g.itens_p90 ?? "—"}, máximo {g.itens_max ?? "—"} (teto {g.teto_itens ?? "—"}).<br />
+        A partir de 80% do teto de itens: {g.pct80}{pct(g.pct80)}; no teto: {g.pct100}{pct(g.pct100)}. A partir de 80% do armazenamento ({mbs(g.teto_bytes)}): {g.bytes80}. Arquivos, 90% abaixo de {mbs(g.bytes_p90)}.<br />
+        Captura completa neste mês: {g.captura_usaram} usaram; {g.captura_na_cota} esgotaram a cota de {g.captura_cota}.<br />
+        Teste do Pro: {s.teste.ativos} ativo(s), {s.teste.encerrados} encerrado(s). “Avise-me”: {s.interesse.total}{s.interesse.por_origem.length ? ` (${s.interesse.por_origem.map((o) => `${o.origem} ${o.n}`).join(", ")})` : ""}.
+      </div>
+    </div>
+  );
+}
+
 export function Admin() {
   const { data, reload } = useApi<Overview>("admin/overview");
   const [email, setEmail] = useState("");
@@ -91,6 +113,7 @@ export function Admin() {
         <a className="btn" href="/office">Abrir o Office</a>
       </div>}
       <div className="notice" style={{ marginBottom: 8 }}><Icon name="info" /><div>O cadastro é só por convite. Você vê apenas quem tem conta e quantos itens cada um guardou — nunca o conteúdo das bibliotecas.{data.emailReset ? " O e-mail “Esqueci minha senha” está ativo." : " O e-mail “Esqueci minha senha” não está configurado: gere o link de nova senha abaixo."}</div></div>
+      <PlanStats />
       <div className="setting" style={{ flexWrap: "wrap" }}>
         <div className="txt"><b>Convidar alguém</b><span>E-mail é opcional; informado, só ele poderá usar o convite{data.emailReset ? " e recebe o convite por e-mail" : ""}. O WhatsApp só abre a conversa com a mensagem pronta; o número não é guardado.</span></div>
         <div className="row-gap">
