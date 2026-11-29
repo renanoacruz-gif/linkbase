@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
   "preview_urls": false,
-  "vars": { "APP_URL": "https://getlinkbase.app", "ALLOW_SIGNUP": "false", "OWNER_EMAIL": "renanoacruz@gmail.com" },
+  "vars": { "APP_URL": "https://getlinkbase.app", "ALLOW_SIGNUP": "false", "OWNER_EMAIL": "renanoacruz@gmail.com", "SUPPORT_EMAIL": "suporte@getlinkbase.app" },
   "routes": [{ "pattern": "getlinkbase.app", "custom_domain": true }],
   "containers": [
     {
