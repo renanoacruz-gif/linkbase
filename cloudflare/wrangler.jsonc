@@ -18,5 +18,5 @@
     "bindings": [{ "class_name": "LinkBase", "name": "LINKBASE" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LinkBase"] }],
-  "triggers": { "crons": ["0 */6 * * *"] }
+  "triggers": { "crons": ["30 11,15,19,23 * * *"] }
 }

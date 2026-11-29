@@ -25,8 +25,8 @@ const OPTIONAL = [
 export class LinkBase extends Container<Env> {
   defaultPort = 8080;
   requiredPorts = [8080];
-  sleepAfter = "15m";
-  enableInternet = true; // o app busca páginas externas, Neon e push
+  sleepAfter = "3h";
+  enableInternet = true; // o app busca paginas externas, Neon e push
   pingEndpoint = "/api/health";
 
   constructor(ctx: DurableObjectState<{}>, env: Env) {
@@ -34,7 +34,7 @@ export class LinkBase extends Container<Env> {
     const vars: Record<string, string> = {
       PORT: "8080",
       HOSTNAME: "0.0.0.0",
-      INPROCESS_WORKER: "false", // container dorme; o cron (6 h) acorda e dispara /api/cron
+      INPROCESS_WORKER: "false", // container dorme a noite; o cron (4x/dia, 08:30-20:30 BRT) acorda e dispara /api/cron
       DATABASE_URL: env.DATABASE_URL,
       APP_SECRET: env.APP_SECRET,
       CRON_SECRET: env.CRON_SECRET,
@@ -44,7 +44,7 @@ export class LinkBase extends Container<Env> {
   }
 }
 
-const instance = (env: Env) => getContainer(env.LINKBASE, "app-2");
+const instance = (env: Env) => getContainer(env.LINKBASE, "app-3");
 
 export default {
   async fetch(req: Request, env: Env) {
