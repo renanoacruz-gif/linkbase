@@ -35,7 +35,16 @@ if [ -n "$source_url" ]; then
   q "$target" "$counts" > /tmp/lb-dst.$$
   cat /tmp/lb-src.$$
   echo; echo "== diferenças (origem < > restaurado) =="
-  diff /tmp/lb-src.$$ /tmp/lb-dst.$$ && echo "nenhuma" || fail=1
+  if [ -n "${LB_TOLERANCIA:-}" ]; then
+    # dump mais velho que a origem: diferenças são esperadas; falha só se o restaurado ficar abaixo de 95% da origem
+    diff /tmp/lb-src.$$ /tmp/lb-dst.$$ || true
+    for k in users items files collections prompts; do
+      s=$(grep "^$k|" /tmp/lb-src.$$ | cut -d'|' -f2); d=$(grep "^$k|" /tmp/lb-dst.$$ | cut -d'|' -f2)
+      if [ "${s:-0}" -gt 0 ] && [ $(( ${d:-0} * 100 )) -lt $(( s * 95 )) ]; then echo "FALHA: $k restaurado ($d) abaixo de 95% da origem ($s)"; fail=1; fi
+    done
+  else
+    diff /tmp/lb-src.$$ /tmp/lb-dst.$$ && echo "nenhuma" || fail=1
+  fi
   rm -f /tmp/lb-src.$$ /tmp/lb-dst.$$
 fi
 # integridade básica: nenhuma tabela vazia que deveria ter dados

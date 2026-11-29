@@ -1,0 +1,58 @@
+name: restore-test
+
+# Prova mensal de que o backup restaura: baixa o dump mais novo do R2, restaura num Postgres 17 descartável
+# (serviço do próprio job, nunca a Neon) e confere contagens contra o banco de produção (somente leitura).
+on:
+  schedule:
+    - cron: "30 8 2 * *" # dia 2, 05:30 BRT, depois do backup das 04:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore
+          POSTGRES_DB: restore_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar cliente Postgres 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Baixar o backup mais novo do R2
+        run: |
+          key=$(aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix daily/ --endpoint-url "$R2_ENDPOINT" \
+            --query "sort_by(Contents,&LastModified)[-1].[Key,LastModified]" --output text)
+          name=$(echo "$key" | cut -f1); when=$(echo "$key" | cut -f2)
+          test -n "$name" && test "$name" != "None"
+          age_h=$(( ( $(date -u +%s) - $(date -u -d "$when" +%s) ) / 3600 ))
+          echo "backup mais novo: ${name##*/} (${age_h} h)"
+          test "$age_h" -le 36 || { echo "FALHA: o backup mais novo tem mais de 36 h; o backup diário parou"; exit 1; }
+          aws s3 cp "s3://$R2_BUCKET/$name" dump.bin --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          ls -l dump.bin | awk '{print "tamanho:", $5, "bytes"}'
+
+      - name: Restaurar e conferir
+        env:
+          SOURCE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          LB_TOLERANCIA=1 scripts/verify-restore.sh dump.bin "postgres://postgres:restore@127.0.0.1:5432/restore_test" "$SOURCE_URL"
