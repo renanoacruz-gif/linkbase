@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import { ApiError } from "./http";
-import { entitlementsOf, planLimit } from "./plans";
+import { UPGRADE_MSG, entitlementsOf, planLimit } from "./plans";
 import { domainOf, fold, normalizeUrl } from "@/lib/text";
 import { CATEGORY_BY_SLUG, CONTENT_TYPES } from "@/lib/taxonomy";
 
@@ -130,7 +130,7 @@ export async function createEntries(userId: string, entries: Entry[], opts: { so
     }
   });
   if (result.blocked!.length && !result.created.length && !result.duplicates.length)
-    throw planLimit("itens", `Limite de ${limit} itens do plano Grátis atingido. Faça upgrade para o Pro para salvar mais.`, limit, limit);
+    throw planLimit("itens", UPGRADE_MSG.itens(limit), limit, limit);
   return result;
 }
 

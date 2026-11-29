@@ -6,11 +6,11 @@ import { sha, type User } from "./auth";
 export const newToken = () => randomBytes(32).toString("base64url");
 export { sha };
 
-const owners = () => (process.env.OWNER_EMAIL || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+export const ownerEmails = () => (process.env.OWNER_EMAIL || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 
 // Administrador: e-mails em OWNER_EMAIL; sem OWNER_EMAIL, a primeira conta criada.
 export async function isAdmin(u: User): Promise<boolean> {
-  const o = owners();
+  const o = ownerEmails();
   if (o.length) return o.includes(u.email.toLowerCase());
   const [first] = await sql`select id from users order by created_at asc limit 1`;
   return first?.id === u.id;

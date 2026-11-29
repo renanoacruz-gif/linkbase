@@ -7,7 +7,7 @@ import { clientIp } from "../lib/client-ip";
 import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
 import { assertSafeUrl } from "./fetcher";
-import { newToken, sha, isAdmin, requireAdmin, emailEnabled, sendEmail, signupNeedsVerification } from "./access";
+import { newToken, sha, isAdmin, ownerEmails, requireAdmin, emailEnabled, sendEmail, signupNeedsVerification } from "./access";
 import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, parseScopes, TOKEN_SCOPES, SESSION_COOKIE, type User, type TokenScope } from "./auth";
 import { applyAnalysis, createWithAnalysis, readAnalysis, addImage, listImages, updateImage, readImage, removeImage, parseAnalysis, parseSubmitted, parseImageMeta, LIMITS as ANALYSIS_LIMITS } from "./analysis";
 import { capture, lookup, undoCapture } from "./capture";
@@ -24,7 +24,7 @@ import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
 import { listTrash, purgeTrash } from "./trash";
-import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
+import { PLANS, UPGRADE_MSG, assertFeature, catalog, assertStorage, entitlementsOf, richLeft, richUsed, startTrial, usageOf, type Plan } from "./plans";
 import { registerOffice } from "./office";
 import { isCreatorEmail } from "./office-access";
 import { officeCron } from "./office-engine";
@@ -119,6 +119,7 @@ on("POST", "auth/register", async (ctx) => {
   const [u] = await sql`insert into users (email, name, password_hash, email_verified_at) values (${email}, ${v.str(b.name, 100)}, ${needVerify ? await hashPassword(newToken()) : pwHash}, ${needVerify ? null : new Date()}) returning id, email, name`;
   if (inviteId) await sql`update invites set used_by = ${u.id} where id = ${inviteId}`;
   await saveSettings(u.id, {});
+  if (!needVerify) await startTrial(u.id); // teste do Pro (TRIAL_DAYS); com verificação, vale só quando o e-mail é confirmado
   if (needVerify) return json({ pending_verification: true, email_sent: await sendVerification(ctx, u.id, email, pwHash) }, 201);
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 201, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
@@ -154,9 +155,11 @@ on("POST", "auth/verify", async (ctx) => {
   const [r] = await sql`update email_verifications set used_at = now() where token_hash = ${sha(t)} and used_at is null and expires_at > now() returning user_id, pending_hash`;
   if (!r) throw new ApiError(400, "Link inválido, expirado ou já usado. Peça um novo na tela de entrada.");
   // a senha do cadastro só entra enquanto a conta ainda não foi confirmada; link antigo nunca troca a senha de conta confirmada
+  const [prev] = await sql`select email_verified_at from users where id = ${r.user_id}`;
   const [u] = await sql`update users set password_hash = case when email_verified_at is null and ${r.pending_hash}::text is not null then ${r.pending_hash}::text else password_hash end,
                         email_verified_at = coalesce(email_verified_at, now()) where id = ${r.user_id} returning id, email, name`;
   await sql`update email_verifications set used_at = now() where user_id = ${u.id} and used_at is null`;
+  if (prev && !prev.email_verified_at) await startTrial(u.id);
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 200, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
@@ -215,6 +218,41 @@ on("POST", "auth/reset", async (ctx) => {
 }, { public: true });
 
 // ---------------- Administração (convites e usuários) ----------------
+
+// Uso dos planos, só números agregados (nada de conteúdo): onde o Grátis aperta, quem pediu o Pro e como vai o teste. Exclui a conta do administrador.
+on("GET", "admin/plan-stats", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const own = ownerEmails();
+  const [first] = own.length ? [] : await sql`select id from users order by created_at asc limit 1`;
+  const per = new Date().toISOString().slice(0, 7);
+  const rows = await sql`select u.id, u.plan, u.plan_source, u.plan_expires_at,
+      (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items,
+      (select coalesce(sum(size), 0)::bigint from files f where f.user_id = u.id) as bytes,
+      (select coalesce(max(n), 0)::int from usage_counters c where c.user_id = u.id and c.key = 'rich_capture' and c.period = ${per}) as rich
+    from users u where lower(u.email) <> all(${own}::text[])`;
+  const now = Date.now();
+  const users = rows.filter((r) => r.id !== first?.id);
+  const free = users.filter((r) => r.plan === "gratis" || (r.plan === "pro" && r.plan_expires_at && new Date(r.plan_expires_at).getTime() < now));
+  const cap = catalog().gratis;
+  const q = (a: number[], p: number) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))] : null);
+  const items = free.map((r) => r.items as number);
+  const maxItems = cap.max_items ?? 0, maxBytes = cap.storage_bytes ?? 0;
+  const interest = await sql`select p.origem, count(*)::int as n from pro_interest p join users u on u.id = p.user_id where lower(u.email) <> all(${own}::text[]) group by p.origem order by n desc`;
+  return json({
+    contas: users.length,
+    gratis: {
+      n: free.length, itens_p50: q(items, 0.5), itens_p90: q(items, 0.9), itens_max: items.length ? Math.max(...items) : null,
+      teto_itens: cap.max_items, pct80: free.filter((r) => maxItems && r.items >= maxItems * 0.8).length, pct100: free.filter((r) => maxItems && r.items >= maxItems).length,
+      teto_bytes: cap.storage_bytes, bytes80: free.filter((r) => maxBytes && Number(r.bytes) >= maxBytes * 0.8).length, bytes_p90: q(free.map((r) => Number(r.bytes)), 0.9),
+      captura_cota: cap.rich_capture_quota, captura_na_cota: free.filter((r) => cap.rich_capture_quota > 0 && r.rich >= cap.rich_capture_quota).length, captura_usaram: free.filter((r) => r.rich > 0).length,
+    },
+    teste: {
+      ativos: users.filter((r) => r.plan_source === "trial" && r.plan === "pro" && r.plan_expires_at && new Date(r.plan_expires_at).getTime() >= now).length,
+      encerrados: users.filter((r) => r.plan_source === "trial" && (r.plan !== "pro" || (r.plan_expires_at && new Date(r.plan_expires_at).getTime() < now))).length,
+    },
+    interesse: { total: interest.reduce((a, r) => a + (r.n as number), 0), por_origem: interest },
+  });
+});
 
 on("GET", "admin/overview", async (ctx) => {
   await requireAdmin(ctx.user);
@@ -336,7 +374,21 @@ on("GET", "auth/me", async (ctx) => json({ user: ctx.user, admin: await isAdmin(
 on("GET", "plan", async (ctx) => {
   const [entitlements, usage, rich_used] = await Promise.all([entitlementsOf(ctx.user.id), usageOf(ctx.user.id), richUsed(ctx.user.id)]);
   const [u] = await sql`select plan, plan_expires_at from users where id = ${ctx.user.id}`;
-  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage: { ...usage, rich_used } });
+  const [pi] = await sql`select 1 as x from pro_interest where user_id = ${ctx.user.id}`;
+  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage: { ...usage, rich_used }, pro_interest: !!pi, catalog: catalog() });
+});
+
+// "Avise-me quando o Pro abrir": o pedido é da própria pessoa, guarda só a conta e onde ela clicou. Serve para avisar e para medir demanda.
+const INTEREST_FROM = ["banner", "plano", "itens", "armazenamento", "multi_tab", "api_token", "fim_teste"] as const;
+on("POST", "plan/interest", async (ctx) => {
+  const b = await readJson(ctx.req);
+  const from = INTEREST_FROM.find((x) => x === b?.from) ?? "plano";
+  await sql`insert into pro_interest (user_id, origem) values (${ctx.user.id}, ${from}) on conflict (user_id) do nothing`;
+  return json({ ok: true });
+});
+on("DELETE", "plan/interest", async (ctx) => {
+  await sql`delete from pro_interest where user_id = ${ctx.user.id}`;
+  return json({ ok: true });
 });
 
 // "Meu uso": só números da própria conta (nada de conteúdo), para mostrar o que a pessoa usa e o que está parado.
@@ -1247,7 +1299,7 @@ routes.push({ ...routes[routes.length - 1], method: "GET" });
 // ---------------- Extensão do navegador ----------------
 
 const tokenView = (t: Record<string, unknown>) => ({ id: t.id, name: t.name, scopes: parseScopes(t.scope as string), created_at: t.created_at, last_used_at: t.last_used_at ?? null });
-const ANALISE_MSG = "A permissão \"analise\" (assistente de IA via API) é do plano Pro.";
+const ANALISE_MSG = UPGRADE_MSG.api_token;
 const scopesFrom = (x: unknown): TokenScope[] => {
   if (x === undefined) return ["captura"];
   if (!Array.isArray(x) || !x.length || x.some((k) => !(TOKEN_SCOPES as readonly string[]).includes(k as string))) throw new ApiError(400, `scopes: lista com ${TOKEN_SCOPES.join(" e/ou ")}.`);
@@ -1295,7 +1347,7 @@ on("POST", "capture/batch", async (ctx) => {
   const tabs = Array.isArray(b.tabs) ? (b.tabs as Record<string, unknown>[]).slice(0, 100) : [];
   const entries: Entry[] = tabs.map((t) => ({ url: v.req(t.url, 4000, "URL"), title: v.str(t.title, 300) })).filter((e) => /^https?:\/\//i.test(e.url!));
   if (!entries.length) throw new ApiError(400, "Nenhuma aba com endereço válido.");
-  if (entries.length > 1) await assertFeature(ctx.user.id, "multi_tab", "Salvar várias abas de uma vez é do plano Pro. Salve uma aba por vez no Grátis.");
+  if (entries.length > 1) await assertFeature(ctx.user.id, "multi_tab", UPGRADE_MSG.multi_tab);
   return json(await ingest(ctx, entries, "extensao"), 201);
 }, { token: true });
 on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });

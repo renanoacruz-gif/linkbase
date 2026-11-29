@@ -56,6 +56,12 @@ Requer banco novo, `ALLOW_SIGNUP=false` e `FREE_MAX_ITEMS=5` e `FREE_RICH_QUOTA=
 
 6 fluxos: limites e permissões por plano (`GET /api/plan`), token de captura livre × permissão `analise` só no Pro (402), várias abas de uma vez só no Pro, captura pela extensão no Grátis: completa só dentro da cota mensal, depois salva só o link (sem `details.capture`), limite de itens em criação/lote/importação/restauração com 402 `LIMITE_PLANO` (duplicado e leitura continuam), liberação do Pro pelo administrador e rebaixamento/expiração sem apagar nada. A suíte `assistant-api` promove a 2ª conta a Pro para poder criar token `analise`.
 
+## Monetização no plano Grátis (`tests/monetizacao.spec.ts`)
+
+Requer banco novo, `DATABASE_URL`, `ALLOW_SIGNUP=false`, `FREE_MAX_ITEMS=5` e `TRIAL_DAYS=14` (as demais suítes rodam com `TRIAL_DAYS` desligado, que é o padrão).
+
+6 fluxos: conta convidada nasce em teste Pro de 14 dias com o catálogo Grátis × Pro correto (admin não recebe teste); ao expirar o teste volta ao Grátis sem apagar itens, o 402 diz o que continua funcionando e aponta “Avise-me”, e a leitura segue; recusa de token `analise` no Grátis com a mesma mensagem; “Avise-me” idempotente, exige sessão, origem inválida cai em `plano`, e cancela; `admin/plan-stats` só para administrador e agregado (sem dados por conta); rebaixamento manual remove a marca de teste.
+
 ## Cadastro aberto com verificação de e-mail (`tests/signup.spec.ts`)
 
 Requer banco novo, o servidor de fixtures no ar (porta 4010, guarda os e-mails enviados em `/resend/outbox`) e `ALLOW_SIGNUP=true RESEND_API_KEY=teste EMAIL_FROM="LinkBase <no-reply@exemplo.com>" RESEND_API_BASE=http://127.0.0.1:4010/resend OWNER_EMAIL=renan@exemplo.com,reservado@exemplo.com`.
