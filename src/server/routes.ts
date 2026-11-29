@@ -1,5 +1,7 @@
 import { sql, ensureMigrated } from "./db";
 import { appBaseUrl } from "../lib/app-url";
+import { normalizeWhatsapp } from "../lib/phone";
+import { sendInviteEmail } from "./invite-email";
 import { clientIp } from "../lib/client-ip";
 import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
@@ -219,7 +221,7 @@ on("GET", "admin/overview", async (ctx) => {
     sql`select i.id, i.email, i.created_at, i.expires_at, i.used_at, i.revoked_at, u.email as used_by_email from invites i left join users u on u.id = i.used_by order by i.created_at desc limit 100`,
     sql`select u.id, u.email, u.name, u.created_at, u.plan, u.plan_expires_at, u.plan_source, u.email_verified_at, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
   ]);
-  const waitlist = await sql`select w.id, w.email, w.source, w.utm, w.created_at, w.invited_at, exists (select 1 from users u where u.email = w.email) as joined from waitlist w order by w.created_at desc limit 300`;
+  const waitlist = await sql`select w.id, w.email, case when w.whatsapp_consent_at is not null then w.whatsapp end as whatsapp, w.source, w.utm, w.created_at, w.invited_at, exists (select 1 from users u where u.email = w.email) as joined from waitlist w order by w.created_at desc limit 300`;
   return json({ invites, users, waitlist, emailReset: emailEnabled(), office: isCreatorEmail(ctx.user.email) });
 });
 on("PATCH", "admin/users/:id/plan", async (ctx) => {
@@ -250,7 +252,8 @@ on("POST", "admin/invites", async (ctx) => {
   const days = Math.min(30, Math.max(1, Math.floor(Number(b.days)) || 7));
   const token = newToken();
   const [row] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${email}, ${ctx.user.id}, now() + ${days + " days"}::interval) returning id, email, expires_at`;
-  return json({ invite: row, token }, 201);
+  const emailSent = email ? await sendInviteEmail(email, token, days, false, ctx.url.origin) : false;
+  return json({ invite: row, token, emailSent }, 201);
 });
 // Lista de espera (páginas públicas). Resposta idêntica para e-mail novo ou repetido, para não revelar quem já pediu.
 on("POST", "waitlist", async (ctx) => {
@@ -261,7 +264,12 @@ on("POST", "waitlist", async (ctx) => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "Confira o e-mail: parece incompleto.");
   const utm: Record<string, string> = {};
   for (const [k, val] of Object.entries((b.utm as Record<string, unknown>) || {})) if (/^utm_[a-z]+$/.test(k) && typeof val === "string" && Object.keys(utm).length < 6) utm[k] = val.slice(0, 120);
-  await sql`insert into waitlist (email, source, utm) values (${email}, ${v.str(b.source, 60) || null}, ${sql.json(utm as never)}) on conflict (email) do nothing`;
+  // WhatsApp é opcional e só vale com consentimento explícito. Pedido repetido não altera o número já guardado (ninguém troca o contato de outra pessoa).
+  const rawWa = v.str(b.whatsapp, 40);
+  const whatsapp = rawWa ? normalizeWhatsapp(rawWa) : null;
+  if (rawWa && !whatsapp) throw new ApiError(400, "Confira o WhatsApp: use DDD e número com 9 dígitos, por exemplo (41) 99999-9999.");
+  if (whatsapp && b.whatsapp_consent !== true) throw new ApiError(400, "Marque a autorização para receber o convite por WhatsApp ou apague o número.");
+  await sql`insert into waitlist (email, source, utm, whatsapp, whatsapp_consent_at) values (${email}, ${v.str(b.source, 60) || null}, ${sql.json(utm as never)}, ${whatsapp}, ${whatsapp ? new Date() : null}) on conflict (email) do nothing`;
   return json({ ok: true }, 201);
 }, { public: true });
 on("POST", "admin/waitlist/:id/invite", async (ctx) => {
@@ -272,7 +280,8 @@ on("POST", "admin/waitlist/:id/invite", async (ctx) => {
   const token = newToken();
   const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${ctx.user.id}, now() + interval '7 days') returning id`;
   await sql`update waitlist set invited_at = now(), invite_id = ${inv.id} where id = ${w.id}`;
-  return json({ token, email: w.email }, 201);
+  const emailSent = await sendInviteEmail(w.email, token, 7, true, ctx.url.origin);
+  return json({ token, email: w.email, emailSent }, 201);
 });
 on("DELETE", "admin/waitlist/:id", async (ctx) => {
   await requireAdmin(ctx.user);
@@ -1226,6 +1235,7 @@ on("POST", "cron", async (ctx) => {
   await sql`delete from users where email_verified_at is null and created_at < now() - interval '7 days'`; // cadastros nunca confirmados
   await sql`delete from rate_limits where window_start < now() - interval '1 day'`; // nenhuma janela de limite passa de 1 h
   await sql`delete from sessions where expires_at < now()`;
+  await sql`update waitlist set whatsapp = null, whatsapp_consent_at = null where whatsapp is not null and exists (select 1 from users u where u.email = waitlist.email)`; // o número só serve para o convite: sai quando a conta existe
   await officeCron().catch((e) => console.error("[office] ciclo do agendador", e)); // batimento, coleta e cobrança do Office; falha aqui não interrompe o agendador
   await scheduleChecks();
   return json(await processQueue({ budgetMs: 30000, maxJobs: 20 }));

@@ -4,11 +4,12 @@ import { api, toast, useApi } from "@/client/api";
 import { Icon } from "@/components/icons";
 import { fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
+import { normalizeWhatsapp, waLink } from "@/lib/phone";
 
 type Overview = {
   invites: { id: string; email: string | null; created_at: string; expires_at: string; used_at: string | null; revoked_at: string | null; used_by_email: string | null }[];
   users: { id: string; email: string; name: string | null; created_at: string; items: number; plan: "gratis" | "pro" | "fundador"; email_verified_at: string | null }[];
-  waitlist: { id: string; email: string; source: string | null; utm: Record<string, string>; created_at: string; invited_at: string | null; joined: boolean }[];
+  waitlist: { id: string; email: string; whatsapp: string | null; source: string | null; utm: Record<string, string>; created_at: string; invited_at: string | null; joined: boolean }[];
   emailReset: boolean;
   office?: boolean;
 };
@@ -16,14 +17,18 @@ const SOURCE: Record<string, string> = { conheca: "página inicial", "lp-whatsap
 
 const state = (i: Overview["invites"][number]) => (i.used_at ? "usado" : i.revoked_at ? "revogado" : new Date(i.expires_at) < new Date() ? "expirado" : "pendente");
 
-function LinkBox({ title, link, wa }: { title: string; link: string; wa?: string }) {
+type Made = { title: string; link: string; wa?: string; phone?: string; sent?: string };
+function LinkBox({ title, link, wa, phone, sent }: Made) {
   return (
     <div className="notice" style={{ display: "block", marginTop: 10 }}>
       <b>{title}</b>
+      {sent && <div className="hint" style={{ marginTop: 4 }}><Icon name="check" size={13} /> {sent}</div>}
       <div className="row-gap" style={{ marginTop: 8 }}>
         <input className="input" readOnly value={link} aria-label={title} style={{ flex: 1, minWidth: 220 }} onFocus={(e) => e.currentTarget.select()} />
         <button className="btn sm" onClick={() => navigator.clipboard.writeText(link).then(() => toast("Link copiado."), () => toast("Não foi possível copiar. Selecione e copie manualmente.", { error: true }))}><Icon name="copy" /> Copiar</button>
-        {wa && <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(wa + " " + link)}`}>WhatsApp</a>}
+        {wa && (phone
+          ? <a className="btn sm primary" target="_blank" rel="noreferrer" href={waLink(phone, wa + " " + link)}>Enviar no WhatsApp</a>
+          : <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(wa + " " + link)}`}>WhatsApp</a>)}
       </div>
       <span className="hint">O link aparece só agora e funciona uma única vez. Quem o receber consegue acesso: envie por um canal que só a pessoa veja.</span>
     </div>
@@ -35,23 +40,28 @@ export function Admin() {
   const [email, setEmail] = useState("");
   const [days, setDays] = useState("7");
   const [busy, setBusy] = useState(false);
-  const [made, setMade] = useState<{ title: string; link: string; wa?: string } | null>(null);
+  const [phone, setPhone] = useState("");
+  const [made, setMade] = useState<Made | null>(null);
   if (!data) return null;
   const origin = location.origin;
   const create = async () => {
+    const e164 = phone.trim() ? normalizeWhatsapp(phone) : undefined;
+    if (phone.trim() && !e164) return toast("WhatsApp inválido: use DDD e número com 9 dígitos, ou +código do país.", { error: true });
     setBusy(true);
     try {
-      const r = await api<{ token: string }>("admin/invites", { body: { email: email.trim() || null, days: Number(days) } });
-      setMade({ title: "Link de convite", link: `${origin}/login?convite=${r.token}`, wa: "Convite para o LinkBase:" });
+      const r = await api<{ token: string; emailSent?: boolean }>("admin/invites", { body: { email: email.trim() || null, days: Number(days) } });
+      setMade({ title: "Link de convite", link: `${origin}/login?convite=${r.token}`, wa: "Convite para o LinkBase:", phone: e164 || undefined, sent: sentMsg(r.emailSent, email.trim()) });
       setEmail("");
+      setPhone("");
       reload();
     } catch (e) { toast((e as Error).message, { error: true }); }
     finally { setBusy(false); }
   };
+  const sentMsg = (ok: boolean | undefined, to: string) => (ok ? `E-mail de convite enviado para ${to}.` : to && data.emailReset ? `O e-mail para ${to} não saiu. Envie o link por outro canal.` : undefined);
   const inviteWaiting = async (w: Overview["waitlist"][number]) => {
     try {
-      const r = await api<{ token: string }>(`admin/waitlist/${w.id}/invite`, { method: "POST" });
-      setMade({ title: `Convite para ${w.email}`, link: `${origin}/login?convite=${r.token}`, wa: "Seu acesso ao LinkBase foi liberado. Crie sua conta por este link (vale 7 dias):" });
+      const r = await api<{ token: string; emailSent?: boolean }>(`admin/waitlist/${w.id}/invite`, { method: "POST" });
+      setMade({ title: `Convite para ${w.email}`, link: `${origin}/login?convite=${r.token}`, wa: "Seu acesso ao LinkBase foi liberado. Crie sua conta por este link (vale 7 dias):", phone: w.whatsapp || undefined, sent: sentMsg(r.emailSent, w.email) });
       reload();
     } catch (e) { toast((e as Error).message, { error: true }); }
   };
@@ -82,21 +92,22 @@ export function Admin() {
       </div>}
       <div className="notice" style={{ marginBottom: 8 }}><Icon name="info" /><div>O cadastro é só por convite. Você vê apenas quem tem conta e quantos itens cada um guardou — nunca o conteúdo das bibliotecas.{data.emailReset ? " O e-mail “Esqueci minha senha” está ativo." : " O e-mail “Esqueci minha senha” não está configurado: gere o link de nova senha abaixo."}</div></div>
       <div className="setting" style={{ flexWrap: "wrap" }}>
-        <div className="txt"><b>Convidar alguém</b><span>E-mail é opcional; informado, só ele poderá usar o convite.</span></div>
+        <div className="txt"><b>Convidar alguém</b><span>E-mail é opcional; informado, só ele poderá usar o convite{data.emailReset ? " e recebe o convite por e-mail" : ""}. O WhatsApp só abre a conversa com a mensagem pronta; o número não é guardado.</span></div>
         <div className="row-gap">
           <input className="input" type="email" placeholder="E-mail (opcional)" aria-label="E-mail do convidado" style={{ width: 220 }} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="tel" inputMode="tel" placeholder="WhatsApp (opcional)" aria-label="WhatsApp do convidado" style={{ width: 170 }} value={phone} onChange={(e) => setPhone(e.target.value)} />
           <select className="select" aria-label="Validade" value={days} onChange={(e) => setDays(e.target.value)}><option value="1">1 dia</option><option value="7">7 dias</option><option value="30">30 dias</option></select>
           <button className="btn sm primary" disabled={busy} onClick={create}><Icon name="plus" /> Gerar convite</button>
         </div>
       </div>
       {made && <LinkBox {...made} />}
       <div className="setting" style={{ display: "block", marginTop: 14 }}>
-        <div className="txt"><b>Lista de espera{waiting ? ` · ${waiting} aguardando` : ""}</b><span>Quem pediu acesso pelas páginas públicas. “Convidar” gera um link de uso único preso ao e-mail da pessoa, para você enviar.</span></div>
+        <div className="txt"><b>Lista de espera{waiting ? ` · ${waiting} aguardando` : ""}</b><span>Quem pediu acesso pelas páginas públicas. “Convidar” gera um link de uso único preso ao e-mail da pessoa{data.emailReset ? " e já envia o convite por e-mail" : ""}. Quem informou WhatsApp tem o botão “Enviar no WhatsApp” com a mensagem pronta.</span></div>
         {data.waitlist.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Ninguém na lista ainda.</span>}
         {data.waitlist.map((w) => (
           <div key={w.id} className="mini">
             <Icon name="user" size={15} />
-            <span className="ellipsis" style={{ flex: 1 }}>{w.email}</span>
+            <span className="ellipsis" style={{ flex: 1 }}>{w.email}{w.whatsapp ? <span className="muted num" style={{ fontSize: 12.5 }}> · WhatsApp {w.whatsapp}</span> : null}</span>
             <span className="muted" style={{ fontSize: 12.5 }}>{[SOURCE[w.source || ""] || w.source, w.utm?.utm_source, w.utm?.utm_campaign].filter(Boolean).join(" · ")}</span>
             <span className="seal">{w.joined ? "com conta" : w.invited_at ? "convidado" : "aguardando"}</span>
             <span className="muted num" style={{ fontSize: 12.5 }}>{fmtDate(w.created_at)}</span>
