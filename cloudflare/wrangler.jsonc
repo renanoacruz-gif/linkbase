@@ -5,6 +5,7 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
   "preview_urls": false,
+  "routes": [{ "pattern": "getlinkbase.app", "custom_domain": true }],
   "containers": [
     {
       "class_name": "LinkBase",
