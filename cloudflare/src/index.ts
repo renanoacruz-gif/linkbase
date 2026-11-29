@@ -44,13 +44,19 @@ export class LinkBase extends Container<Env> {
   }
 }
 
-const instance = (env: Env) => getContainer(env.LINKBASE, "main");
+const instance = (env: Env) => getContainer(env.LINKBASE, "app-2");
 
 export default {
-  fetch: (req: Request, env: Env) => instance(env).fetch(req),
+  async fetch(req: Request, env: Env) {
+    const c = instance(env);
+    await c.startAndWaitForPorts(8080, { portReadyTimeoutMS: 90_000 });
+    return c.fetch(req);
+  },
 
   async scheduled(_ev: ScheduledController, env: Env) {
-    const r = await instance(env).fetch(
+    const c = instance(env);
+    await c.startAndWaitForPorts(8080, { portReadyTimeoutMS: 90_000 });
+    const r = await c.fetch(
       new Request("http://linkbase/api/cron", {
         headers: { authorization: `Bearer ${env.CRON_SECRET}` },
         signal: AbortSignal.timeout(25_000),
