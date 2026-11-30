@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <Logo size={28} /> <b style={{ font: "600 18px var(--f-head)" }}>LinkBase</b>
       </Link>
       <h1 style={{ font: "600 clamp(28px,3.4vw,40px)/1.05 var(--f-head)", margin: 0 }}>Termos de Uso e Política de Privacidade</h1>
-      <p className="muted" style={{ margin: "8px 0 0" }}>Versão de 21/11/2026 (inclui a extensão do navegador). Este texto descreve como o LinkBase funciona tecnicamente e não substitui orientação jurídica.</p>
+      <p className="muted" style={{ margin: "8px 0 0" }}>Versão de 30/11/2026 (inclui a extensão do navegador). Este texto descreve como o LinkBase funciona tecnicamente e não substitui orientação jurídica.</p>
       <nav className="chips" style={{ margin: "18px 0 0" }} aria-label="Seções"><a className="chip" href="#termos">Termos de Uso</a><a className="chip" href="#privacidade">Política de Privacidade</a><a className="chip" href="#extensao">Extensão do navegador</a><a className="chip" href="#direitos">Seus direitos</a></nav>
 
       <H id="termos">Termos de Uso</H>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <li><b>O conteúdo é seu.</b> Você é responsável pelo que salva e deve ter o direito de guardar e usar esse material. Não use o LinkBase para armazenar conteúdo ilegal ou que viole direitos de terceiros.</li>
         <li><b>Respeito aos sites.</b> O servidor do LinkBase lê páginas públicas para resumi-las e não contorna login nem bloqueios anti-robô. A extensão do navegador é diferente: ela lê, no seu navegador, o que você abre e manda salvar, inclusive páginas em que você está logado (e-mail, intranet, painéis), e envia o texto legível e o print (se marcado, ou se a página não pôde ser lida) ao seu servidor LinkBase; veja a seção da extensão. Comandos e scripts encontrados nas páginas nunca são executados.</li>
         <li><b>Uso do serviço.</b> Não tente acessar dados de outras contas, sobrecarregar o servidor ou burlar os limites de uso. O administrador pode suspender contas que façam isso.</li>
-        <li><b>Disponibilidade.</b> O serviço é oferecido como está, em infraestrutura de plano gratuito, sem garantia de disponibilidade contínua. Exporte seus dados periodicamente em Configurações → Importação, exportação e backup.</li>
+        <li><b>Disponibilidade.</b> O serviço é oferecido como está, sem garantia de disponibilidade contínua. Exporte seus dados periodicamente em Configurações → Importação, exportação e backup.</li>
         <li><b>Resumos e classificações</b> são gerados automaticamente (por regras e, se você ativar, por IA) e podem conter erros. Confira a fonte original antes de decidir com base neles.</li>
         <li><b>Planos e limites.</b> O plano Grátis tem limites de uso (itens, armazenamento e capturas completas pela extensão). Ao atingir um limite, novos itens são bloqueados, mas nada do que você já guardou é apagado, e leitura, busca, edição e exportação continuam funcionando. Se você tocar em “Avise-me quando abrir” (plano Pro em lançamento), guardamos esse pedido (sua conta e o ponto da tela em que você tocou) só para avisar no seu e-mail quando o Pro abrir e para saber quanta gente o quer; você cancela o pedido na mesma tela.</li>
         <li><b>Encerramento.</b> Você pode excluir sua conta a qualquer momento em Configurações → Conta.</li>
