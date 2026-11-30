@@ -30,6 +30,10 @@ export type ShareInput = {
   note?: unknown;
   /** Coleção escolhida na tela de captura. */
   collectionId?: string | null;
+  /** Tags já normalizadas pelo chamador (API v1). */
+  tags?: string[];
+  /** Origem declarada pelo cliente (ex.: "n8n"); gravada em `items.source_ref`. */
+  sourceRef?: string | null;
   /** Por onde a referência entrou. */
   channel: ShareChannel;
   /** Chave de idempotência: o mesmo envio repetido não cria um segundo registro. */
@@ -85,8 +89,12 @@ export function shareEntries(input: ShareInput): Entry[] {
     entries = parseFreeText(text).entries.map((e) => ({ ...e, note: note || e.note }));
   }
 
+  const tags = (input.tags || []).slice(0, 20);
+  const sourceRef = str(input.sourceRef, 40);
   return entries.map((e) => ({
     ...e,
+    ...(tags.length ? { tags: [...new Set([...(e.tags || []), ...tags])] } : {}),
+    ...(sourceRef ? { source_ref: sourceRef } : {}),
     added_at: addedAt || e.added_at,
     // A chave vale por endereço: um texto com três links reenviado não duplica nenhum dos três.
     client_id: key ? `${key}:${normalizeUrl(e.url || "") || e.title || ""}`.slice(0, 120) : null,

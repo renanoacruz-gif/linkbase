@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
 import { ExtensionTokens, AssistantTokenMaker } from "@/components/ExtensionTokens";
+import { ConnectPanel } from "@/components/ConnectPanel";
 import { Admin } from "@/components/Admin";
 import { PlanUsage } from "@/components/PlanUsage";
 import Link from "next/link";
@@ -102,6 +103,8 @@ export default function SettingsPage() {
             <div style={{ width: "100%" }}><ExtensionTokens reloadKey={tk} /></div></div>
           <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Assistente externo (análises e imagens)</b><span>Token só para gravar análises e imagens nos seus registros e salvar links. Não exclui nada, não muda configurações e não enxerga outras contas. Para liberar em um token existente, use “Permitir análises” na lista acima.</span></div>
             <AssistantTokenMaker onCreated={() => setTk((x) => x + 1)} /></div>
+          <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>API e automações <span className="seal warn">experimental</span></b><span>Estado real de cada integração e tokens com permissões separadas (ler, salvar, buscar, exportar). Nada que exclua.</span></div>
+            <ConnectPanel onCreated={() => setTk((x) => x + 1)} /></div>
         </Section>
 
         <Section id="dados" title="Importação, exportação e backup"><Backup /></Section>

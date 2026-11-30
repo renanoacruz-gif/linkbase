@@ -15,12 +15,13 @@ interface Env {
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   SUPPORT_EMAIL?: string;
+  LB_CONNECT_ENABLED?: string;
   GITHUB_TOKEN?: string;
 }
 
 const OPTIONAL = [
   "OWNER_EMAIL", "ALLOW_SIGNUP", "APP_URL", "DB_POOL_MAX", "VAPID_PUBLIC_KEY",
-  "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "RESEND_API_KEY", "EMAIL_FROM", "SUPPORT_EMAIL", "GITHUB_TOKEN",
+  "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "RESEND_API_KEY", "EMAIL_FROM", "SUPPORT_EMAIL", "GITHUB_TOKEN", "LB_CONNECT_ENABLED",
 ] as const;
 
 export class LinkBase extends Container<Env> {
@@ -45,7 +46,7 @@ export class LinkBase extends Container<Env> {
   }
 }
 
-const instance = (env: Env) => getContainer(env.LINKBASE, "app-7");
+const instance = (env: Env) => getContainer(env.LINKBASE, "app-8");
 
 export default {
   async fetch(req: Request, env: Env) {

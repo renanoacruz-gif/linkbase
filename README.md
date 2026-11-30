@@ -13,7 +13,7 @@ Biblioteca pessoal inteligente de links, ferramentas, guias, cursos, prompts, pr
 | IA (opcional) | OpenAI, Anthropic, Gemini, Groq, Ollama, APIs compatíveis — com cache, orçamento e fallback |
 | PWA | Manifest + service worker próprio + IndexedDB + fila offline + share target |
 
-Documentação: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) · [`docs/OPERACAO.md`](docs/OPERACAO.md) · [`docs/USO.md`](docs/USO.md) · [`docs/STATUS.md`](docs/STATUS.md) · [`docs/TESTES.md`](docs/TESTES.md)
+Documentação: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) · [`docs/OPERACAO.md`](docs/OPERACAO.md) · [`docs/USO.md`](docs/USO.md) · [`docs/STATUS.md`](docs/STATUS.md) · [`docs/TESTES.md`](docs/TESTES.md) · [`docs/integrations/`](docs/integrations/ARCHITECTURE.md) (LinkBase Connect — experimental, desligado por padrão)
 
 ## Início rápido
 
