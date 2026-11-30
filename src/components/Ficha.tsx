@@ -141,7 +141,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
 
       <dl className="kv" style={{ marginTop: 18 }}>
         {show(asst.what_it_is) && <><dt>O que é</dt><dd>{asst.what_it_is as string}</dd></>}
-        {show(it.what_it_does) && <><dt>O que faz</dt><dd>{it.what_it_does as string}</dd></>}
+        {show(it.what_it_does) && String(it.what_it_does).trim() !== String(it.summary || "").trim() && <><dt>O que faz</dt><dd>{it.what_it_does as string}</dd></>}
         {show(it.use_cases) && <><dt>{asst.what_it_is || it.analysis_source === "assistente" ? "Onde se aplica" : "Para que serve"}</dt><dd>{it.use_cases as string}</dd></>}
         {show(it.how_to_use) && <><dt>{it.analysis_source === "assistente" ? "Como aplicar" : "Como posso utilizar"}</dt><dd>{it.how_to_use as string}</dd></>}
         {show(d.project_applications) && <><dt>Nos meus projetos</dt><dd>{d.project_applications}</dd></>}
