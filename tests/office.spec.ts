@@ -3,7 +3,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { b32encode, stepAt, totpAt } from "../src/server/totp";
 
-// LinkBase Office — Fases 2 a 6. Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
+// LinkBase Office — Fases 2 a 6 e 2ª onda (centros). Requer banco novo, ALLOW_SIGNUP=false, OWNER_EMAIL="renan@exemplo.com,convidada-office@exemplo.com"
 // (a convidada vira administradora do app, mas não é a criadora) e nenhuma variável OFFICE_GITHUB_* (o GitHub conectado é testado em office-github.spec.ts).
 // Com CRON_SECRET igual ao do servidor, o teste 7 também verifica o batimento do agendador. O teste 8 (orquestração) exige DATABASE_URL e CRON_SECRET.
 // Com DATABASE_URL no ambiente do teste, o teste 6 também tenta adulterar o registro direto no banco.
@@ -63,7 +63,7 @@ test.beforeAll(async () => {
 });
 
 test("1. blindagem: só o criador alcança o Office; para qualquer outro, com ou sem login, as rotas respondem 404 como se não existissem", async () => {
-  const paths = ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia", "cycles", "meetings", "intel"];
+  const paths = ["status", "overview", "tasks", "audit", "audit/verify", "departments/engenharia", "cycles", "meetings", "intel", "finance", "roadmap", "security"];
   // o criador abre o Office uma vez: é isso (ou o agendador) que cria as tabelas onde as tentativas dos outros ficam registradas
   expect(await (await admin.get("/api/office/status")).json()).toMatchObject({ mfa: "ausente", elevated: false });
   const missing = await (await anon.get("/api/office/rota-que-nao-existe")).text();
@@ -359,7 +359,7 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
   let eng = await (await admin.get("/api/office/departments/engenharia")).json();
   expect(eng.metrics).toEqual([]);
   expect(eng.runs).toEqual([]);
-  expect(eng.tools.map((t: { id: string; connected: boolean }) => [t.id, t.connected])).toEqual([["banco.migracoes", true], ["build.versao", true], ["github.repositorio", false]]);
+  expect(eng.tools.map((t: { id: string; connected: boolean }) => [t.id, t.connected])).toEqual([["banco.migracoes", true], ["build.versao", true], ["github.repositorio", false], ["office.roadmap", true]]);
   expect((await (await admin.get("/api/office/departments/marketing")).json()).tools).toEqual([]); // 2ª onda: sem ferramenta
 
   // ferramenta fora da lista do agente: barrada e registrada; ferramenta inexistente idem
@@ -374,10 +374,11 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   // coleta geral: fontes conectadas geram métricas; GitHub não conectado não gera execução nem número
   const res = (await (await admin.post("/api/office/collect", { data: {} })).json()).results as { department_id: string; tool_id: string; status: string; metrics: number }[];
-  expect(res).toHaveLength(13);
+  expect(res).toHaveLength(16);
   expect(res.filter((r) => r.status === "erro")).toEqual([]);
   expect(res.filter((r) => r.status === "nao_conectado").map((r) => r.tool_id)).toEqual(["github.repositorio"]);
   expect(res.find((r) => r.tool_id === "sistema.agendador")).toMatchObject({ status: "ok", metrics: 0 }); // agendador nunca rodou: sem métrica, não zero
+  for (const t of ["office.financeiro", "office.roadmap", "office.atestado"]) expect(res.find((r) => r.tool_id === t), t).toMatchObject({ status: "ok", metrics: 0 }); // sem lançamento, item ou atestado: sem número
   expect(res.find((r) => r.tool_id === "banco.origem")).toMatchObject({ department_id: "produto", status: "ok", metrics: 1 }); // sem itens ainda: só o total, que é zero de verdade
 
   const get = async (dept: string) => {
@@ -401,11 +402,11 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   eng = (await get("engenharia")).d;
   const em = (await get("engenharia")).m;
-  expect(em.migracoes.value).toBe(15); // 10 do app + 5 do Office (a 014 do Office e a 014 da conta pendente coexistem)
-  expect(em.migracao_ultima.text_value).toBe("014_pending_password.sql");
+  expect(em.migracoes.value).toBe(20);
+  expect(em.migracao_ultima.text_value).toBe("018_pro_aviso.sql");
   expect(em.versao.text_value).toMatch(/^[0-9a-f]{40}$/);
   expect(Object.keys(em).some((k) => k.startsWith("gh_"))).toBe(false);
-  expect(eng.runs.map((r: { tool_id: string }) => r.tool_id).sort()).toEqual(["banco.migracoes", "build.versao"]);
+  expect(eng.runs.map((r: { tool_id: string }) => r.tool_id).sort()).toEqual(["banco.migracoes", "build.versao", "office.roadmap"]); // GitHub não conectado: sem execução
 
   const fin = await get("finops");
   expect(fin.m.banco_bytes.value).toBeGreaterThan(1_000_000);
@@ -450,16 +451,16 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
   const evaluate = async () => (await (await admin.post("/api/office/findings/evaluate")).json()) as { open: number; opened: number; resolved: number };
   const count = async (q: ReturnType<typeof sql>) => (await sql`select count(*)::int as n from ${q}`)[0].n as number;
   try {
-    // a) o agendador do teste 7 abriu um ciclo: 11 coletas, 1 fonte não conectada
+    // a) o agendador do teste 7 abriu um ciclo: 15 coletas, 1 fonte não conectada
     let cs = await cycles();
     expect(cs.filter((c) => c.trigger === "agendado")).toHaveLength(1);
-    expect(cs[0]).toMatchObject({ trigger: "agendado", status: "completo", ok: 12, sem_fonte: 1, erro: 0, negado: 0, pendentes: 0 });
-    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(12);
+    expect(cs[0]).toMatchObject({ trigger: "agendado", status: "completo", ok: 15, sem_fonte: 1, erro: 0, negado: 0, pendentes: 0 });
+    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(15);
     // três disparos simultâneos na mesma janela: continua um ciclo, nenhuma coleta repetida
     expect((await Promise.all([cron(), cron(), cron()])).map((r) => r.status())).toEqual([200, 200, 200]);
     cs = await cycles();
     expect(cs.filter((c) => c.trigger === "agendado")).toHaveLength(1);
-    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(12);
+    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(15);
     expect(Number((await sql`select beats from office.heartbeats where name = 'cron'`)[0].beats)).toBe(4);
 
     // b) ciclo manual: dois pedidos simultâneos abrem um só e cada etapa roda uma vez
@@ -469,8 +470,8 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
     const id = (await m1.json()).cycle.id as string;
     expect((await m2.json()).cycle.id).toBe(id);
     expect([m1.status(), m2.status()].sort()).toEqual([200, 201]);
-    expect((await cycle(id)).cycle).toMatchObject({ status: "completo", ok: 12, sem_fonte: 1, pendentes: 0 });
-    expect((await count(sql`office.runs where trigger = 'manual'`)) - before).toBe(12);
+    expect((await cycle(id)).cycle).toMatchObject({ status: "completo", ok: 15, sem_fonte: 1, pendentes: 0 });
+    expect((await count(sql`office.runs where trigger = 'manual'`)) - before).toBe(15);
 
     // c) etapa interrompida (trava vencida) é retomada; trava ainda válida não é tomada
     const stepId = (await cycle(id)).steps.find((x) => x.tool_id === "banco.saude")!.id;
@@ -773,7 +774,7 @@ test("10. inteligência: doze perguntas respondidas só com registros, lacunas d
     expect(answers.gastos.unavailable.some((u) => /faturas/.test(u.what))).toBe(true);
     expect(fact(answers.gastos, /Créditos de deploy/)?.kind).toBe("estimativa");
     expect(answers.ultima_alteracao.unavailable.some((u) => /último commit/.test(u.what) && u.kind === "nao_conectado")).toBe(true);
-    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("014_pending_password.sql");
+    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("018_pro_aviso.sql");
     expect(answers.impedimentos.summary).toContain("não infere causas");
     expect(answers.tres_dias.links.some((l) => l.href.startsWith("#reuniao-"))).toBe(true);
     expect(answers.entregas.lists.some((l) => l.title.startsWith("Sem entrega registrada"))).toBe(true);
@@ -821,7 +822,137 @@ test("10. inteligência: doze perguntas respondidas só com registros, lacunas d
   }
 });
 
-test("11. interface: portaria, salas, tarefa, inteligência e largura em celular e computador", async ({ browser }) => {
+test("11. centros: lançamentos com natureza e evidência, roadmap com conclusão comprovada, atestado de segurança executivo; nada é apagado", async () => {
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  const today = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10); // dia em Brasília
+  const shift = (days: number) => new Date(Date.now() - 3 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+  const nextMonth = (() => { const d = new Date(Date.now() - 3 * 3_600_000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 10)).toISOString().slice(0, 10); })();
+  const fin = async () => (await (await admin.get("/api/office/finance")).json());
+  const metrics = async (dept: string) => Object.fromEntries(((await (await admin.get(`/api/office/departments/${dept}`)).json()).metrics as { key: string; value: number | null; text_value: string | null; kind: string }[]).map((m) => [m.key, m]));
+  const post = (path: string, data: Record<string, unknown>) => admin.post(`/api/office/${path}`, { data });
+  try {
+    // blindagem: outra conta e visitante recebem o mesmo 404 de rota inexistente, inclusive na escrita
+    const missing = await (await anon.post("/api/office/rota-que-nao-existe", { data: {} })).text();
+    for (const c of [anon, guest]) for (const path of ["finance", "roadmap", "security/attestations"]) {
+      const r = await c.post(`/api/office/${path}`, { data: { kind: "despesa" } });
+      expect(r.status(), path).toBe(404);
+      expect(await r.text()).toBe(missing);
+    }
+
+    // ---------- Centro Financeiro ----------
+    const f0 = await fin();
+    expect(f0).toMatchObject({ entries: [], dre: [], cash: [], months: [] }); // começa vazio
+    expect(f0.categories.despesa).toContain("Hospedagem e banco");
+    const base = { kind: "despesa", nature: "real", category: "Hospedagem e banco", description: "Plano do banco", amount: "1.234,56", occurred_on: today, evidence: "Fatura 2026-11", recurring: true };
+    expect(await codigo(await post("finance", { ...base, evidence: "" }))).toBe("EVIDENCIA_OBRIGATORIA"); // real sem evidência
+    expect(await codigo(await post("finance", { ...base, occurred_on: shift(3) }))).toBe("REAL_NO_FUTURO");
+    for (const bad of [{ amount: "0" }, { amount: "abc" }, { amount: "-5" }, { category: "Assinaturas" }, { occurred_on: "2026-02-30" }, { nature: "chute" }])
+      expect((await post("finance", { ...base, ...bad })).status(), JSON.stringify(bad)).toBe(400);
+    const e1 = await post("finance", base);
+    expect(e1.status(), await e1.text()).toBe(201);
+    expect((await e1.json()).entry).toMatchObject({ amount: 1234.56, nature: "real", recurring: true });
+    const rec = (await (await post("finance", { kind: "receita", nature: "real", category: "Serviços", description: "Consultoria", amount: 500, occurred_on: today, evidence: "Pix 778" })).json()).entry;
+    expect((await post("finance", { kind: "despesa", nature: "estimativa", category: "Marketing e anúncios", description: "Campanha prevista", amount: "300", occurred_on: nextMonth })).status()).toBe(201);
+    expect((await post("finance", { kind: "despesa", nature: "hipotese", category: "Ferramentas e assinaturas", description: "Se assinar a ferramenta", amount: "200,00", occurred_on: today })).status()).toBe(201);
+
+    const f1 = await fin();
+    expect(f1.entries).toHaveLength(4);
+    const dre = (kind: string, nature: string) => (f1.dre as { kind: string; nature: string; total: number }[]).filter((r) => r.kind === kind && r.nature === nature).reduce((a, r) => a + r.total, 0);
+    expect(dre("despesa", "real")).toBe(1234.56);
+    expect(dre("receita", "real")).toBe(500);
+    expect(dre("despesa", "hipotese")).toBe(200); // separada; não entra no real
+    expect(f1.cash).toEqual([{ month: f1.current, receita: 500, despesa: 1234.56, acumulado: -734.56 }]); // fluxo de caixa só com valores reais
+    expect((f1.months as { month: string; nature: string; total: number }[]).find((r) => r.nature === "estimativa")).toMatchObject({ month: nextMonth.slice(0, 7), total: 300 });
+    // os indicadores da sala acompanham o lançamento, com valores reais apenas
+    let fm = await metrics("financeiro");
+    expect(fm.resultado_real_mes.value).toBe(-734.56);
+    expect(fm.despesa_recorrente_mes.value).toBe(1234.56);
+    expect(fm.receita_real_mes.kind).toBe("real");
+    expect(fm.despesa_prevista_mes).toBeUndefined(); // a estimativa é do mês que vem
+
+    // anular: exige motivo, vale uma vez, o lançamento continua visível; o banco recusa editar ou apagar
+    expect((await post(`finance/${rec.id}/void`, {})).status()).toBe(400);
+    expect((await post(`finance/${rec.id}/void`, { reason: "lançado em duplicidade" })).status()).toBe(200);
+    expect((await post(`finance/${rec.id}/void`, { reason: "de novo" })).status()).toBe(404);
+    expect(((await fin()).entries as { id: string; voided_at: string | null; void_reason: string }[]).find((e) => e.id === rec.id)).toMatchObject({ void_reason: "lançado em duplicidade" });
+    fm = await metrics("financeiro");
+    expect(fm.resultado_real_mes.value).toBe(-1234.56);
+    await expect(sql`update office.ledger set amount_cents = 1 where id = ${rec.id}`).rejects.toThrow(/só é permitido anular/);
+    await expect(sql`delete from office.ledger where id = ${rec.id}`).rejects.toThrow(/não é apagado/);
+    await expect(sql`insert into office.ledger (kind, nature, category, description, amount_cents, occurred_on, created_by) values ('despesa', 'real', 'Domínio', 'sem prova', 100, current_date, gen_random_uuid())`).rejects.toThrow(/check/);
+    // o registro de atividades guarda o fato, sem descrição nem valor
+    const log = ((await (await admin.get("/api/office/audit?limit=60")).json()).rows as { action: string; detail: Record<string, unknown> }[]).filter((r) => r.action.startsWith("financeiro."));
+    expect(log.map((r) => r.action).sort()).toEqual(["financeiro.anular", "financeiro.lancar", "financeiro.lancar", "financeiro.lancar", "financeiro.lancar"]);
+    expect(log.find((r) => r.action === "financeiro.anular")).toMatchObject({ evidence: `lancamento ${rec.id}`, detail: {} });
+    expect(JSON.stringify(log)).not.toMatch(/1234|Plano do banco|Consultoria|lançado em duplicidade/);
+    // a inteligência passa a usar os lançamentos
+    const gastos = (await (await admin.post("/api/office/intel/ask", { data: { q: "gastos" } })).json()).answer;
+    expect(gastos.facts.find((x: { label: string }) => x.label === "Despesa real lançada").value).toBe(1234.56);
+    expect(gastos.summary).toContain("1.234,56");
+    const cortar = (await (await admin.post("/api/office/intel/ask", { data: { q: "reduzir_custos" } })).json()).answer;
+    expect(cortar.lists[0].items.some((i: string) => i.startsWith("Rever Hospedagem e banco"))).toBe(true);
+
+    // ---------- Sala de Desenvolvimento (roadmap) ----------
+    expect((await (await admin.get("/api/office/roadmap")).json()).items).toEqual([]);
+    expect((await post("roadmap", { kind: "funcionalidade", title: "Já nasce pronta", status: "concluida" })).status()).toBe(400); // concluir só com evidência
+    expect((await post("roadmap", { kind: "bug", title: "Bug sem tarefa", task_code: "LB-9999" })).status()).toBe(400);
+    const feat = (await (await post("roadmap", { kind: "funcionalidade", title: "Busca por frase exata", target_on: shift(20) })).json()).item;
+    expect(feat).toMatchObject({ status: "planejada", target_on: shift(20), evidence: null });
+    const fix = await task({ department_id: "engenharia", title: "Corrigir importação duplicada" });
+    const bug = (await (await post("roadmap", { kind: "bug", title: "Importação duplica itens", status: "em_desenvolvimento", task_code: fix.code.toLowerCase() })).json()).item;
+    expect(bug).toMatchObject({ task_code: fix.code, status: "em_desenvolvimento" });
+    expect((await metrics("engenharia")).bugs_abertos.value).toBe(1);
+    expect(await codigo(await admin.patch(`/api/office/roadmap/${feat.id}`, { data: { status: "concluida" } }))).toBe("EVIDENCIA_OBRIGATORIA");
+    expect(await codigo(await admin.patch(`/api/office/roadmap/${bug.id}`, { data: { status: "concluida" } }))).toBe("EVIDENCIA_OBRIGATORIA"); // tarefa vinculada ainda aberta
+    const done = (await (await admin.patch(`/api/office/roadmap/${feat.id}`, { data: { status: "concluida", evidence: "commit abc1234" } })).json()).item;
+    expect(done.concluded_at).toBeTruthy();
+    for (const to of ["planejada", "autorizada", "em_execucao", "em_validacao"]) await moveOk(fix.id, to);
+    expect((await evidence(fix.id, { kind: "link", ref: "https://github.com/renanoacruz-gif/linkbase/pull/99" })).status()).toBe(201);
+    await moveOk(fix.id, "concluida");
+    const closed = (await (await admin.patch(`/api/office/roadmap/${bug.id}`, { data: { status: "concluida" } })).json()).item; // a tarefa concluída é a evidência
+    expect(closed).toMatchObject({ status: "concluida", evidence: `tarefa ${fix.code} concluída` });
+    expect(await codigo(await admin.patch(`/api/office/roadmap/${feat.id}`, { data: { evidence: "" } }))).toBe("EVIDENCIA_OBRIGATORIA"); // concluído sem tarefa vinculada não perde a evidência
+    const em = await metrics("engenharia");
+    expect([em.bugs_abertos.value, em.roadmap_concluidas_30d.value, em.roadmap_planejadas.value]).toEqual([0, 2, 0]);
+    await expect(sql`update office.roadmap set evidence = null where id = ${feat.id}`).rejects.toThrow(/check/);
+
+    // ---------- Centro de Segurança ----------
+    const s0 = await (await admin.get("/api/office/security")).json();
+    expect(s0.current).toBeNull();
+    expect((s0.activity as { label: string; entradas: number }[]).map((r) => r.label)).toEqual(["72 horas", "30 dias"]);
+    expect((s0.activity as { entradas: number }[])[0].entradas).toBeGreaterThan(0);
+    const att = { posture: "critica", summary: "Dois achados críticos abertos no ciclo de novembro.", open_critical: 2, open_high: 1, reference: "ciclo de novembro, entrada 3", last_audit_on: shift(-2) };
+    for (const leak of [{ summary: "Falha em https://linkbaseapp.netlify.app/api/x" }, { summary: "Ver /api/office/status" }, { reference: "origem 203.0.113.9" }, { summary: "Corrigir CVE-2026-1234" }])
+      expect(await codigo(await post("security/attestations", { ...att, ...leak })), JSON.stringify(leak)).toBe("DETALHE_TECNICO");
+    for (const bad of [{ posture: "otima" }, { last_audit_on: shift(2) }, { open_critical: -1 }, { open_high: 1.5 }, { reference: "" }])
+      expect((await post("security/attestations", { ...att, ...bad })).status(), JSON.stringify(bad)).toBe(400);
+    expect((await post("security/attestations", att)).status()).toBe(201);
+    let ov = await (await admin.get("/api/office/overview")).json();
+    expect((ov.findings as { kind: string; severity: string }[]).find((f) => f.kind === "seguranca.postura")?.severity).toBe("critico");
+    const sm = await metrics("seguranca");
+    expect([sm.sec_postura.text_value, sm.sec_criticos.value, sm.sec_altos.value, sm.sec_outros.value]).toEqual(["Crítica", 2, 1, 0]);
+    expect(sm.sec_ultima_auditoria.text_value.slice(0, 10)).toBe(shift(-2));
+    await expect(sql`update office.attestations set posture = 'adequada'`).rejects.toThrow(/somente de inserção/);
+    await expect(sql`delete from office.attestations`).rejects.toThrow(/somente de inserção/);
+    // revisão vencida vira alerta; atestado novo e em dia resolve os dois alertas
+    expect((await post("security/attestations", { ...att, posture: "atencao", next_review_on: shift(-1) })).status()).toBe(201);
+    ov = await (await admin.get("/api/office/overview")).json();
+    expect((ov.findings as { kind: string }[]).map((f) => f.kind)).toEqual(expect.arrayContaining(["seguranca.atestado"]));
+    expect((ov.findings as { kind: string }[]).some((f) => f.kind === "seguranca.postura")).toBe(false);
+    expect((await post("security/attestations", { posture: "adequada", summary: "Sem achado crítico ou alto aberto.", reference: "ciclo de novembro, entrada 9", next_review_on: shift(30) })).status()).toBe(201);
+    ov = await (await admin.get("/api/office/overview")).json();
+    expect((ov.findings as { kind: string }[]).some((f) => f.kind.startsWith("seguranca."))).toBe(false);
+    const s1 = await (await admin.get("/api/office/security")).json();
+    expect(s1.current).toMatchObject({ posture: "adequada", expired: false });
+    expect(s1.history).toHaveLength(3);
+
+    expect((await (await admin.get("/api/office/audit/verify")).json()).ok).toBe(true);
+  } finally {
+    await sql.end();
+  }
+});
+
+test("12. interface: portaria, salas, tarefa, inteligência, centros e largura em celular e computador", async ({ browser }) => {
   // sem sessão: vai para o login
   const out = await browser.newContext();
   const po = await out.newPage();
@@ -869,7 +1000,7 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await expect(page.locator(".of-ind", { hasText: "Repositório" }).getByText("Não conectado")).toBeVisible();
   await page.getByRole("button", { name: "Coletar agora" }).click();
   await expect(page.locator(".of-metric", { hasText: "Commit em execução" })).toBeVisible();
-  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("15");
+  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("20");
   await expect(page.locator(".of-ind", { hasText: "Testes automatizados" }).getByText("Sem dados")).toBeVisible();
   await expect(page.locator(".of-ind", { hasText: "Commits" }).getByText("Sem dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
@@ -895,7 +1026,7 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await page.getByRole("button", { name: "Ciclos" }).click();
   await expect(page.getByRole("button", { name: "Executar ciclo agora" })).toBeVisible();
   await page.locator(".of-task", { hasText: "Manual" }).first().click();
-  await expect(page.locator(".of-steps .of-ind")).toHaveCount(13);
+  await expect(page.locator(".of-steps .of-ind")).toHaveCount(16);
   await page.screenshot({ path: join(SHOTS, "office-07-ciclos.png"), fullPage: true });
   // Sala de Reuniões: abrir a reunião, ver os 11 blocos e o relatório de um departamento no formato padrão
   await page.locator('.side a[href="#reunioes"]').click();
@@ -916,7 +1047,7 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await expect(page.getByRole("heading", { name: "Inteligência do LinkBase" })).toBeVisible();
   await expect(page.locator('.of-answer[data-answer="hoje"]')).toBeVisible();
   await expect(page.locator(".of-answer .of-metric", { hasText: "Tarefas abertas" })).toBeVisible();
-  await expect(page.locator(".of-answer .of-ind", { hasText: "Receita, MRR e churn" }).getByText("Não conectado")).toBeVisible();
+  await expect(page.locator(".of-answer .of-ind", { hasText: "Receita por cobrança integrada" }).getByText("Não conectado")).toBeVisible();
   await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
   await page.screenshot({ path: join(SHOTS, "office-10-inteligencia.png"), fullPage: true });
   await page.getByRole("button", { name: "Quais tarefas estão atrasadas?" }).click();
@@ -943,15 +1074,49 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
   await expect(page.locator('.of-answer[data-answer="decisoes"]')).toBeVisible();
   await expect(page.locator(".of-answer .of-fact", { hasText: "Decisão de nível 2 para a inteligência" })).toBeVisible();
 
+  // Centro Financeiro: DRE, fluxo de caixa e lançamento real que só libera com evidência
+  await page.locator('.side a[href="#financeiro"]').click();
+  await expect(page.getByRole("heading", { name: "Centro Financeiro" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /DRE simplificada/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fluxo de caixa" })).toBeVisible();
+  await page.getByRole("button", { name: "Novo lançamento" }).click();
+  await page.locator("#office-fin-category").selectOption("Domínio");
+  await page.locator("#office-fin-desc").fill("Renovação do domínio");
+  await page.locator("#office-fin-amount").fill("59,90");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Registrar" })).toBeDisabled(); // real sem evidência
+  await page.locator("#office-fin-evidence").fill("Recibo 4411");
+  await page.getByRole("dialog").getByRole("button", { name: "Registrar" }).click();
+  await expect(page.locator(".of-entry", { hasText: "Renovação do domínio" })).toContainText("R$ 59,90");
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
+  await page.screenshot({ path: join(SHOTS, "office-12-financeiro.png"), fullPage: true });
+  // Sala de Desenvolvimento: quatro colunas e o item concluído com evidência
+  await page.locator('.side a[href="#roadmap"]').click();
+  await expect(page.getByRole("heading", { name: "Sala de Desenvolvimento" })).toBeVisible();
+  await expect(page.locator(".of-col")).toHaveCount(4);
+  await expect(page.locator('.of-col[data-col="concluida"] .of-card', { hasText: "Busca por frase exata" })).toContainText("commit abc1234");
+  await page.getByRole("button", { name: "Novo item" }).click();
+  await page.locator("#office-rm-title").fill("Exportar biblioteca em CSV");
+  await page.getByRole("dialog").getByRole("button", { name: "Registrar" }).click();
+  await expect(page.locator('.of-col[data-col="planejada"] .of-card', { hasText: "Exportar biblioteca em CSV" })).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
+  await page.screenshot({ path: join(SHOTS, "office-13-desenvolvimento.png"), fullPage: true });
+  // Centro de Segurança: postura atestada e acesso ao Office
+  await page.locator('.side a[href="#seguranca"]').click();
+  await expect(page.getByRole("heading", { name: "Centro de Segurança" })).toBeVisible();
+  await expect(page.locator('[data-posture="adequada"]')).toBeVisible();
+  await expect(page.getByText("Auditoria ativa só depois da sua autorização.")).toBeVisible();
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
+  await page.screenshot({ path: join(SHOTS, "office-14-seguranca.png"), fullPage: true });
+
   await page.locator('.side a[href="#arquivo"]').click();
   await page.getByRole("button", { name: "Verificar integridade" }).click();
   await expect(page.getByText(/Íntegro · \d+ registros/)).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-05-arquivo.png"), fullPage: true });
 
-  // sem rolagem horizontal em 6 larguras × 7 telas; no celular a navegação é a barra inferior
+  // sem rolagem horizontal em 6 larguras × 10 telas; no celular a navegação é a barra inferior
   for (const [w, h] of [[375, 812], [390, 844], [800, 1280], [1366, 768], [1920, 1080], [2560, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
-    for (const v of ["recepcao", "diretoria", "inteligencia", "reunioes", "salas", "operacoes", "arquivo"]) {
+    for (const v of ["recepcao", "diretoria", "inteligencia", "reunioes", "salas", "operacoes", "financeiro", "roadmap", "seguranca", "arquivo"]) {
       await page.goto(`${APP}/office#${v}`);
       await expect(page.locator(".content h1")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -961,6 +1126,8 @@ test("11. interface: portaria, salas, tarefa, inteligência e largura em celular
       await expect(page.locator(".tabbar")).toBeVisible();
       await expect(page.locator(".side")).toBeHidden();
       await expect(page.locator(".tabbar a")).toHaveCount(5);
+      await page.goto(`${APP}/office#recepcao`);
+      await expect(page.locator(".of-short a")).toHaveCount(4); // centros e arquivo a um toque no celular
     } else await expect(page.locator(".side")).toBeVisible();
     if (w === 390) await page.screenshot({ path: join(SHOTS, "office-06-celular.png"), fullPage: true });
     if (w === 390) { await page.goto(`${APP}/office#inteligencia`); await expect(page.locator(".of-answer")).toBeVisible(); await page.screenshot({ path: join(SHOTS, "office-11-inteligencia-celular.png"), fullPage: true }); }

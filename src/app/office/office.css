@@ -1,7 +1,5 @@
 /* LinkBase Office: usa os tokens e componentes do app (globals.css); aqui só o que é próprio do escritório. */
 .office .brand small { font: 10px/1 var(--f-brand); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--hl) }
-.office .nav .later { display: flex; align-items: center; gap: 11px; min-height: 32px; padding: 4px 10px; color: var(--muted); font: 13px var(--f-label); white-space: nowrap; opacity: .7 }
-.office .nav .later .seal { margin-left: auto }
 
 .of-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px max(2.4vw, 16px); background: var(--glass); backdrop-filter: saturate(160%) blur(20px); -webkit-backdrop-filter: saturate(160%) blur(20px); border-bottom: 1px solid var(--glass-b); font: 12.5px var(--f-label); color: var(--muted) }
 .of-top .spacer { flex: 1 }
@@ -98,7 +96,7 @@
 .of-evi { display: grid; gap: 2px; padding: 9px 0; border-top: 1px solid var(--hair-2); font-size: 13.5px; overflow-wrap: anywhere }
 .of-evi:first-child { border-top: 0 }
 
-@media (max-width: 1023px) { .office .nav .later, .office .nav .later-h { display: none } .of-org .branch { grid-template-columns: repeat(3, minmax(0, 1fr)) } .of-org .branch .node::before { display: none } }
+@media (max-width: 1023px) { .of-org .branch { grid-template-columns: repeat(3, minmax(0, 1fr)) } .of-org .branch .node::before { display: none } }
 @media (max-width: 767px) {
   .of-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .of-org .branch { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -124,3 +122,18 @@ button.of-room { font: inherit; width: 100% }
 .of-spark { width: 96px; height: 24px; flex: none; color: var(--hl) }
 .of-trend { flex-wrap: wrap } .of-trend b { color: var(--ink); font: 500 14px var(--f-ui); white-space: nowrap } .of-trend .seal { margin-left: 0 }
 @media (max-width: 767px) { .of-qs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px } .of-qs::-webkit-scrollbar { display: none } .of-qs > * { flex: none } .of-spark { display: none } .of-trend > span:first-child { flex-basis: 100% } }
+
+/* 2ª onda: Centro Financeiro, Sala de Desenvolvimento e Centro de Segurança */
+.of-kpi b { overflow-wrap: anywhere } .of-kpis[data-month] .of-kpi b { font-size: clamp(20px, 2.2vw, 28px) }
+.of-money td:not(:first-child), .of-money th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.of-money tr.total td { font-weight: 600; color: var(--ink) } .of-money td.sub { padding-left: 28px; color: var(--ink-2) }
+.of-entry { flex-wrap: wrap } .of-entry b { color: var(--ink); font: 500 15px var(--f-ui); white-space: nowrap } .of-entry .seal { margin-left: 0 }
+.of-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start }
+.of-col { display: grid; gap: 10px; align-content: start; padding: 14px; border-radius: var(--r-m); background: var(--sunken); border: 1px solid var(--hair-2); min-width: 0 }
+.of-col .of-sec { margin: 0 } .of-col .of-sec h2 { font-size: 14px }
+.of-card { display: grid; gap: 8px; text-align: left; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--hair); color: inherit; font: inherit; cursor: pointer; transition: border-color .15s, transform .2s var(--ease) }
+.of-card:hover, .of-card:focus-visible { border-color: var(--hair-3); transform: translateY(-2px) }
+.of-card b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere } .of-card small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere }
+.of-short { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+@media (max-width: 1023px) { .of-board { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 767px) { .of-board { grid-template-columns: minmax(0, 1fr) } .of-entry > span:first-child { flex-basis: 100% } }

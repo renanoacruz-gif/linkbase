@@ -1,4 +1,4 @@
-// LinkBase Office — ferramentas dos agentes (Fase 3). Todas só leem e devolvem números agregados:
+// LinkBase Office — ferramentas dos agentes (Fase 3 e 2ª onda). Todas só leem e devolvem números agregados:
 // nenhuma lê título, endereço, texto, anotação ou conversa de usuário. Sem modelo de linguagem.
 import { sql } from "./db";
 import { BUILD } from "./build.gen";
@@ -223,6 +223,64 @@ export const TOOLS: Tool[] = [
         { key: "gh_commits_3d", label: "Commits em 3 dias (até 100)", indicator: "Commits", value: Array.isArray(recent) ? recent.length : 0, period: [since, new Date()] },
         { key: "gh_prs_abertos", label: "PRs abertos", indicator: "PRs e issues abertos", value: prs },
         { key: "gh_issues_abertas", label: "Issues abertas", indicator: "PRs e issues abertos", value: Math.max(0, Number(repo?.open_issues_count ?? 0) - prs) },
+      ];
+    },
+  },
+  // --- 2ª onda: números que vêm do que o CEO registra no próprio Office. Sem registro, a ferramenta não devolve nada (o indicador fica "Sem dados"). ---
+  {
+    id: "office.financeiro", name: "Lançamentos financeiros", integration: "banco", source: "Centro Financeiro: lançamentos registrados pelo CEO",
+    run: async () => {
+      const [r] = await sql`
+        with b as (select date_trunc('month', now() at time zone 'America/Sao_Paulo')::date as m0), l as (select * from office.ledger where voided_at is null)
+        select (select count(*)::int from l where nature = 'real') as reais,
+          coalesce(sum(amount_cents) filter (where kind = 'receita' and nature = 'real' and occurred_on >= m0 and occurred_on < m0 + interval '1 month'), 0)::float8 / 100 as receita,
+          coalesce(sum(amount_cents) filter (where kind = 'despesa' and nature = 'real' and occurred_on >= m0 and occurred_on < m0 + interval '1 month'), 0)::float8 / 100 as despesa,
+          coalesce(sum(amount_cents) filter (where kind = 'despesa' and nature = 'real' and recurring and occurred_on >= m0 and occurred_on < m0 + interval '1 month'), 0)::float8 / 100 as recorrente,
+          coalesce(sum(case kind when 'receita' then amount_cents else -amount_cents end) filter (where nature = 'real' and occurred_on <= (now() at time zone 'America/Sao_Paulo')::date), 0)::float8 / 100 as acumulado,
+          coalesce(sum(amount_cents) filter (where kind = 'despesa' and nature = 'estimativa' and occurred_on >= m0 and occurred_on < m0 + interval '1 month'), 0)::float8 / 100 as despesa_prev,
+          count(*) filter (where nature = 'estimativa' and occurred_on >= m0 and occurred_on < m0 + interval '1 month')::int as previstos
+        from l, b`;
+      if (!r.reais) return [];
+      const p: [Date, Date] = [monthStart(), new Date()];
+      const out: Metric[] = [
+        { key: "receita_real_mes", label: "Receita real lançada", indicator: "Receita no mês", value: r.receita, unit: "BRL", period: p },
+        { key: "despesa_real_mes", label: "Despesa real lançada", indicator: "Despesa no mês", value: r.despesa, unit: "BRL", period: p },
+        { key: "resultado_real_mes", label: "Resultado (receita menos despesa)", indicator: "Resultado no mês", value: Math.round((r.receita - r.despesa) * 100) / 100, unit: "BRL", period: p },
+        { key: "despesa_recorrente_mes", label: "Despesas recorrentes lançadas", indicator: "Custos recorrentes", value: r.recorrente, unit: "BRL", period: p },
+        { key: "resultado_acumulado", label: "Resultado acumulado dos lançamentos reais", indicator: "Resultado acumulado", value: r.acumulado, unit: "BRL" },
+      ];
+      if (r.previstos) out.push({ key: "despesa_prevista_mes", label: "Despesa prevista para o mês", value: r.despesa_prev, unit: "BRL", kind: "estimativa", period: p });
+      return out;
+    },
+  },
+  {
+    id: "office.roadmap", name: "Roadmap de desenvolvimento", integration: "banco", source: "Roadmap do Office: itens registrados pelo CEO",
+    run: async () => {
+      const [r] = await sql`select count(*)::int as total, count(*) filter (where status = 'planejada')::int as planejadas, count(*) filter (where status = 'em_desenvolvimento')::int as andamento,
+                              count(*) filter (where status = 'concluida' and concluded_at > now() - interval '30 days')::int as concluidas, count(*) filter (where kind = 'bug' and status in ('planejada', 'em_desenvolvimento'))::int as bugs
+                            from office.roadmap`;
+      if (!r.total) return [];
+      return [
+        { key: "roadmap_planejadas", label: "Itens planejados", indicator: "Roadmap", value: r.planejadas },
+        { key: "roadmap_em_desenvolvimento", label: "Itens em desenvolvimento", indicator: "Roadmap", value: r.andamento },
+        { key: "roadmap_concluidas_30d", label: "Itens concluídos em 30 dias", indicator: "Roadmap", value: r.concluidas, period: [daysAgo(30), new Date()] },
+        { key: "bugs_abertos", label: "Bugs abertos no roadmap", indicator: "Bugs abertos", value: r.bugs },
+      ];
+    },
+  },
+  {
+    id: "office.atestado", name: "Status atestado de segurança", integration: "banco", source: "Atestado registrado pelo CEO no Centro de Segurança",
+    run: async () => {
+      const [a] = await sql`select posture, open_critical, open_high, open_other, last_audit_on::text as last_audit_on, created_at, floor(extract(epoch from now() - created_at) / 86400)::int as dias from office.attestations order by created_at desc limit 1`;
+      if (!a) return [];
+      const POSTURE: Record<string, string> = { adequada: "Adequada", atencao: "Atenção", critica: "Crítica" };
+      return [
+        { key: "sec_postura", label: "Postura atestada", indicator: "Postura atestada", text: POSTURE[a.posture] },
+        { key: "sec_dias_atestado", label: "Dias desde o atestado", indicator: "Postura atestada", value: a.dias, unit: "dias" },
+        { key: "sec_criticos", label: "Achados críticos abertos (atestado)", indicator: "Achados abertos por criticidade", value: a.open_critical },
+        { key: "sec_altos", label: "Achados altos abertos (atestado)", indicator: "Achados abertos por criticidade", value: a.open_high },
+        { key: "sec_outros", label: "Demais achados abertos (atestado)", indicator: "Achados abertos por criticidade", value: a.open_other },
+        ...(a.last_audit_on ? [{ key: "sec_ultima_auditoria", label: "Último ciclo de auditoria", indicator: "Data do último ciclo de auditoria", text: `${a.last_audit_on}T12:00:00.000Z` } as Metric] : []),
       ];
     },
   },

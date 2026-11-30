@@ -73,7 +73,7 @@ test("3. ciclo com a fonte fora do ar: espera entre tentativas, esgota em 3, fec
   await fx.get(`${FX}/office-fx/mode?fail=1`);
   try {
     const id = (await (await admin.post("/api/office/cycles")).json()).cycle.id as string;
-    expect((await view(id)).cycle).toMatchObject({ status: "em_andamento", ok: 11, erro: 0, pendentes: 1 }); // as outras 11 etapas não esperam pela que falhou
+    expect((await view(id)).cycle).toMatchObject({ status: "em_andamento", ok: 15, erro: 0, pendentes: 1 }); // as outras 15 etapas não esperam pela que falhou
     let s = await gh(id);
     expect(s).toMatchObject({ status: "pendente", attempts: 1, last_error: "GitHub respondeu 500." });
     expect(new Date(s.run_after).getTime()).toBeGreaterThan(Date.now() + 30_000); // espera antes da 2ª tentativa
@@ -86,7 +86,7 @@ test("3. ciclo com a fonte fora do ar: espera entre tentativas, esgota em 3, fec
     await sql`update office.cycle_steps set run_after = now() where id = ${s.id}`;
     expect(await resume()).toBe(1);
     expect(await gh(id)).toMatchObject({ status: "erro", attempts: 3, last_error: "GitHub respondeu 500." });
-    expect((await view(id)).cycle).toMatchObject({ status: "parcial", ok: 11, erro: 1, pendentes: 0 });
+    expect((await view(id)).cycle).toMatchObject({ status: "parcial", ok: 15, erro: 1, pendentes: 0 });
     expect(await resume()).toBe(0); // esgotou: não tenta uma 4ª vez
     expect((await findings()).find((f) => f.kind === "coleta.falha")?.title).toBe("A coleta github.repositorio falhou 3 vezes");
 
@@ -94,7 +94,7 @@ test("3. ciclo com a fonte fora do ar: espera entre tentativas, esgota em 3, fec
     await sql`update office.cycle_steps set status = 'pendente', attempts = 0, run_after = now(), finished_at = null where id = ${s.id}`;
     await sql`update office.cycles set status = 'em_andamento', finished_at = null where id = ${id}`;
     expect(await resume()).toBe(1);
-    expect((await view(id)).cycle).toMatchObject({ status: "completo", ok: 12, erro: 0 });
+    expect((await view(id)).cycle).toMatchObject({ status: "completo", ok: 16, erro: 0 });
     const now = await findings();
     expect(now.some((f) => f.kind === "coleta.falha")).toBe(false);
     // com build e GitHub coletados, o orquestrador aponta que a produção não está no último commit do ramo principal

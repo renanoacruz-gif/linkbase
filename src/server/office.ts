@@ -12,6 +12,7 @@ import { integrationById, toolById } from "./office-tools";
 import { audit, auditTx, verifyChain, type Q } from "./office-audit";
 import { collect, collectHours, cycleSummary, evaluateFindings, integrations, latestMetrics, HEADLINE, openCycle, processSteps, reportWindow } from "./office-engine";
 import { answer, askAgent, match, panel } from "./office-intel";
+import { registerCenters } from "./office-centers";
 import type { Ctx } from "./routes";
 
 type Handler = (ctx: Ctx) => Promise<Response>;
@@ -196,6 +197,7 @@ export function registerOffice(register: On) {
   const guarded = (level: "criador" | "office") => (method: string, path: string, handler: Handler) =>
     register(method, path, async (ctx) => { await gate(ctx, level); return handler(ctx); }, { public: true, scope: "any" });
   const open = guarded("criador"), on = guarded("office");
+  registerCenters(on); // Centro Financeiro, Roadmap e Centro de Segurança (2ª onda)
   // --- segundo fator ---
   open("GET", "office/status", async (ctx) => {
     const [m] = await sql`select confirmed_at from office.mfa where user_id = ${ctx.user.id}`;
