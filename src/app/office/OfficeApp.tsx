@@ -47,7 +47,7 @@ const VIEWS: { id: string; label: string; long: string; icon: string; group?: st
   { id: "seguranca", label: "Segurança", long: "Centro de Segurança", icon: "lock" },
   { id: "arquivo", label: "Arquivo", long: "Arquivo Corporativo", icon: "folder" },
 ];
-// No celular a barra inferior tem cinco lugares. A Inteligência abre pela pergunta no topo da Recepção; os centros e o Arquivo, pelos atalhos no fim dela e pela sala do departamento.
+// No celular a barra inferior tem cinco lugares. A Inteligência abre pela pergunta no topo da Recepção; os centros e o Arquivo, pelos atalhos logo abaixo do título dela e pela sala do departamento.
 const TABS = VIEWS.filter((x) => ["recepcao", "diretoria", "reunioes", "salas", "operacoes"].includes(x.id));
 const CENTER: Record<string, [string, string]> = { financeiro: ["#financeiro", "Centro Financeiro"], engenharia: ["#roadmap", "Sala de Desenvolvimento"], seguranca: ["#seguranca", "Centro de Segurança"] };
 const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
@@ -377,6 +377,9 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   return (
     <div className="stack-l">
       <div className="page-head"><div><h1>Recepção</h1><p className="sub">Situação do escritório agora. Os números vêm das tarefas registradas aqui.</p></div></div>
+      <nav className="of-short m-only" aria-label="Centros e arquivo">
+        {VIEWS.filter((x) => !TABS.includes(x) && x.id !== "inteligencia").map((x) => <a key={x.id} className="btn" href={`#${x.id}`}><Icon name={x.icon} /> {x.long}</a>)}
+      </nav>
       <form className="of-ask" onSubmit={(e) => { e.preventDefault(); pendingAsk = ask.trim(); location.hash = "inteligencia"; }}>
         <input id="office-ask-home" className="input" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Pergunte: o que priorizar nos próximos três dias?" aria-label="Pergunta para a Inteligência do LinkBase" />
         <button className="btn"><Icon name="sparkles" /> Perguntar</button>
@@ -413,9 +416,6 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
         </div>
       </Sec>
       <Sec title="Atividade recente"><Timeline rows={ov.activity} empty="Nenhuma atividade registrada." /></Sec>
-      <nav className="of-short m-only" aria-label="Centros e arquivo">
-        {VIEWS.filter((x) => !TABS.includes(x) && x.id !== "inteligencia").map((x) => <a key={x.id} className="btn" href={`#${x.id}`}><Icon name={x.icon} /> {x.long}</a>)}
-      </nav>
     </div>
   );
 }
