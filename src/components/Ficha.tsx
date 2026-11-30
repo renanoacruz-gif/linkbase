@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon, TYPE_ICON } from "./icons";
-import { Dialog, Favicon, Markdown, TagEditor, callNo, fmtDate, StatusSeal } from "./ui";
+import { ActionMenu, Dialog, Favicon, Markdown, TagEditor, callNo, fmtDate, StatusSeal } from "./ui";
 import { confirmDialog } from "./Shell";
 import { api, bus, changed, toast, useApi, OfflineError, HttpError } from "@/client/api";
 import { patchOffline } from "@/client/sync";
@@ -110,19 +110,20 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
       </header>
 
       <div className="row-gap" style={{ margin: "14px 0 0" }}>
+        {it.url ? <a className="btn sm primary" href={it.url as string} target="_blank" rel="noopener noreferrer"><Icon name="external" /> Abrir</a> : null}
         <button className="btn sm" onClick={() => patch({ favorite: !it.favorite })} aria-pressed={!!it.favorite}><Icon name="star" className={it.favorite ? "warn" : ""} /> {it.favorite ? "Favorito" : "Favoritar"}</button>
         <select className="select" style={{ width: "auto", minHeight: 30, padding: "4px 30px 4px 10px", fontSize: 12.5 }} value={it.personal_status as string} onChange={(e) => patch({ personal_status: e.target.value })} aria-label="Minha relação com o conteúdo">
           {Object.entries(PERSONAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {it.url ? <a className="btn sm" href={it.url as string} target="_blank" rel="noopener noreferrer"><Icon name="external" /> Abrir</a> : null}
         <button className="btn sm" onClick={() => setPicker("collection")}><Icon name="collection" /> Coleção</button>
         <button className="btn sm" onClick={() => setPicker("project")}><Icon name="project" /> Projeto</button>
         <button className="btn sm" onClick={() => setEdit(true)}><Icon name="edit" /> Editar</button>
-        <span className="spacer" />
-        {(it.url || it.kind !== "link") ? <button className="btn sm ghost" onClick={() => run(`items/${it.id}/analyze`, {}, "Nova análise na fila.")} title="Analisar novamente com regras locais"><Icon name="refresh" /> Reanalisar</button> : null}
-        {(it.url || it.kind !== "link") ? <button className="btn sm ghost" onClick={() => run(`items/${it.id}/analyze`, { ai: true }, "Análise com IA na fila (respeita seus limites).")}><Icon name="sparkles" /> Analisar com IA</button> : null}
-        {it.url ? <button className="btn sm ghost" onClick={() => run(`items/${it.id}/check`, {}, "Verificação de disponibilidade na fila.")}><Icon name="eye" /> Verificar</button> : null}
-        <button className="btn sm ghost danger" onClick={remove} aria-label="Excluir"><Icon name="trash" /></button>
+        <ActionMenu items={[
+          ...((it.url || it.kind !== "link") ? [{ label: "Reanalisar", icon: "refresh", title: "Analisar novamente com regras locais", onClick: () => run(`items/${it.id}/analyze`, {}, "Nova análise na fila.") }] : []),
+          ...((it.url || it.kind !== "link") ? [{ label: "Analisar com IA", icon: "sparkles", onClick: () => run(`items/${it.id}/analyze`, { ai: true }, "Análise com IA na fila (respeita seus limites).") }] : []),
+          ...(it.url ? [{ label: "Verificar", icon: "eye", onClick: () => run(`items/${it.id}/check`, {}, "Verificação de disponibilidade na fila.") }] : []),
+          { label: "Excluir", icon: "trash", danger: true, onClick: remove },
+        ]} />
       </div>
 
       {it.completeness === "incompleto" && <Identify item={it} onDone={reload} />}

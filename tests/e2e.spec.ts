@@ -247,7 +247,8 @@ test("IA modular: provedor compatível, análise sob demanda, limites e busca se
   await page.screenshot({ path: join(SHOTS, "06-configuracoes-ia.png"), fullPage: true });
   const tool = byUrl(await items(page.request), "/tool")!;
   await page.goto(`/ficha?id=${tool.id}`);
-  await page.getByRole("button", { name: "Analisar com IA" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Analisar com IA" }).click();
   await expect(page.getByText("Análise com IA na fila (respeita seus limites).")).toBeVisible();
   await waitQueue(page.request);
   await page.reload();

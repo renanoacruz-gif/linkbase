@@ -496,6 +496,21 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .g-more[open] > summary::before { content: "▾ " }
 .g-more > summary:hover { border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)) }
 
+/* Configurações: seções recolhíveis (cabeçalho = summary) */
+.sec > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; margin: -6px 0 0 }
+.sec > summary::-webkit-details-marker { display: none }
+.sec > summary h2 { margin: 0 }
+.sec[open] > summary { margin-bottom: 12px }
+.sec .sec-chev { width: 18px; height: 18px; color: var(--muted); transition: transform .2s } .sec[open] .sec-chev { transform: rotate(180deg) }
+.sec > summary:focus-visible { outline: 2px solid var(--hl, var(--lime)); outline-offset: 4px; border-radius: 8px }
+@media (prefers-reduced-motion: reduce) { .sec .sec-chev { transition: none } }
+/* Menu "mais ações" */
+.amenu { position: relative; margin-left: auto }
+.amenu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; padding: 6px; background: var(--surface-2, var(--surface)); border: 1px solid var(--hair-3, var(--hair)); border-radius: var(--r-m); box-shadow: 0 12px 32px rgba(0,0,0,.45); display: grid }
+.amenu-list button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; background: none; border: 0; border-radius: 8px; color: var(--ink); font: 14px var(--f-body, inherit); text-align: left; cursor: pointer }
+.amenu-list button:hover, .amenu-list button:focus-visible { background: var(--accent-soft) }
+.amenu-list button.danger { color: var(--bad); border-top: 1px solid var(--hair); border-radius: 0 0 8px 8px; margin-top: 4px }
+.amenu-list svg { width: 16px; height: 16px }
 .field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: -6px; gap: 12px }
 .field-row label { font: 12.5px var(--f-label); color: var(--muted) }
 .field-extra { display: inline-flex; gap: 14px; align-items: baseline }
