@@ -45,7 +45,7 @@ export function RescueCard() {
               <article key={it.id} className="rescue-i" aria-busy={busy === it.id}>
                 <Link href={`/ficha?id=${it.id}`} className="rescue-t">
                   <b>{String(it.title || it.url || "Sem título")}</b>
-                  <span><span className="callno">{callNo(it)}</span>{it.domain ? ` · ${String(it.domain)}` : ""} · guardado em {fmtDate(it.added_at, { day: "2-digit", month: "short", year: "numeric" })}</span>
+                  <span><span className="callno" title="Código desta ficha na sua biblioteca">{callNo(it)}</span>{it.domain ? ` · ${String(it.domain)}` : ""} · guardado em {fmtDate(it.added_at, { day: "2-digit", month: "short", year: "numeric" })}</span>
                   {it.summary ? <span className="s">{String(it.summary)}</span> : null}
                 </Link>
                 <div className="rescue-a">

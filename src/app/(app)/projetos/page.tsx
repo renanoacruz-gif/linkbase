@@ -38,7 +38,7 @@ function List() {
               <span className="meta">
                 {p.suggested > 0 && <span className="seal lime">{p.suggested} sugestões</span>}
                 <span className="seal">{PROJECT_STATUS[p.status]}</span>
-                <span className="callno">{p.items} ref.</span>
+                <span className="callno" title="Código desta ficha na sua biblioteca">{p.items} ref.</span>
               </span>
             </Link>
           ))}

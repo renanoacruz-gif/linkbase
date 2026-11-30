@@ -543,7 +543,7 @@ export function Picker({ kind, itemId, itemIds, onClose }: { kind: "collection" 
             <button key={c.id as string} className="irow" style={{ gridTemplateColumns: "28px minmax(0,1fr) auto", textAlign: "left", border: 0, borderBottom: "1px solid var(--hair-2)", background: "none", width: "100%" }} onClick={() => pick(c.id as string)}>
               <Icon name={kind === "collection" ? "collection" : "project"} />
               <span className="t">{c.name as string}</span>
-              <span className="callno">{(c.items as number) || 0}</span>
+              <span className="callno" title="Código desta ficha na sua biblioteca">{(c.items as number) || 0}</span>
             </button>
           ))}
           {!list.length && <div className="muted" style={{ padding: "10px 0" }}>{kind === "collection" ? "Nenhuma coleção ainda." : "Nenhum projeto ainda."}</div>}

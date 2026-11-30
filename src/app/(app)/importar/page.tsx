@@ -131,7 +131,7 @@ function Audit({ batchId, report: r }: { batchId: string; report: Report }) {
         </div>
       )}
       {Object.keys(r.byDeclaredType || {}).length > 0 && <p className="label">Tipos informados na origem: {Object.entries(r.byDeclaredType).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(" · ")}</p>}
-      {r.duplicateList?.length > 0 && <details style={{ marginTop: 10 }}><summary className="label" style={{ cursor: "pointer" }}>Duplicados ({r.duplicateList.length}) — informações complementares foram anexadas ao registro existente</summary>{r.duplicateList.map((d, i) => <div key={i} className="mini"><span className="callno">#{d.existingSeq}</span><span className="muted ellipsis">{d.input}</span></div>)}</details>}
+      {r.duplicateList?.length > 0 && <details style={{ marginTop: 10 }}><summary className="label" style={{ cursor: "pointer" }}>Duplicados ({r.duplicateList.length}) — informações complementares foram anexadas ao registro existente</summary>{r.duplicateList.map((d, i) => <div key={i} className="mini"><span className="callno" title="Código desta ficha na sua biblioteca">#{d.existingSeq}</span><span className="muted ellipsis">{d.input}</span></div>)}</details>}
       {r.skipped?.length > 0 && <details style={{ marginTop: 10 }}><summary className="label" style={{ cursor: "pointer" }}>Linhas não reconhecidas ({r.skipped.length})</summary>{r.skipped.map((s, i) => <div key={i} className="mini muted">{s}</div>)}</details>}
       {r.invalid?.length > 0 && <details style={{ marginTop: 10 }}><summary className="label" style={{ cursor: "pointer" }}>Endereços inválidos ({r.invalid.length})</summary>{r.invalid.map((s, i) => <div key={i} className="mini muted">{s}</div>)}</details>}
       <div className="row-gap" style={{ marginTop: 14 }}>

@@ -58,7 +58,7 @@ export default function HomePage() {
         <Link href="/biblioteca" className="drawer island" aria-label={`${total} referências na biblioteca`}>
           {(data?.recent || []).slice(0, 3).reverse().concat(Array(3).fill(null)).slice(0, 3).map((it, i) => (
             <div key={i} className="card3">
-              <span className="callno">{it ? callNo(it) : "LB·0000"}</span>
+              <span className="callno" title="Código desta ficha na sua biblioteca">{it ? callNo(it) : "LB·0000"}</span>
               <div className="t clamp2">{it ? it.title || it.url : i === 2 ? "Sua primeira ficha aparece aqui" : ""}</div>
             </div>
           ))}
@@ -89,7 +89,7 @@ export default function HomePage() {
             </section>
             {data.unanalyzed.length > 0 && (
               <section>
-                <div className="section-head"><h2>Aguardando análise ou identificação</h2><Link className="more" href="/entrada">Caixa de entrada</Link></div>
+                <div className="section-head"><h2>Em análise</h2><Link className="more" href="/entrada">Caixa de entrada</Link></div>
                 <div className="list">{data.unanalyzed.map((i) => <ItemRow key={i.id} item={i} />)}</div>
               </section>
             )}
@@ -98,7 +98,7 @@ export default function HomePage() {
             {data.favorites.length > 0 && (
               <section>
                 <div className="section-head"><h2>Favoritos</h2><Link className="more" href="/biblioteca?fav=1">Todos</Link></div>
-                {data.favorites.map((i) => <Link key={i.id} href={`/ficha?id=${i.id}`} className="mini"><span className="callno">{callNo(i)}</span><span className="t ellipsis">{i.title || i.url}</span></Link>)}
+                {data.favorites.map((i) => <Link key={i.id} href={`/ficha?id=${i.id}`} className="mini"><span className="callno" title="Código desta ficha na sua biblioteca">{callNo(i)}</span><span className="t ellipsis">{i.title || i.url}</span></Link>)}
               </section>
             )}
             {data.categories.length > 0 && (

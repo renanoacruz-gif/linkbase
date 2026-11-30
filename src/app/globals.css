@@ -364,6 +364,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
   .hero { grid-template-columns: 1fr; gap: 18px; margin-bottom: 22px }
   .drawer { height: 150px; order: -1 } .drawer .card3 { height: 112px }
   .hero-search { height: 50px }
+  .hero-search .btn.ghost { display: none }
   .grid2, .grid3 { grid-template-columns: 1fr }
   .irow { grid-template-columns: 36px minmax(0, 1fr); padding: 12px 4px; min-height: 64px }
   .irow .meta { grid-column: 2; justify-content: flex-start }
@@ -488,3 +489,9 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .plan-cmp td { padding: 9px 8px; border-bottom: 1px solid var(--hair-2); text-align: center; font-variant-numeric: tabular-nums }
 .plan-cmp td:first-child { text-align: left }
 .plan-cmp th:last-child, .plan-cmp td:last-child { color: var(--hl) }
+
+.g-more > summary { cursor: pointer; margin-top: 28px; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface); font-weight: 600; list-style: none }
+.g-more > summary::-webkit-details-marker { display: none }
+.g-more > summary::before { content: "▸ "; color: var(--muted) }
+.g-more[open] > summary::before { content: "▾ " }
+.g-more > summary:hover { border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)) }
