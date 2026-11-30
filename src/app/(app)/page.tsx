@@ -28,8 +28,8 @@ export default function HomePage() {
     },
   });
   const [q, setQ] = useState("");
-  const [link, setLink] = useState("");
   const [saving, setSaving] = useState(false);
+  const hasLink = extractUrls(q).length > 0;
   const total = data?.counts.total ?? 0;
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
@@ -41,15 +41,19 @@ export default function HomePage() {
         <div>
           <h1>{hello}. O que você procura?</h1>
           <div className="emo">Tudo o que você guardou, explicado e fácil de encontrar.</div>
-          <form className="hero-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/buscar?q=${encodeURIComponent(q)}`); }}>
-            <Icon name="search" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: como transformar meu tablet em segundo monitor?" aria-label="Pesquisar na biblioteca" />
-            <button className="btn primary" disabled={!q.trim()}>Buscar</button>
+          <form className="hero-search" role="search" onSubmit={async (e) => {
+            e.preventDefault();
+            const v = q.trim();
+            if (!v) return;
+            if (hasLink) { setSaving(true); try { await quickSave(v); setQ(""); } finally { setSaving(false); } }
+            else router.push(`/buscar?q=${encodeURIComponent(v)}`);
+          }}>
+            <Icon name={hasLink ? "plus" : "search"} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise ou cole um link para salvar" aria-label="Pesquisar ou colar um link para salvar" inputMode="search" />
+            {hasLink && <button type="button" className="btn ghost" onClick={() => router.push(`/buscar?q=${encodeURIComponent(q.trim())}`)}>Buscar</button>}
+            <button className="btn primary" disabled={!q.trim() || saving}>{saving ? <span className="spinner" /> : null}{hasLink ? "Salvar" : "Buscar"}</button>
           </form>
-          <form className="quickadd" onSubmit={async (e) => { e.preventDefault(); if (!extractUrls(link).length) return openAdd(link); setSaving(true); try { await quickSave(link); setLink(""); } finally { setSaving(false); } }}>
-            <input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole um link para salvar" aria-label="Link para salvar" inputMode="url" />
-            <button className="btn" disabled={saving || !link.trim()}>{saving ? <span className="spinner" /> : <Icon name="plus" />} Salvar</button>
-          </form>
+          <div className="hero-hint">{hasLink ? "Link detectado: Enter salva na biblioteca." : "Digite o que procura, ou cole um link para guardá-lo. Ex.: como transformar meu tablet em segundo monitor?"}</div>
         </div>
         <Link href="/biblioteca" className="drawer island" aria-label={`${total} referências na biblioteca`}>
           {(data?.recent || []).slice(0, 3).reverse().concat(Array(3).fill(null)).slice(0, 3).map((it, i) => (
