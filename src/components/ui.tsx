@@ -6,12 +6,16 @@ import { CATEGORY_BY_SLUG, LINK_STATUS, ANALYSIS_STATUS } from "@/lib/taxonomy";
 
 export function Dialog({ title, onClose, children, footer, wide, label }: { title?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  // onClose costuma chegar como função inline (muda a cada render do pai): fica em ref para o efeito rodar só na montagem.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
-    el?.querySelector<HTMLElement>("[autofocus], input, textarea, select, button:not([data-close])")?.focus();
+    // Respeita um campo que já se focou sozinho (autoFocus do React); senão foca o primeiro campo.
+    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>("input, textarea, select, button:not([data-close])")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
       if (e.key === "Tab" && el) {
         const f = [...el.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input, textarea, select, [tabindex]:not([tabindex='-1'])")];
         if (!f.length) return;
@@ -26,7 +30,7 @@ export function Dialog({ title, onClose, children, footer, wide, label }: { titl
       document.body.style.overflow = "";
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={`dialog${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={label || (typeof title === "string" ? title : undefined)}>
@@ -199,6 +203,3 @@ export function ItemLink({ id, children, className }: { id: string; children: Re
   return <Link href={`/ficha?id=${id}`} className={className}>{children}</Link>;
 }
 
-export function confirmAction(msg: string) {
-  return typeof window !== "undefined" ? window.confirm(msg) : false;
-}
