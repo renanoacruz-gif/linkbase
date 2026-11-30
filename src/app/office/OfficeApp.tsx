@@ -85,8 +85,8 @@ function useLoad<T>(path: string | null, rev: number) {
   useEffect(() => {
     if (!path) return;
     let live = true;
-    call<T>(path).then((d) => live && setData(d), fail);
-    return () => { live = false; };
+    call<T>(path).then((d) => { if (live) { setData(d); bus.emit("office-load", { path, ok: true }); } }, (e) => { if (live) bus.emit("office-load", { path, ok: false }); fail(e); });
+    return () => { live = false; bus.emit("office-load", { path, ok: true }); };
   }, [path, rev]);
   return data;
 }
@@ -263,6 +263,12 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
   const [creating, setCreating] = useState<string | null>(null); // departamento pré-selecionado ("" = nenhum)
   const ov = useLoad<Overview>("office/overview", rev);
 
+  // Cargas que falharam: aviso fixo com "Tentar de novo" (o toast some em segundos e a sala ficaria em esqueleto).
+  const [failed, setFailed] = useState<string[]>([]);
+  useEffect(() => bus.on("office-load", (m) => {
+    const { path, ok } = m as { path: string; ok: boolean };
+    setFailed((l) => (ok ? (l.includes(path) ? l.filter((x) => x !== path) : l) : l.includes(path) ? l : [...l, path]));
+  }), []);
   const [left, setLeft] = useState("");
   useEffect(() => {
     const tick = () => {
@@ -303,6 +309,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
           <button className="btn sm" onClick={onLock}><Icon name="lock" /> Bloquear</button>
         </div>
         <main className="content">
+          {failed.length > 0 && <div className="notice bad" role="alert"><Icon name="warning" /><span><b>Não foi possível carregar.</b> Verifique a conexão e tente de novo.</span> <button className="btn sm" onClick={() => { setFailed([]); mutated(); }}>Tentar de novo</button></div>}
           {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
             : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} />
             : view === "inteligencia" ? <Intelligence ov={ov} {...ctx} />
