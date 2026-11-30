@@ -496,6 +496,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .g-more[open] > summary::before { content: "▾ " }
 .g-more > summary:hover { border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)) }
 
+<<<<<<< HEAD
 /* Configurações: seções recolhíveis (cabeçalho = summary) */
 .sec > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; margin: -6px 0 0 }
 .sec > summary::-webkit-details-marker { display: none }
@@ -511,3 +512,11 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .amenu-list button:hover, .amenu-list button:focus-visible { background: var(--accent-soft) }
 .amenu-list button.danger { color: var(--bad); border-top: 1px solid var(--hair); border-radius: 0 0 8px 8px; margin-top: 4px }
 .amenu-list svg { width: 16px; height: 16px }
+=======
+.field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: -6px; gap: 12px }
+.field-row label { font: 12.5px var(--f-label); color: var(--muted) }
+.field-extra { display: inline-flex; gap: 14px; align-items: baseline }
+.linklike { background: none; border: 0; padding: 12px 0; font: 12.5px var(--f-label); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.linklike:hover { color: var(--ink) }
+.linklike.strong { font-size: inherit; font-weight: 600; color: var(--ink) }
+>>>>>>> origin/main
