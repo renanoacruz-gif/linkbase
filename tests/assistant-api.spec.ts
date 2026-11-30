@@ -347,3 +347,28 @@ test("11. ficha mostra análise, estado, fontes, imagens e o texto enviado; sess
   expect(g.state.status).toBe("parcial"); // 1 de 2 imagens esperadas: o estado acompanha a remoção
   expect(g.state.reasons).toContain("Imagens: 1 de 2 enviadas.");
 });
+
+test("12. todos os campos pulados por edição manual: não cria estado do assistente nem altera indicadores", async () => {
+  const cap = await anon.post("/api/capture", { headers: bearer(tokA.token), data: { url: "https://exemplo.test/so-categoria-12", title: "Só categoria" } });
+  const id = (await cap.json()).item.id;
+  expect((await sessA.patch(`/api/items/${id}`, { data: { categories: ["emergencia"] } })).ok()).toBeTruthy(); // edição manual
+  const snap = async () => {
+    const it = (await (await sessA.get(`/api/items/${id}`)).json()).item;
+    return { status: it.analysis_status, source: it.analysis_source, at: it.analyzed_at, version: it.version, updated: it.updated_at, details: it.details?.assistant ?? null };
+  };
+  const before = await snap();
+  const r = await anon.patch(`/api/items/${id}/analysis`, { headers: bearer(tokA.token), data: { analysis: { categories: ["design"] } } });
+  expect(r.status(), await r.text()).toBe(200);
+  const j = await r.json();
+  expect(j.applied_fields).toEqual([]);
+  expect(j.skipped_fields).toEqual([{ field: "categories", reason: "editado_manualmente" }]);
+  expect(j.changed).toBe(false);
+  expect(j.state).toBeNull();
+  const after = await snap();
+  expect(after).toEqual(before);
+  expect(after.details).toBeNull();
+  expect(after.source).not.toBe("assistente");
+  const g = await (await anon.get(`/api/items/${id}/analysis`, { headers: bearer(tokA.token) })).json();
+  expect(g.state).toBeNull();
+  expect(g.item.categories ?? (await (await sessA.get(`/api/items/${id}`)).json()).item.categories).toEqual(["emergencia"]);
+});

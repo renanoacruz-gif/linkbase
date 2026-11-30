@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { Icon, TYPE_ICON } from "./icons";
 import { Favicon, StatusSeal, callNo, fmtDate } from "./ui";
 import { CATEGORY_BY_SLUG, CONTENT_TYPES, PERSONAL_STATUS, PRICING } from "@/lib/taxonomy";
-import { hostLabel } from "@/lib/text";
+import { hostLabel, titleOf } from "@/lib/text";
 
 export type Item = Record<string, unknown> & { id: string; seq: number; title: string | null; url: string | null; reasons?: string[]; snippet?: string | null };
 
@@ -22,7 +22,7 @@ export function ItemRow({ item, selected, onSelect, current, onOpen, checked, on
       {onCheck && <input type="checkbox" className="check sel" checked={!!checked} onClick={(e) => e.stopPropagation()} onChange={(e) => onCheck(e.target.checked)} aria-label={`Selecionar ${item.title || item.url}`} />}
       <span className="fav"><Favicon item={item} /></span>
       <span style={{ minWidth: 0 }}>
-        <span className="t" style={{ display: "block" }}>{item.favorite ? <Icon name="star" size={13} className="warn" label="Favorito" /> : null} {item.title || item.url || "(sem título)"}</span>
+        <span className="t" style={{ display: "block" }}>{item.favorite ? <Icon name="star" size={13} className="warn" label="Favorito" /> : null} {titleOf(item)}</span>
         <span className="s" style={{ display: "block" }}>
           {showReasons && item.reasons?.length ? <span className="soft">{item.reasons.slice(0, 2).join(" · ")}</span> : subtitle(item)}
         </span>
@@ -44,11 +44,11 @@ export function ItemTile({ item }: { item: Item }) {
       {img ? <div className="img" style={{ backgroundImage: `url("${String(img).replace(/"/g, "")}")` }} /> : null}
       <div className="row-gap" style={{ gap: 8 }}>
         <span className="fav" style={{ width: 22, height: 22, display: "grid", placeItems: "center" }}><Favicon item={item} size={16} /></span>
-        <span className="callno">{callNo(item)}</span>
+        <span className="callno" title="Código desta ficha na sua biblioteca">{callNo(item)}</span>
         <span className="spacer" />
         {item.favorite ? <Icon name="star" size={14} className="warn" label="Favorito" /> : null}
       </div>
-      <div className="t clamp2">{item.title || item.url || "(sem título)"}</div>
+      <div className="t clamp2">{titleOf(item)}</div>
       <div className="s clamp2">{subtitle(item)}</div>
       <footer>
         <StatusSeal item={item} />
@@ -84,8 +84,8 @@ export function ItemTable({ items, sort, onSort, checked, onCheck }: { items: It
           {items.map((i) => (
             <tr key={i.id} onClick={() => router.push(`/ficha?id=${i.id}`)}>
               {onCheck && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="check" checked={checked?.has(i.id)} onChange={(e) => onCheck(i.id, e.target.checked)} aria-label={`Selecionar ${i.title}`} /></td>}
-              <td><span className="callno">{callNo(i)}</span></td>
-              <td><b style={{ fontWeight: 500 }}>{i.title || i.url}</b><div className="muted ellipsis" style={{ fontSize: 12.5, maxWidth: 360 }}>{hostLabel(i.domain as string)}</div></td>
+              <td><span className="callno" title="Código desta ficha na sua biblioteca">{callNo(i)}</span></td>
+              <td><b style={{ fontWeight: 500 }}>{titleOf(i)}</b><div className="muted ellipsis" style={{ fontSize: 12.5, maxWidth: 360 }}>{hostLabel(i.domain as string)}</div></td>
               <td>{CONTENT_TYPES[i.content_type as string] || "—"}</td>
               <td>{((i.categories as string[]) || []).map((c) => CATEGORY_BY_SLUG[c]?.label || c).join(", ") || "—"}</td>
               <td>{PRICING[i.pricing as string] || "—"}</td>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon, Logo, TYPE_ICON } from "./icons";
 import { Dialog } from "./ui";
-import { api, bus, changed, toast, useApi, useJobs, useOnline, localSearch, OfflineError } from "@/client/api";
+import { api, bus, changed, toast, useApi, useJobs, useOnline, useConn, localSearch, OfflineError } from "@/client/api";
 import { saveText, startSync, outboxCount, flushOutbox } from "@/client/sync";
 import { extractUrls } from "@/lib/text";
 
@@ -25,7 +25,7 @@ const TABS = [
   { href: "/projetos", label: "Projetos", icon: "project" },
   { href: "/assistente", label: "Assistente", icon: "assistant" },
 ];
-const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/uso": "Meu uso", "/comece": "Como usar" };
+const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/lixeira": "Lixeira", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/atalho": "Atalho do iPhone", "/uso": "Meu uso", "/comece": "Como usar" };
 
 // ---------- Confirmação acessível ----------
 type ConfirmReq = { msg: string; detail?: string; confirm?: string; danger?: boolean; resolve: (v: boolean) => void };
@@ -40,7 +40,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const online = useOnline();
-  const { data: plan } = useApi<{ entitlements: { max_items: number | null }; usage: { items: number } }>("plan");
+  const conn = useConn();
+  const { data: plan } = useApi<{ expires_at: string | null; entitlements: { max_items: number | null; trial?: boolean }; usage: { items: number } }>("plan");
   const jobs = useJobs();
   const { data: counts } = useApi<{ inbox: number; total: number }>("counts", { scope: "items" });
   const [rail, setRail] = useState(false);
@@ -166,18 +167,29 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-foot nav">
-          <Link href="/comece" aria-current={active("/comece") ? "page" : undefined} title="Como usar"><Icon name="info" /><span className="txt">Como usar</span></Link>
           <Link href="/uso" aria-current={active("/uso") ? "page" : undefined} title="Meu uso"><Icon name="clock" /><span className="txt">Meu uso</span></Link>
-          <Link href="/importar" aria-current={active("/importar") ? "page" : undefined} title="Importar"><Icon name="upload" /><span className="txt">Importar</span></Link>
+          <Link href="/lixeira" aria-current={active("/lixeira") ? "page" : undefined} title="Lixeira"><Icon name="trash" /><span className="txt">Lixeira</span></Link>
           <Link href="/configuracoes" aria-current={active("/configuracoes") ? "page" : undefined} title="Configurações"><Icon name="settings" /><span className="txt">Configurações</span></Link>
         </div>
       </aside>
 
       <div className="main">
         {!online && <div className="offline-bar" role="status">Sem conexão — consultando o que já foi sincronizado. {outbox ? `${outbox} alteração(ões) aguardando envio.` : ""}</div>}
+        {online && conn === "slow" && <div className="offline-bar" role="status"><span className="spinner" style={{ width: 12, height: 12 }} /> Acordando o servidor. Pode levar até 30 segundos…</div>}
+        {online && conn === "unreachable" && (
+          <div className="offline-bar" role="alert">
+            Não consegui falar com o servidor. Mostrando o que está salvo neste dispositivo. Se você está em rede de empresa, escola ou VPN, ela pode estar bloqueando este site.{" "}
+            <button className="btn sm ghost" onClick={() => changed()}>Tentar de novo</button>
+          </div>
+        )}
         {online && plan && plan.entitlements.max_items != null && plan.usage.items >= plan.entitlements.max_items * 0.8 && (
           <div className="offline-bar" role="status">
-            {plan.usage.items >= plan.entitlements.max_items ? `Limite do plano Grátis atingido (${plan.entitlements.max_items} itens): novos itens não serão salvos.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver plano e uso</Link>
+            {plan.usage.items >= plan.entitlements.max_items ? `Você chegou a ${plan.entitlements.max_items} itens do Grátis. Seus itens continuam seus; para salvar novos, o Pro remove o limite.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis. O Pro remove esse limite.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver Grátis × Pro</Link>
+          </div>
+        )}
+        {online && plan?.entitlements.trial && plan.expires_at && new Date(plan.expires_at).getTime() - Date.now() < 3 * 86400000 && (
+          <div className="offline-bar" role="status">
+            Seu teste do Pro termina em {Math.max(0, Math.ceil((new Date(plan.expires_at).getTime() - Date.now()) / 86400000))} dia(s). Depois, a conta volta ao Grátis e nada do que você salvou é apagado. <Link href="/configuracoes#plano" className="btn sm ghost">Ver Grátis × Pro</Link>
           </div>
         )}
         {online && outbox > 0 && <div className="offline-bar" role="status">{outbox} alteração(ões) aguardando envio… <button className="btn sm ghost" onClick={() => flushOutbox()}>Enviar agora</button></div>}
@@ -191,6 +203,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="spinner" style={{ width: 12, height: 12 }} /> <span className="num">{busy}</span> <span className="d-only">em análise</span>
             </Link>
           )}
+          <Link href="/comece" className="btn ghost icon" aria-label="Como usar o LinkBase" title="Como usar"><Icon name="info" /></Link>
           <button className="searchpill d-only" onClick={() => setPalette("")} aria-label="Pesquisar (Ctrl+K)">
             <Icon name="search" size={16} /> <span className="txt">Pesquisar na biblioteca</span> <kbd>⌘K</kbd>
           </button>
@@ -208,7 +221,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
-      {!path.startsWith("/assistente") && <button className="fab" onClick={() => setAdd("")} aria-label="Adicionar link ou nota"><Icon name="plus" /></button>}
+      {(path === "/" || ["/biblioteca", "/buscar", "/projetos", "/colecoes", "/entrada"].some((p) => path.startsWith(p))) && <button className="fab" onClick={() => setAdd("")} aria-label="Adicionar link ou nota"><Icon name="plus" /></button>}
 
       {palette !== null && <Palette initial={palette} onClose={() => setPalette(null)} />}
       {add !== null && <AddSheet preset={add} onClose={() => setAdd(null)} />}
@@ -358,7 +371,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
                   <span className="ellipsis" style={{ display: "block" }}>{o.h.title || o.h.url}</span>
                   <span className="why ellipsis" style={{ display: "block" }}>{o.h.reasons?.slice(0, 2).join(" · ") || o.h.domain}</span>
                 </span>
-                <span className="callno">#{o.h.seq}</span>
+                <span className="callno" title="Código desta ficha na sua biblioteca">#{o.h.seq}</span>
               </button>
             ) : (
               <div key={"c" + i}>

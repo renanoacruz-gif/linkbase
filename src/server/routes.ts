@@ -1,13 +1,22 @@
+import { randomUUID } from "node:crypto";
 import { sql, ensureMigrated } from "./db";
+import { appBaseUrl } from "../lib/app-url";
+import { normalizeWhatsapp } from "../lib/phone";
+import { sendInviteEmail } from "./invite-email";
+import { sendInviteReminders } from "./invite-reminders";
+import { sendProAviso } from "./pro-aviso";
+import { clientIp } from "../lib/client-ip";
+import { isPushEndpoint } from "../lib/push-endpoint";
 import { ApiError, json, readJson, v } from "./http";
 import { assertSafeUrl } from "./fetcher";
-import { newToken, sha, isAdmin, requireAdmin, emailEnabled, sendEmail, signupNeedsVerification } from "./access";
+import { newToken, sha, isAdmin, ownerEmails, requireAdmin, emailEnabled, sendEmail, signupNeedsVerification } from "./access";
 import { hashPassword, verifyPassword, createSession, sessionCookie, clearCookie, userFromToken, userFromApiToken, createApiToken, destroySession, rateLimit, encrypt, parseScopes, TOKEN_SCOPES, SESSION_COOKIE, type User, type TokenScope } from "./auth";
 import { applyAnalysis, createWithAnalysis, readAnalysis, addImage, listImages, updateImage, readImage, removeImage, parseAnalysis, parseSubmitted, parseImageMeta, LIMITS as ANALYSIS_LIMITS } from "./analysis";
 import { capture, lookup, undoCapture } from "./capture";
 import { createEntries, getOwned, patchItem, writeSearchDoc, LIST_COLS, type Entry } from "./items";
 import { enqueue, processQueue, scheduleChecks } from "./pipeline";
 import { detectAndParse, parseFreeText, type Parsed } from "./importers";
+import { receiveShare, SHARE_CHANNELS, type ShareChannel } from "./share";
 import { listItems, search, type Filters } from "./search";
 import { ask } from "./assistant";
 import { getSettings, saveSettings } from "./settings";
@@ -16,8 +25,11 @@ import { extractPdf } from "./extract";
 import { searchRepos } from "./github";
 import { pushEnabled, notifyUser } from "./push";
 import { buildExport, restoreBackup } from "./backup";
-import { PLANS, assertFeature, assertStorage, entitlementsOf, richLeft, richUsed, usageOf, type Plan } from "./plans";
+import { listTrash, purgeTrash } from "./trash";
+import { PLANS, UPGRADE_MSG, assertFeature, catalog, assertStorage, entitlementsOf, richLeft, richUsed, startTrial, usageOf, type Plan } from "./plans";
 import { registerOffice } from "./office";
+import { registerConnect, hasScope, needsPaidApi, errorBody } from "./connect";
+import { isEnabled, REST_V1_ID } from "./connect/registry";
 import { isCreatorEmail } from "./office-access";
 import { officeCron } from "./office-engine";
 import { fold, normalizeUrl } from "@/lib/text";
@@ -76,40 +88,53 @@ on("POST", "auth/register", async (ctx) => {
   // Com OWNER_EMAIL definido, somente esse e-mail cria a conta principal (protege a instância recém-publicada)
   const owners = (process.env.OWNER_EMAIL || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
   if (n === 0 && owners.length && !owners.includes(email)) throw new ApiError(403, "Este endereço não está autorizado a criar a conta principal.");
+  // Endereço de administrador/criador do Office: depois da conta principal só entra com convite emitido para este e-mail.
+  // Cadastro aberto ou convite sem e-mail permitiriam registrar o endereço de outra pessoa antes dela.
+  const reserved = n > 0 && owners.includes(email);
+  if (reserved) {
+    // Validado já aqui (sem consumir) para valer também no ramo de conta existente; o convite é consumido mais abaixo.
+    const [rinv] = inviteTok ? await sql`select email from invites where token_hash = ${sha(inviteTok)} and used_at is null and revoked_at is null and expires_at > now()` : [];
+    if (!rinv || rinv.email?.toLowerCase() !== email) throw new ApiError(403, "Este endereço é reservado ao administrador. Peça um convite emitido para ele.");
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "E-mail inválido.");
   const pw = v.req(b.password, 200, "Senha");
   if (pw.length < 10) throw new ApiError(400, "Use uma senha com pelo menos 10 caracteres.");
   const needVerify = n > 0 && !closed && signupNeedsVerification();
   const [exists] = await sql`select id, email_verified_at from users where email = ${email}`;
   if (exists) {
-    // conta ainda não confirmada: só reenvia o link (não altera senha, então ninguém sequestra o e-mail alheio)
-    if (needVerify && !exists.email_verified_at) return json({ pending_verification: true, email_sent: await sendVerification(ctx, exists.id, email) }, 201);
+    // conta ainda não confirmada: novo link, com a senha deste cadastro. A conta não é alterada: quem confirma o link recebido na
+    // caixa de e-mail é o dono do endereço, e a senha que vale é a do link confirmado (cadastro prévio de invasor não sequestra).
+    if (needVerify && !exists.email_verified_at) return json({ pending_verification: true, email_sent: await sendVerification(ctx, exists.id, email, await hashPassword(pw)) }, 201);
     throw new ApiError(409, "Já existe uma conta com este e-mail.");
   }
   let inviteId: string | null = null;
-  if (closed) {
+  if (closed || reserved) {
     const [inv] = await sql`select email from invites where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now()`;
     if (!inv) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
     if (inv.email && inv.email.toLowerCase() !== email) throw new ApiError(403, "Este convite foi emitido para outro e-mail.");
+    if (reserved && inv.email?.toLowerCase() !== email) throw new ApiError(403, "O convite para este endereço precisa ser emitido para ele.");
     // uso único, mesmo com cadastros simultâneos
     const [claimed] = await sql`update invites set used_at = now() where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now() returning id`;
     if (!claimed) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
     inviteId = claimed.id;
   }
-  const [u] = await sql`insert into users (email, name, password_hash, email_verified_at) values (${email}, ${v.str(b.name, 100)}, ${await hashPassword(pw)}, ${needVerify ? null : new Date()}) returning id, email, name`;
+  const pwHash = await hashPassword(pw);
+  // com verificação, a conta nasce com uma senha-isca; a do cadastro fica no link e só passa a valer quando ele é confirmado
+  const [u] = await sql`insert into users (email, name, password_hash, email_verified_at) values (${email}, ${v.str(b.name, 100)}, ${needVerify ? await hashPassword(newToken()) : pwHash}, ${needVerify ? null : new Date()}) returning id, email, name`;
   if (inviteId) await sql`update invites set used_by = ${u.id} where id = ${inviteId}`;
   await saveSettings(u.id, {});
-  if (needVerify) return json({ pending_verification: true, email_sent: await sendVerification(ctx, u.id, email) }, 201);
+  if (!needVerify) await startTrial(u.id); // teste do Pro (TRIAL_DAYS); com verificação, vale só quando o e-mail é confirmado
+  if (needVerify) return json({ pending_verification: true, email_sent: await sendVerification(ctx, u.id, email, pwHash) }, 201);
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 201, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
 
 // Confirmação de e-mail (cadastro aberto): o link prova a posse do endereço e já abre a sessão.
-async function sendVerification(ctx: Ctx, userId: string, email: string): Promise<boolean> {
+async function sendVerification(ctx: Ctx, userId: string, email: string, pendingHash: string | null = null): Promise<boolean> {
   if (!emailEnabled()) return false;
   const token = newToken();
-  await sql`insert into email_verifications (user_id, token_hash, expires_at) values (${userId}, ${sha(token)}, now() + interval '24 hours')`;
-  const link = `${process.env.APP_URL || ctx.url.origin}/login?verificar=${token}`;
+  await sql`insert into email_verifications (user_id, token_hash, pending_hash, expires_at) values (${userId}, ${sha(token)}, ${pendingHash}, now() + interval '24 hours')`;
+  const link = `${appBaseUrl(process.env, ctx.url.origin)}/login?verificar=${token}`;
   try {
     await sendEmail(email, "Confirme seu e-mail no LinkBase", `<p>Confirme seu endereço para ativar sua conta no LinkBase. O link vale por 24 horas e só funciona uma vez.</p><p><a href="${link}">${link}</a></p><p>Se você não criou esta conta, ignore este e-mail.</p>`);
     return true;
@@ -119,10 +144,26 @@ async function sendVerification(ctx: Ctx, userId: string, email: string): Promis
 }
 on("POST", "auth/verify", async (ctx) => {
   await rateLimit("verify:" + ip(ctx.req), 20, 3600);
-  const t = v.req((await readJson(ctx.req)).token, 200, "Link");
-  const [r] = await sql`update email_verifications set used_at = now() where token_hash = ${sha(t)} and used_at is null and expires_at > now() returning user_id`;
+  const b = await readJson(ctx.req);
+  const t = v.req(b.token, 200, "Link");
+  const [row] = await sql`select pending_hash from email_verifications where token_hash = ${sha(t)} and used_at is null and expires_at > now()`;
+  if (!row) throw new ApiError(400, "Link inválido, expirado ou já usado. Peça um novo na tela de entrada.");
+  if (row.pending_hash) {
+    // O link prova a posse do e-mail; a senha do cadastro prova que este link é do cadastro de quem clicou. Um link criado por outra
+    // pessoa para o seu endereço (cadastro com a senha dela) não confirma sem essa senha. A tentativa errada não consome o link.
+    const pw = typeof b.password === "string" ? b.password : "";
+    if (!pw) throw new ApiError(400, "Digite a senha que você escolheu no cadastro para confirmar.", { codigo: "SENHA_NECESSARIA" });
+    await rateLimit("verify-pw:" + sha(t).slice(0, 32), 5, 3600);
+    if (!(await verifyPassword(pw, row.pending_hash))) throw new ApiError(400, "Esta senha não é a do cadastro deste link. Se você não a lembra, volte e use “Esqueci minha senha”.", { codigo: "SENHA_NAO_CONFERE" });
+  }
+  const [r] = await sql`update email_verifications set used_at = now() where token_hash = ${sha(t)} and used_at is null and expires_at > now() returning user_id, pending_hash`;
   if (!r) throw new ApiError(400, "Link inválido, expirado ou já usado. Peça um novo na tela de entrada.");
-  const [u] = await sql`update users set email_verified_at = coalesce(email_verified_at, now()) where id = ${r.user_id} returning id, email, name`;
+  // a senha do cadastro só entra enquanto a conta ainda não foi confirmada; link antigo nunca troca a senha de conta confirmada
+  const [prev] = await sql`select email_verified_at from users where id = ${r.user_id}`;
+  const [u] = await sql`update users set password_hash = case when email_verified_at is null and ${r.pending_hash}::text is not null then ${r.pending_hash}::text else password_hash end,
+                        email_verified_at = coalesce(email_verified_at, now()) where id = ${r.user_id} returning id, email, name`;
+  await sql`update email_verifications set used_at = now() where user_id = ${u.id} and used_at is null`;
+  if (prev && !prev.email_verified_at) await startTrial(u.id);
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: u }, 200, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
 }, { public: true });
@@ -132,7 +173,11 @@ on("POST", "auth/resend-verification", async (ctx) => {
   const email = v.req((await readJson(ctx.req)).email, 200, "E-mail").toLowerCase();
   await rateLimit("resend-verify-email:" + email, 3, 3600);
   const [u] = await sql`select id from users where email = ${email} and email_verified_at is null`;
-  if (u) await sendVerification(ctx, u.id, email);
+  if (u) {
+    // o novo link mantém a senha do cadastro mais recente, para quem perdeu o e-mail original não ficar com uma senha-isca
+    const [last] = await sql`select pending_hash from email_verifications where user_id = ${u.id} order by created_at desc limit 1`;
+    await sendVerification(ctx, u.id, email, last?.pending_hash ?? null);
+  }
   return json({ ok: true });
 }, { public: true });
 
@@ -155,7 +200,7 @@ on("POST", "auth/forgot", async (ctx) => {
   if (u) {
     const token = newToken();
     await sql`insert into password_resets (user_id, token_hash, expires_at) values (${u.id}, ${sha(token)}, now() + interval '1 hour')`;
-    const link = `${process.env.APP_URL || ctx.url.origin}/login?redefinir=${token}`;
+    const link = `${appBaseUrl(process.env, ctx.url.origin)}/login?redefinir=${token}`;
     try {
       await sendEmail(email, "Redefinir sua senha do LinkBase", `<p>Use o link abaixo para criar uma nova senha. Ele vale por 1 hora e só funciona uma vez.</p><p><a href="${link}">${link}</a></p><p>Se você não pediu, ignore este e-mail.</p>`);
     } catch { /* resposta idêntica para não revelar contas */ }
@@ -178,13 +223,55 @@ on("POST", "auth/reset", async (ctx) => {
 
 // ---------------- Administração (convites e usuários) ----------------
 
+// Aviso único "o Pro abriu" a quem pediu "Avise-me". Sem { confirmar: true } só conta quem receberia; com confirmação envia até 20 por chamada.
+on("POST", "admin/pro-aviso", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const b = await readJson(ctx.req).catch(() => ({}) as Record<string, unknown>);
+  return json(await sendProAviso(ctx.url.origin, b.confirmar === true));
+});
+
+// Uso dos planos, só números agregados (nada de conteúdo): onde o Grátis aperta, quem pediu o Pro e como vai o teste. Exclui a conta do administrador.
+on("GET", "admin/plan-stats", async (ctx) => {
+  await requireAdmin(ctx.user);
+  const own = ownerEmails();
+  const [first] = own.length ? [] : await sql`select id from users order by created_at asc limit 1`;
+  const per = new Date().toISOString().slice(0, 7);
+  const rows = await sql`select u.id, u.plan, u.plan_source, u.plan_expires_at,
+      (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items,
+      (select coalesce(sum(size), 0)::bigint from files f where f.user_id = u.id) as bytes,
+      (select coalesce(max(n), 0)::int from usage_counters c where c.user_id = u.id and c.key = 'rich_capture' and c.period = ${per}) as rich
+    from users u where lower(u.email) <> all(${own}::text[])`;
+  const now = Date.now();
+  const users = rows.filter((r) => r.id !== first?.id);
+  const free = users.filter((r) => r.plan === "gratis" || (r.plan === "pro" && r.plan_expires_at && new Date(r.plan_expires_at).getTime() < now));
+  const cap = catalog().gratis;
+  const q = (a: number[], p: number) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))] : null);
+  const items = free.map((r) => r.items as number);
+  const maxItems = cap.max_items ?? 0, maxBytes = cap.storage_bytes ?? 0;
+  const interest = await sql`select p.origem, count(*)::int as n from pro_interest p join users u on u.id = p.user_id where lower(u.email) <> all(${own}::text[]) group by p.origem order by n desc`;
+  return json({
+    contas: users.length,
+    gratis: {
+      n: free.length, itens_p50: q(items, 0.5), itens_p90: q(items, 0.9), itens_max: items.length ? Math.max(...items) : null,
+      teto_itens: cap.max_items, pct80: free.filter((r) => maxItems && r.items >= maxItems * 0.8).length, pct100: free.filter((r) => maxItems && r.items >= maxItems).length,
+      teto_bytes: cap.storage_bytes, bytes80: free.filter((r) => maxBytes && Number(r.bytes) >= maxBytes * 0.8).length, bytes_p90: q(free.map((r) => Number(r.bytes)), 0.9),
+      captura_cota: cap.rich_capture_quota, captura_na_cota: free.filter((r) => cap.rich_capture_quota > 0 && r.rich >= cap.rich_capture_quota).length, captura_usaram: free.filter((r) => r.rich > 0).length,
+    },
+    teste: {
+      ativos: users.filter((r) => r.plan_source === "trial" && r.plan === "pro" && r.plan_expires_at && new Date(r.plan_expires_at).getTime() >= now).length,
+      encerrados: users.filter((r) => r.plan_source === "trial" && (r.plan !== "pro" || (r.plan_expires_at && new Date(r.plan_expires_at).getTime() < now))).length,
+    },
+    interesse: { total: interest.reduce((a, r) => a + (r.n as number), 0), por_origem: interest },
+  });
+});
+
 on("GET", "admin/overview", async (ctx) => {
   await requireAdmin(ctx.user);
   const [invites, users] = await Promise.all([
     sql`select i.id, i.email, i.created_at, i.expires_at, i.used_at, i.revoked_at, u.email as used_by_email from invites i left join users u on u.id = i.used_by order by i.created_at desc limit 100`,
     sql`select u.id, u.email, u.name, u.created_at, u.plan, u.plan_expires_at, u.plan_source, u.email_verified_at, (select count(*)::int from items i where i.user_id = u.id and i.deleted_at is null) as items from users u order by u.created_at`,
   ]);
-  const waitlist = await sql`select w.id, w.email, w.source, w.utm, w.created_at, w.invited_at, exists (select 1 from users u where u.email = w.email) as joined from waitlist w order by w.created_at desc limit 300`;
+  const waitlist = await sql`select w.id, w.email, case when w.whatsapp_consent_at is not null then w.whatsapp end as whatsapp, w.source, w.utm, w.created_at, w.invited_at, exists (select 1 from users u where u.email = w.email) as joined from waitlist w order by w.created_at desc limit 300`;
   return json({ invites, users, waitlist, emailReset: emailEnabled(), office: isCreatorEmail(ctx.user.email) });
 });
 on("PATCH", "admin/users/:id/plan", async (ctx) => {
@@ -215,7 +302,8 @@ on("POST", "admin/invites", async (ctx) => {
   const days = Math.min(30, Math.max(1, Math.floor(Number(b.days)) || 7));
   const token = newToken();
   const [row] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${email}, ${ctx.user.id}, now() + ${days + " days"}::interval) returning id, email, expires_at`;
-  return json({ invite: row, token }, 201);
+  const emailSent = email ? await sendInviteEmail(email, token, days, false, ctx.url.origin) : false;
+  return json({ invite: row, token, emailSent }, 201);
 });
 // Lista de espera (páginas públicas). Resposta idêntica para e-mail novo ou repetido, para não revelar quem já pediu.
 on("POST", "waitlist", async (ctx) => {
@@ -226,7 +314,12 @@ on("POST", "waitlist", async (ctx) => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, "Confira o e-mail: parece incompleto.");
   const utm: Record<string, string> = {};
   for (const [k, val] of Object.entries((b.utm as Record<string, unknown>) || {})) if (/^utm_[a-z]+$/.test(k) && typeof val === "string" && Object.keys(utm).length < 6) utm[k] = val.slice(0, 120);
-  await sql`insert into waitlist (email, source, utm) values (${email}, ${v.str(b.source, 60) || null}, ${sql.json(utm as never)}) on conflict (email) do nothing`;
+  // WhatsApp é opcional e só vale com consentimento explícito. Pedido repetido não altera o número já guardado (ninguém troca o contato de outra pessoa).
+  const rawWa = v.str(b.whatsapp, 40);
+  const whatsapp = rawWa ? normalizeWhatsapp(rawWa) : null;
+  if (rawWa && !whatsapp) throw new ApiError(400, "Confira o WhatsApp: use DDD e número com 9 dígitos, por exemplo (41) 99999-9999.");
+  if (whatsapp && b.whatsapp_consent !== true) throw new ApiError(400, "Marque a autorização para receber o convite por WhatsApp ou apague o número.");
+  await sql`insert into waitlist (email, source, utm, whatsapp, whatsapp_consent_at) values (${email}, ${v.str(b.source, 60) || null}, ${sql.json(utm as never)}, ${whatsapp}, ${whatsapp ? new Date() : null}) on conflict (email) do nothing`;
   return json({ ok: true }, 201);
 }, { public: true });
 on("POST", "admin/waitlist/:id/invite", async (ctx) => {
@@ -236,8 +329,9 @@ on("POST", "admin/waitlist/:id/invite", async (ctx) => {
   if (!w) throw new ApiError(404, "Pedido não encontrado.");
   const token = newToken();
   const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${ctx.user.id}, now() + interval '7 days') returning id`;
-  await sql`update waitlist set invited_at = now(), invite_id = ${inv.id} where id = ${w.id}`;
-  return json({ token, email: w.email }, 201);
+  await sql`update waitlist set invited_at = now(), invite_id = ${inv.id}, reminder_count = 0, reminded_at = null where id = ${w.id}`;
+  const emailSent = await sendInviteEmail(w.email, token, 7, true, ctx.url.origin);
+  return json({ token, email: w.email, emailSent }, 201);
 });
 on("DELETE", "admin/waitlist/:id", async (ctx) => {
   await requireAdmin(ctx.user);
@@ -266,7 +360,15 @@ on("POST", "auth/login", async (ctx) => {
   await rateLimit("login:" + ip(ctx.req), 10, 600);
   await rateLimit("login-email:" + email, 8, 600);
   const [u] = await sql`select id, email, name, password_hash, email_verified_at from users where email = ${email}`;
-  if (!u || !(await verifyPassword(v.req(b.password, 200, "Senha"), u.password_hash))) throw new ApiError(401, "E-mail ou senha incorretos.");
+  const pw = u ? v.req(b.password, 200, "Senha") : "";
+  let ok = !!u && (await verifyPassword(pw, u.password_hash));
+  if (u && !ok && !u.email_verified_at) {
+    // conta ainda não confirmada: a senha do cadastro está no link pendente (a conta guarda uma senha-isca)
+    for (const p of await sql`select pending_hash from email_verifications where user_id = ${u.id} and pending_hash is not null and used_at is null and expires_at > now() order by created_at desc limit 3`) {
+      if (await verifyPassword(pw, p.pending_hash)) { ok = true; break; }
+    }
+  }
+  if (!u || !ok) throw new ApiError(401, "E-mail ou senha incorretos.");
   if (!u.email_verified_at) throw new ApiError(403, "Confirme seu e-mail para entrar. Reenvie o link abaixo se precisar.", { codigo: "EMAIL_NAO_VERIFICADO" });
   const token = await createSession(u.id, ctx.req.headers.get("user-agent"));
   return json({ user: { id: u.id, email: u.email, name: u.name } }, 200, { "set-cookie": sessionCookie(token, isSecure(ctx)) });
@@ -283,7 +385,21 @@ on("GET", "auth/me", async (ctx) => json({ user: ctx.user, admin: await isAdmin(
 on("GET", "plan", async (ctx) => {
   const [entitlements, usage, rich_used] = await Promise.all([entitlementsOf(ctx.user.id), usageOf(ctx.user.id), richUsed(ctx.user.id)]);
   const [u] = await sql`select plan, plan_expires_at from users where id = ${ctx.user.id}`;
-  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage: { ...usage, rich_used } });
+  const [pi] = await sql`select 1 as x from pro_interest where user_id = ${ctx.user.id}`;
+  return json({ plan: entitlements.plan, expires_at: u?.plan_expires_at ?? null, entitlements, usage: { ...usage, rich_used }, pro_interest: !!pi, catalog: catalog() });
+});
+
+// "Avise-me quando o Pro abrir": o pedido é da própria pessoa, guarda só a conta e onde ela clicou. Serve para avisar e para medir demanda.
+const INTEREST_FROM = ["banner", "plano", "itens", "armazenamento", "multi_tab", "api_token", "fim_teste"] as const;
+on("POST", "plan/interest", async (ctx) => {
+  const b = await readJson(ctx.req);
+  const from = INTEREST_FROM.find((x) => x === b?.from) ?? "plano";
+  await sql`insert into pro_interest (user_id, origem) values (${ctx.user.id}, ${from}) on conflict (user_id) do nothing`;
+  return json({ ok: true });
+});
+on("DELETE", "plan/interest", async (ctx) => {
+  await sql`delete from pro_interest where user_id = ${ctx.user.id}`;
+  return json({ ok: true });
 });
 
 // "Meu uso": só números da própria conta (nada de conteúdo), para mostrar o que a pessoa usa e o que está parado.
@@ -512,6 +628,10 @@ on("POST", "items/:id/restore", async (ctx) => {
   await sql`update items set deleted_at = null, version = version + 1, updated_at = now() where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id}`;
   return json({ ok: true });
 });
+
+// Lixeira: remoção definitiva só por pedido explícito da pessoa (sessão, não token) e com confirm: true.
+on("GET", "trash", async (ctx) => json(await listTrash(ctx.user.id)));
+on("POST", "trash/purge", async (ctx) => json(await purgeTrash(ctx.user.id, await readJson(ctx.req))));
 
 on("POST", "items/:id/analyze", async (ctx) => {
   const id = v.uuid(ctx.params.id);
@@ -1021,7 +1141,9 @@ on("GET", "sync", async (ctx) => {
     sql`select * from projects where user_id = ${uid} and updated_at > ${since}`,
     sql`select p.*, (select body from prompt_versions v where v.prompt_id = p.id order by n desc limit 1) as body from prompts p where p.user_id = ${uid} and p.updated_at > ${since}`,
   ]);
-  return json({ now, items, collections, collectionItems: links, projects, prompts });
+  // `account` deixa o cliente amarrar a fila local à conta: operação pendente de
+  // outra conta nunca é enviada por quem entrar depois no mesmo navegador.
+  return json({ account: uid, now, items, collections, collectionItems: links, projects, prompts });
 });
 
 on("POST", "sync/push", async (ctx) => {
@@ -1157,7 +1279,7 @@ on("POST", "push/subscribe", async (ctx) => {
   if (!pushEnabled()) throw new ApiError(400, "Notificações push não configuradas no servidor (VAPID).");
   const b = await readJson(ctx.req);
   const endpoint = v.req(b.endpoint, 1000, "endpoint");
-  if (!/^https:\/\//.test(endpoint)) throw new ApiError(400, "Endpoint inválido.");
+  if (!isPushEndpoint(endpoint)) throw new ApiError(400, "Endpoint inválido.");
   await sql`insert into push_subscriptions (user_id, endpoint, keys) values (${ctx.user.id}, ${endpoint}, ${sql.json(b.keys || {})})
             on conflict (endpoint) do update set user_id = excluded.user_id, keys = excluded.keys`;
   return json({ ok: true });
@@ -1175,6 +1297,10 @@ on("POST", "cron", async (ctx) => {
   const given = ctx.req.headers.get("authorization")?.replace(/^Bearer /, "") || qs(ctx.url, "secret");
   if (!secret || given !== secret) throw new ApiError(401, "Não autorizado.");
   await sql`delete from users where email_verified_at is null and created_at < now() - interval '7 days'`; // cadastros nunca confirmados
+  await sql`delete from rate_limits where window_start < now() - interval '1 day'`; // nenhuma janela de limite passa de 1 h
+  await sql`delete from sessions where expires_at < now()`;
+  await sql`update waitlist set whatsapp = null, whatsapp_consent_at = null where whatsapp is not null and exists (select 1 from users u where u.email = waitlist.email)`; // o número só serve para o convite: sai quando a conta existe
+  await sendInviteReminders(ctx.url.origin).catch((e) => console.error("[convite] lembretes", e)); // convites da lista de espera ainda não usados: dia 3 e dia 6
   await officeCron().catch((e) => console.error("[office] ciclo do agendador", e)); // batimento, coleta e cobrança do Office; falha aqui não interrompe o agendador
   await scheduleChecks();
   return json(await processQueue({ budgetMs: 30000, maxJobs: 20 }));
@@ -1184,11 +1310,16 @@ routes.push({ ...routes[routes.length - 1], method: "GET" });
 // ---------------- Extensão do navegador ----------------
 
 const tokenView = (t: Record<string, unknown>) => ({ id: t.id, name: t.name, scopes: parseScopes(t.scope as string), created_at: t.created_at, last_used_at: t.last_used_at ?? null });
-const ANALISE_MSG = "A permissão \"analise\" (assistente de IA via API) é do plano Pro.";
+const ANALISE_MSG = UPGRADE_MSG.api_token;
+const API_MSG = "As permissões de API (leitura, busca, escrita e exportação) são do plano Pro. Tokens de captura continuam livres no Grátis.";
+const paidMsg = (scopes: readonly string[]) => (scopes.includes("analise") ? ANALISE_MSG : API_MSG);
 const scopesFrom = (x: unknown): TokenScope[] => {
   if (x === undefined) return ["captura"];
   if (!Array.isArray(x) || !x.length || x.some((k) => !(TOKEN_SCOPES as readonly string[]).includes(k as string))) throw new ApiError(400, `scopes: lista com ${TOKEN_SCOPES.join(" e/ou ")}.`);
-  return [...new Set(x as TokenScope[])];
+  const list = [...new Set(x as TokenScope[])];
+  // Com a API v1 desligada no servidor, só as permissões que já existiam podem ser concedidas.
+  if (list.some((k) => k !== "captura" && k !== "analise") && !isEnabled(REST_V1_ID)) throw new ApiError(400, "A API v1 está desativada neste servidor.");
+  return list;
 };
 on("GET", "ext/tokens", async (ctx) =>
   json({ tokens: (await sql`select id, name, scope, created_at, last_used_at from api_tokens where user_id = ${ctx.user.id} and revoked_at is null order by created_at desc`).map(tokenView) }));
@@ -1196,7 +1327,7 @@ on("POST", "ext/tokens", async (ctx) => {
   await rateLimit("exttoken:" + ctx.user.id, 10, 3600);
   const b = await readJson(ctx.req);
   const scopes = scopesFrom(b.scopes);
-  if (scopes.includes("analise")) await assertFeature(ctx.user.id, "api_token", ANALISE_MSG);
+  if (needsPaidApi(scopes)) await assertFeature(ctx.user.id, "api_token", paidMsg(scopes));
   const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador", scopes);
   return json(t, 201);
 });
@@ -1204,7 +1335,7 @@ on("POST", "ext/tokens", async (ctx) => {
 on("PATCH", "ext/tokens/:id", async (ctx) => {
   const b = await readJson(ctx.req);
   const scopes = scopesFrom(b.scopes);
-  if (scopes.includes("analise")) await assertFeature(ctx.user.id, "api_token", ANALISE_MSG);
+  if (needsPaidApi(scopes)) await assertFeature(ctx.user.id, "api_token", paidMsg(scopes));
   const [t] = await sql`update api_tokens set scope = ${scopes.join(",")} where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and revoked_at is null returning id, name, scope, created_at, last_used_at`;
   if (!t) throw new ApiError(404, "Token não encontrado.");
   return json({ token: tokenView(t) });
@@ -1232,10 +1363,41 @@ on("POST", "capture/batch", async (ctx) => {
   const tabs = Array.isArray(b.tabs) ? (b.tabs as Record<string, unknown>[]).slice(0, 100) : [];
   const entries: Entry[] = tabs.map((t) => ({ url: v.req(t.url, 4000, "URL"), title: v.str(t.title, 300) })).filter((e) => /^https?:\/\//i.test(e.url!));
   if (!entries.length) throw new ApiError(400, "Nenhuma aba com endereço válido.");
-  if (entries.length > 1) await assertFeature(ctx.user.id, "multi_tab", "Salvar várias abas de uma vez é do plano Pro. Salve uma aba por vez no Grátis.");
+  if (entries.length > 1) await assertFeature(ctx.user.id, "multi_tab", UPGRADE_MSG.multi_tab);
   return json(await ingest(ctx, entries, "extensao"), 201);
 }, { token: true });
 on("POST", "capture/undo", async (ctx) => json(await undoCapture(ctx.user.id, v.uuid((await readJson(ctx.req)).id))), { token: true });
+
+// ---------------- Captura por compartilhamento ----------------
+
+// Rota fina: a regra toda está em `receiveShare` (src/server/share.ts), que também serve
+// o endpoint do service worker. A identidade vem de `ctx.user`, resolvido pela sessão
+// validada ou pelo token de captura — nunca de um campo do corpo.
+on("POST", "capture/share", async (ctx) => {
+  await rateLimit("share:" + ctx.user.id, 60, 300);
+  const b = await readJson(ctx.req, 200_000);
+  const recebido = typeof b.received_at === "string" ? new Date(b.received_at) : null;
+  const out = await receiveShare(
+    ctx.user.id,
+    {
+      url: b.url,
+      text: b.text,
+      title: b.title,
+      note: b.note,
+      collectionId: b.collection_id ? v.uuid(b.collection_id) : null,
+      channel: SHARE_CHANNELS.includes(b.channel as ShareChannel) ? (b.channel as ShareChannel) : "compartilhar",
+      idempotencyKey: ctx.req.headers.get("idempotency-key") || v.str(b.client_id, 80),
+      receivedAt: recebido && !Number.isNaN(+recebido) ? recebido : null,
+    },
+    async (completos: string[], incompletos: string[]) => {
+      if (completos.length) await enqueue(ctx.user.id, completos);
+      for (const id of incompletos) await writeSearchDoc(id);
+      ctx.defer(() => processQueue({ userId: ctx.user.id, budgetMs: 25_000, maxJobs: 12 }));
+    },
+  );
+  if (b.collection_id && out.item && !out.item.duplicate) await addToCollection(ctx.user.id, v.uuid(b.collection_id), [out.item.id]);
+  return json(out, out.saved ? 201 : 200);
+}, { token: true });
 
 // ---------------- Análise e imagens do assistente (permissão "analise") ----------------
 
@@ -1313,6 +1475,10 @@ on("DELETE", "items/:id/images/:imageId", async (ctx) => {
 
 registerOffice(on);
 
+// ---------------- LinkBase Connect (API v1; desligada por padrão, ver LB_CONNECT_ENABLED) ----------------
+
+registerConnect(on);
+
 // ---------------- Dispatcher ----------------
 
 function cookie(req: Request, name: string) {
@@ -1320,7 +1486,7 @@ function cookie(req: Request, name: string) {
   return m ? decodeURIComponent(m[1]) : undefined;
 }
 function ip(req: Request) {
-  return (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  return clientIp(req.headers);
 }
 function isSecure(ctx: Ctx) {
   return ctx.url.protocol === "https:" || ctx.req.headers.get("x-forwarded-proto") === "https";
@@ -1328,6 +1494,23 @@ function isSecure(ctx: Ctx) {
 
 export async function dispatch(req: Request, path: string[], defer: (fn: () => Promise<unknown>) => void): Promise<Response> {
   let expired = false; // sessão por cookie ausente ou vencida (não confundir com outros 401, como senha incorreta)
+  // LinkBase Connect (/api/v1): corpo de erro padronizado, x-request-id e uma linha de log por chamada (sem token, sem conteúdo).
+  const isV1 = path[0] === "v1";
+  const rid = isV1 ? randomUUID() : "";
+  const t0 = Date.now();
+  let matched = "";
+  let who = "";
+  const finish = (res: Response) => {
+    if (!isV1) return res;
+    try {
+      res.headers.set("x-request-id", rid);
+      res.headers.set("x-linkbase-api-version", "1");
+    } catch {
+      /* resposta com cabeçalhos imutáveis: segue sem eles */
+    }
+    console.log(JSON.stringify({ at: "connect", rid, method: req.method, route: matched || "(sem rota)", status: res.status, ms: Date.now() - t0, user: who || null, auth: /^Bearer /i.test(req.headers.get("authorization") || "") ? "token" : "sessao" }));
+    return res;
+  };
   try {
     await ensureMigrated();
     const url = new URL(req.url);
@@ -1344,22 +1527,25 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
       if (r.method !== req.method || r.parts.length !== path.length) continue;
       const params: Record<string, string> = {};
       if (!r.parts.every((p, i) => (p.startsWith(":") ? ((params[p.slice(1)] = decodeURIComponent(path[i])), true) : p === path[i]))) continue;
+      matched = r.parts.join("/");
       if (bearer && !r.token && !r.public) throw new ApiError(403, "Este token só pode salvar e consultar páginas.");
       const user = bearer ? await userFromApiToken(bearer) : await userFromToken(cookie(req, SESSION_COOKIE));
       if (!r.public && !user) expired = !bearer;
       if (!r.public && !user) throw new ApiError(401, bearer ? "Extensão desconectada. Conecte de novo em Configurações." : "Sessão expirada. Entre novamente.");
+      if (user) who = sha(user.id).slice(0, 8);
       const need = r.scope || "captura";
-      if (bearer && user && need !== "any" && !user.scopes?.includes(need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
-      if (bearer && user && need === "analise") await assertFeature(user.id, "api_token", ANALISE_MSG);
-      return await r.handler({ req, url, params, user: user as User, defer });
+      if (bearer && user && need !== "any" && !hasScope(user.scopes, need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
+      // Qualquer permissão de API (todas menos a captura) segue o plano atual do dono, a cada chamada.
+      if (bearer && user && need !== "any" && need !== "captura") await assertFeature(user.id, "api_token", need === "analise" ? ANALISE_MSG : API_MSG);
+      return finish(await r.handler({ req, url, params, user: user as User, defer }));
     }
     throw new ApiError(404, "Rota não encontrada.");
   } catch (e) {
+    const fail = (status: number, message: string, data?: unknown, headers?: Record<string, string>) => json(isV1 ? errorBody(status, message, data, rid) : { error: message, data }, status, headers);
     // Sessão vencida: apaga o cookie, para o visitante voltar a ver a página de apresentação.
-    if (e instanceof ApiError && expired && cookie(req, SESSION_COOKIE)) return json({ error: e.message, data: e.data }, 401, { "set-cookie": clearCookie });
-    if (e instanceof ApiError) return json({ error: e.message, data: e.data }, e.status);
-    console.error("[api]", e);
-    return json({ error: "Erro interno. Tente novamente." }, 500);
+    if (e instanceof ApiError && expired && cookie(req, SESSION_COOKIE)) return finish(fail(401, e.message, e.data, { "set-cookie": clearCookie }));
+    if (e instanceof ApiError) return finish(fail(e.status, e.message, e.data));
+    console.error("[api]", isV1 ? rid : "", e);
+    return finish(fail(500, "Erro interno. Tente novamente."));
   }
 }
-

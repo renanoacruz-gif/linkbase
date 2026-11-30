@@ -41,6 +41,7 @@ export function ExtensionTokens({ reloadKey = 0 }: { reloadKey?: number }) {
           <span className="chips">
             {t.scopes.includes("captura") && <span className="seal">salvar links</span>}
             {t.scopes.includes("analise") && <span className="seal good">gravar análises e imagens</span>}
+            {t.scopes.filter((x) => x !== "captura" && x !== "analise").map((x) => <span key={x} className={`seal${x === "library:export" ? " bad" : ""}`}>{x}</span>)}
           </span>
           <span className="muted num" style={{ fontSize: 12.5 }}>{t.last_used_at ? `usado ${fmtDate(t.last_used_at, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : `criado ${fmtDate(t.created_at, { day: "2-digit", month: "short" })}`}</span>
           <button className="btn sm ghost" onClick={() => toggleAnalysis(t)}>{t.scopes.includes("analise") ? "Retirar análises" : "Permitir análises"}</button>

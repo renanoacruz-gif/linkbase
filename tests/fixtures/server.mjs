@@ -28,6 +28,7 @@ const PAGES = {
 function json(res, code, data, headers = {}) { res.writeHead(code, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(data)); }
 const vec = (t) => { const v = new Array(64).fill(0); for (const w of String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter((x) => x.length > 2)) { const h = createHash("md5").update(w).digest(); v[h[0] % 64] += 1; v[h[1] % 64] += 0.5; } return v; };
 const OUTBOX = [];
+let ghHits = 0; // leituras recebidas em /gh/* (GitHub simulado)
 let officeFail = false; // GitHub do Office: o teste liga a falha para verificar o registro de erro
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
@@ -74,7 +75,9 @@ const server = http.createServer(async (req, res) => {
     if (sub === "/pulls") return json(res, 200, [{ number: 11 }, { number: 12 }]);
     return json(res, 404, { message: "Not Found" });
   }
-  // GitHub API simulada
+  // GitHub API simulada. /gh/_stats informa quantas leituras o app fez aqui: o e2e usa para provar que o servidor do app está com GITHUB_API_BASE apontando para esta fixture (e não para o GitHub ao vivo).
+  if (p === "/gh/_stats") return json(res, 200, { hits: ghHits });
+  if (p.startsWith("/gh/")) ghHits++;
   const gh = p.match(/^\/gh\/repos\/([^/]+)\/([^/]+)(\/.*)?$/);
   if (gh) {
     const [, o, r, sub = ""] = gh;

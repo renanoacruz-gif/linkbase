@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, bus, changed, toast, useApi } from "@/client/api";
 import { idb } from "@/client/idb";
-import { syncDown, flushOutbox, outboxCount } from "@/client/sync";
+import { syncDown, flushOutbox, outboxCount, limparLocal } from "@/client/sync";
 import { Icon } from "@/components/icons";
 import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
 import { ExtensionTokens, AssistantTokenMaker } from "@/components/ExtensionTokens";
+import { ConnectPanel } from "@/components/ConnectPanel";
 import { Admin } from "@/components/Admin";
 import { PlanUsage } from "@/components/PlanUsage";
 import Link from "next/link";
@@ -40,11 +41,30 @@ export default function SettingsPage() {
     localStorage.setItem("lb.theme", t);
     save({ appearance: { theme: t } });
   };
+  // Desktop: todas as seções abertas. Celular: só a primeira (ou a do endereço #seção), para a página não virar um rolo de 9.000 px.
+  useLayoutEffect(() => {
+    if (!s) return;
+    const mobile = matchMedia("(max-width: 767px)").matches;
+    const hash = decodeURIComponent(location.hash.slice(1));
+    document.querySelectorAll<HTMLDetailsElement>("details[data-sec]").forEach((d, i) => { d.open = !mobile || d.id === hash || (!hash && i === 0); });
+    if (hash) document.getElementById(hash)?.scrollIntoView();
+    const onHash = () => { const d = document.getElementById(decodeURIComponent(location.hash.slice(1))) as HTMLDetailsElement | null; if (d?.matches("details[data-sec]")) { d.open = true; d.scrollIntoView(); } };
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, [!!s]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goSec = (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    const d = document.getElementById(id) as HTMLDetailsElement | null;
+    if (!d) return;
+    d.open = true;
+    history.replaceState(null, "", `#${id}`);
+    d.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  };
   if (!s) return <div className="content"><div className="skeleton" style={{ height: 200 }} /></div>;
   return (
     <div className="content">
       <div className="page-head"><div><h1>Configurações</h1></div></div>
-      <nav className="chips settings-nav" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`}>{l}</a>)}</nav>
+      <nav className="chips scroll settings-nav" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`} onClick={(e) => goSec(e, id)}>{l}</a>)}</nav>
       <div className="stack-l">
         <Section id="aparencia" title="Aparência">
           <div className="setting"><div className="txt"><b>Tema</b><span>Escuro é o padrão do LinkBase. O claro mantém a mesma identidade.</span></div>
@@ -53,7 +73,7 @@ export default function SettingsPage() {
 
         <Section id="processamento" title="Processamento automático">
           <Row title="Analisar novos links automaticamente" sub="Lê a página, metadados e APIs oficiais; classifica por regras locais (sem custo)." on={s.processing.autoAnalyze} set={(v) => save({ processing: { autoAnalyze: v } })} />
-          <div className="setting"><div className="txt"><b>Verificar links a cada</b><span>Detecta links quebrados, redirecionamentos, repositórios arquivados e novas versões. 0 desativa.</span></div>
+          <div className="setting"><div className="txt"><b>Verificar links a cada</b><span>Detecta links quebrados, redirecionamentos, repositórios arquivados e novas versões. Escolha "Nunca" para desativar.</span></div>
             <select className="select" style={{ width: "auto" }} value={s.processing.checkIntervalDays} onChange={(e) => save({ processing: { checkIntervalDays: Number(e.target.value) } })}>
               {[0, 7, 15, 30, 60, 90].map((d) => <option key={d} value={d}>{d ? `${d} dias` : "Nunca"}</option>)}
             </select></div>
@@ -67,7 +87,7 @@ export default function SettingsPage() {
           <Row title="No assistente" on={s.ai.useInAssistant} set={(v) => save({ ai: { useInAssistant: v } })} disabled={!s.ai.enabled} />
           <Row title="Busca semântica" sub="Requer um provedor com modelo de embeddings (OpenAI, Gemini, Ollama ou compatível)." on={s.ai.semanticSearch} set={(v) => save({ ai: { semanticSearch: v } })} disabled={!s.ai.enabled} />
           <div className="form-grid" style={{ marginTop: 10 }}>
-            <Num label="Máx. de chamadas por dia" value={s.ai.maxCallsPerDay} onSave={(v) => save({ ai: { maxCallsPerDay: v } })} />
+            <Num label="Máx. de chamadas por dia" value={s.ai.maxCallsPerDay} onSave={(v) => save({ ai: { maxCallsPerDay: v } })} hint="0 bloqueia as chamadas de IA" />
             <Num label="Limite mensal estimado (US$)" value={s.ai.maxMonthlyUsd} step={0.5} onSave={(v) => save({ ai: { maxMonthlyUsd: v } })} hint="0 = sem limite por valor" />
             <Num label="Limite mensal de tokens" value={s.ai.maxMonthlyTokens} onSave={(v) => save({ ai: { maxMonthlyTokens: v } })} hint="0 = sem limite por tokens" />
           </div>
@@ -83,6 +103,8 @@ export default function SettingsPage() {
             <div style={{ width: "100%" }}><ExtensionTokens reloadKey={tk} /></div></div>
           <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Assistente externo (análises e imagens)</b><span>Token só para gravar análises e imagens nos seus registros e salvar links. Não exclui nada, não muda configurações e não enxerga outras contas. Para liberar em um token existente, use “Permitir análises” na lista acima.</span></div>
             <AssistantTokenMaker onCreated={() => setTk((x) => x + 1)} /></div>
+          <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>API e automações <span className="seal warn">experimental</span></b><span>Estado real de cada integração e tokens com permissões separadas (ler, salvar, buscar, exportar). Nada que exclua.</span></div>
+            <ConnectPanel onCreated={() => setTk((x) => x + 1)} /></div>
         </Section>
 
         <Section id="dados" title="Importação, exportação e backup"><Backup /></Section>
@@ -90,7 +112,7 @@ export default function SettingsPage() {
         <Section id="privacidade" title="Privacidade">
           <Row title="Documentos enviados são privados por padrão" sub="Conteúdo privado não vai para provedores externos de IA, só para modelos locais (Ollama)." on={s.privacy.privateByDefaultForFiles} set={(v) => save({ privacy: { privateByDefaultForFiles: v } })} />
           <Row title="Permitir enviar conteúdo privado a IA externa" sub="Mantenha desligado, salvo necessidade explícita." on={s.ai.allowPrivateToExternal} set={async (v) => { if (!v || (await confirmDialog("Permitir envio de conteúdo privado a provedores externos?", { detail: "Documentos e notas marcados como privados poderão ser enviados ao provedor configurado.", confirm: "Permitir" }))) save({ ai: { allowPrivateToExternal: v } }); }} />
-          <p className="label">Comandos, scripts e instaladores encontrados nos links nunca são executados. Páginas privadas e bloqueios de acesso não são contornados. <Link href="/privacidade">Termos e Política de Privacidade</Link>.</p>
+          <p className="label">Comandos, scripts e instaladores encontrados nos links nunca são executados. O servidor não contorna login nem bloqueios de acesso (a extensão lê, no seu navegador, as páginas que você abre, inclusive as logadas). <Link href="/privacidade">Termos e Política de Privacidade</Link>.</p>
         </Section>
 
         <Section id="notificacoes" title="Notificações"><Push enabled={!!data?.push.enabled} publicKey={data?.push.publicKey || null} on={s.notifications.pushOnBatchDone} set={(v) => save({ notifications: { pushOnBatchDone: v } })} /></Section>
@@ -104,7 +126,7 @@ export default function SettingsPage() {
 }
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return <section id={id} className="panel"><header><h2>{title}</h2></header>{children}</section>;
+  return <details id={id} data-sec className="panel sec"><summary><h2>{title}</h2><Icon name="chevronDown" className="sec-chev" /></summary>{children}</details>;
 }
 function Row({ title, sub, on, set, disabled }: { title: string; sub?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
   return <div className="setting" style={disabled ? { opacity: 0.5, pointerEvents: "none" } : undefined}><div className="txt"><b>{title}</b>{sub && <span>{sub}</span>}</div><Toggle checked={on} onChange={set} label={title} /></div>;
@@ -188,7 +210,9 @@ function InstallAndShare() {
     <>
       <div className="setting"><div className="txt"><b>Instalar como aplicativo</b><span>{standalone ? "Você já está usando a versão instalada." : "Abre em janela própria, aparece na tela inicial e funciona offline. No iPhone: Compartilhar → Adicionar à Tela de Início."}</span></div>
         {deferred ? <button className="btn primary sm" onClick={() => deferred.prompt()}><Icon name="install" /> Instalar</button> : <span className="seal">{standalone ? "Instalado" : "Pelo navegador"}</span>}</div>
-      <div className="setting"><div className="txt"><b>Compartilhar do celular</b><span>Android (app instalado): use o menu Compartilhar de qualquer app e escolha LinkBase. iPhone: o Safari não oferece esse recurso para web apps — crie no app Atalhos um atalho “Abrir URL” com <code>{origin}/compartilhar?url=</code> + a entrada compartilhada, ou cole o link no botão +.</span></div></div>
+      <div className="setting"><div className="txt"><b>Compartilhar do Android</b><span>Com o LinkBase instalado pela tela inicial, ele já aparece no menu Compartilhar de qualquer app: Instagram, Chrome, YouTube, WhatsApp, Threads. Nada a configurar.</span></div><span className="seal good">Automático</span></div>
+      <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Compartilhar do iPhone</b><span>O Safari não oferece esse recurso a web apps. Um atalho de duas ações põe <b>Salvar no LinkBase</b> na folha de compartilhamento do iOS.</span></div>
+        <Link className="btn sm" href="/atalho"><Icon name="device" /> Montar o atalho</Link></div>
       <div className="setting"><div className="txt"><b>Botão “Salvar no LinkBase” para o navegador</b><span>Arraste para a barra de favoritos do computador.</span></div>
         {/* eslint-disable-next-line react/jsx-no-script-url */}
         <a className="btn sm" href={bookmarklet} onClick={(e) => { e.preventDefault(); toast("Arraste este botão para a barra de favoritos."); }}>Salvar no LinkBase</a></div>
@@ -203,14 +227,19 @@ function Backup() {
     try {
       const data = JSON.parse(await f.text());
       if (mode === "replace" && !(await confirmDialog("Substituir toda a biblioteca por este backup?", { detail: "Os registros atuais serão movidos para a lixeira (exclusão lógica).", danger: true, confirm: "Substituir" }))) return;
-      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number }>("backup/restore", { body: { data, mode } });
-      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
+      const r = await api<{ items: number; skipped: number; collections: number; projects: number; prompts: number; blocked?: number; promptsIgnorados?: number; colecoesIgnoradas?: number; semArquivos?: number }>("backup/restore", { body: { data, mode } });
+      // "já existiam" é só de referências; prompts e coleções com o mesmo nome têm aviso próprio.
+      const pi = r.promptsIgnorados || 0, ci = r.colecoesIgnoradas || 0;
+      const prompts = pi ? ` ${pi === 1 ? "1 prompt com o mesmo nome já existia e foi mantido" : `${pi} prompts com o mesmo nome já existiam e foram mantidos`} como estava, sem importar as versões do backup.` : "";
+      const colecoes = ci ? ` ${ci === 1 ? "1 coleção com o mesmo nome já existia" : `${ci} coleções com o mesmo nome já existiam`}: as referências do backup foram adicionadas a ${ci === 1 ? "ela" : "elas"}.` : "";
+      const sem = r.semArquivos ? ` ${r.semArquivos === 1 ? "1 referência voltou" : `${r.semArquivos} referências voltaram`} sem o arquivo, print ou imagem original: o backup não carrega arquivos.` : "";
+      toast(`Restaurado: ${r.items} referências (${r.skipped} já existiam), ${r.collections} coleções, ${r.projects} projetos, ${r.prompts} prompts.${prompts}${colecoes}${sem}${r.blocked ? ` ${r.blocked} item(ns) ficaram de fora: limite do plano.` : ""}`);
       changed();
     } catch (e) { toast((e as Error).message, { error: true }); }
   };
   return (
     <>
-      <div className="setting"><div className="txt"><b>Exportar biblioteca</b><span>JSON é o backup completo (inclui projetos, coleções, prompts, relações e histórico; não inclui chaves de API nem arquivos).</span></div>
+      <div className="setting"><div className="txt"><b>Exportar biblioteca</b><span>JSON é o backup completo (inclui projetos, coleções, prompts, relações e histórico; não inclui chaves de API, arquivos, prints nem imagens: ao restaurar, essas referências voltam com o texto e as anotações, sem o arquivo original).</span></div>
         <div className="row-gap">{["json", "csv", "html", "md"].map((f) => <a key={f} className="btn sm" href={`/api/export?format=${f}`} download><Icon name="download" /> {f.toUpperCase()}</a>)}</div></div>
       <div className="setting"><div className="txt"><b>Restaurar backup</b><span>Mesclar mantém o que já existe e ignora endereços repetidos.</span></div>
         <div className="row-gap"><Seg label="Modo" value={mode} onChange={setMode} options={[{ value: "merge", label: "Mesclar" }, { value: "replace", label: "Substituir" }]} />
@@ -246,7 +275,7 @@ function Account() {
   return (
     <>
       <div className="setting"><div className="txt"><b>{me?.user.name || "Conta"}</b><span>{me?.user.email}</span></div>
-        <button className="btn sm" onClick={async () => { await api("auth/logout", { method: "POST" }); await idb.clear("items"); await idb.meta.set("since", null); location.href = "/"; }}><Icon name="logout" /> Sair</button></div>
+        <button className="btn sm" onClick={async () => { await api("auth/logout", { method: "POST" }); await limparLocal(); await idb.clear("meta"); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); location.href = "/"; }}><Icon name="logout" /> Sair</button></div>
       <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Alterar senha</b><span>Encerra as outras sessões.</span></div>
         <div className="row-gap"><input className="input" type="password" placeholder="Senha atual" autoComplete="current-password" style={{ width: 160 }} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /><input className="input" type="password" placeholder="Nova senha (10+)" autoComplete="new-password" style={{ width: 170 }} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           <button className="btn sm" disabled={!pw.current || pw.next.length < 10} onClick={async () => { try { await api("auth/password", { body: pw }); toast("Senha alterada."); setPw({ current: "", next: "" }); reload(); } catch (e) { toast((e as Error).message, { error: true }); } }}>Alterar</button></div></div>

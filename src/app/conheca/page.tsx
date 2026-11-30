@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { accessOf, Cta, Ficha, Foot, meta, Top, type SP } from "./shared";
+import { Demo } from "./Demo";
 import "./landing.css";
 
 export const metadata = meta("LinkBase — Meu conhecimento, organizado.", "Guarde links, guias, repositórios e prompts em fichas claras e reencontre quando precisar. No computador, no celular e direto do navegador.", "/conheca");
@@ -23,20 +24,29 @@ const FEATURES: [string, string, string][] = [
 
 const TRUST: [string, string][] = [
   ["Nada é executado", "Comandos, scripts e instaladores encontrados nas páginas são guardados só como texto."],
-  ["Respeito aos sites", "O LinkBase não contorna login, bloqueios ou páginas privadas."],
+  ["Respeito aos sites", "O servidor não contorna login. Já a extensão lê, no seu navegador, a página que você abre e manda salvar, inclusive as que exigem login, e envia o texto (e o print, se marcado) ao seu servidor LinkBase."],
   ["Seus dados saem quando quiser", "Exportação completa em JSON, CSV, HTML e Markdown, em qualquer plano."],
   ["Sem venda de dados", "Nada é vendido nem usado para publicidade. Senhas e campos de formulário nunca são capturados."],
 ];
 
-const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "Extensão, painel lateral e fila offline", "10 capturas completas por mês", "Exportação e backup", "IA com a sua chave"];
-const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "5 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
+const FREE = ["Até 300 itens", "Importação, busca, coleções e projetos", "Extensão, painel lateral e fila offline", "10 capturas completas por mês", "100 MB para arquivos e prints", "Exportação e backup", "IA com a sua chave"];
+const PRO = ["Itens ilimitados", "Capturas completas ilimitadas, com print", "2 GB para arquivos e prints", "Salvar várias abas de uma vez", "Verificação automática de links", "Acesso por API para assistentes"];
+
+const FAQ: [string, string][] = [
+  ["Como funciona a lista de espera e o acesso por convite?", "O acesso está sendo liberado aos poucos para garantir estabilidade e ouvir quem usa no dia a dia. Quando chegar a sua vez, enviamos o convite direto para o e-mail cadastrado — sem spam e sem uso para outros fins."],
+  ["Em quais navegadores e dispositivos o LinkBase funciona?", "Você pode usar no computador pela web, salvar páginas com a extensão para Chrome e Edge, instalar no celular como app (PWA) para salvar pelo menu Compartilhar e até colar mensagens do WhatsApp ou importar favoritos, CSV e PDF."],
+  ["A inteligência artificial tem acesso a tudo o que eu salvo?", "Não. A IA vem desligada por padrão. Se quiser usar resumos ou assistente, você conecta a chave do provedor que preferir (BYOK). Itens marcados como privados nunca saem do LinkBase."],
+  ["O que acontece se eu atingir os 300 itens do plano Grátis ou mudar de plano?", "Nada do que você salvou é apagado. Mudar de plano nunca remove seus itens, anotações ou coleções — o limite vale apenas para adicionar novos registros acima da cota do plano Grátis."],
+  ["Consigo exportar minha biblioteca se quiser sair?", "Sim, a qualquer momento e em qualquer plano (inclusive no Grátis). Você pode exportar tudo em JSON, CSV, HTML e Markdown, sem ficar preso à plataforma."],
+  ["Salvar páginas com comandos, scripts ou acesso restrito é seguro?", "Sim. Comandos, scripts e instaladores são guardados apenas como texto — nada é executado. O LinkBase também não captura senhas ou campos de formulário, e o servidor não tenta contornar login ou bloqueios de sites. A extensão, porém, lê no seu navegador o que você abre, inclusive páginas em que você está logado, e envia o texto ao servidor quando você manda salvar."],
+];
 
 export default async function LandingPage({ searchParams }: { searchParams: SP }) {
   const a = await accessOf(searchParams);
   return (
     <div className="lp">
       <a className="lp-skip" href="#conteudo">Pular para o conteúdo</a>
-      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"]]} />
+      <Top a={a} nav={[["#como-funciona", "Como funciona"], ["#recursos", "Recursos"], ["#privacidade", "Privacidade"], ["#planos", "Planos"], ["#duvidas", "Dúvidas"]]} />
 
       <main id="conteudo">
         <section className="lp-wrap lp-hero">
@@ -56,6 +66,15 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
               <li key={t}><span className="lp-n">{i + 1}</span><Icon name={ic} /><h3>{t}</h3><p>{d}</p></li>
             ))}
           </ol>
+        </section>
+
+        <section className="lp-wrap lp-sec" id="demonstracao">
+          <div className="lp-head">
+            <p className="lp-eyebrow">Por dentro do cofre</p>
+            <h2>Veja como um link vira <em>ficha buscável.</em></h2>
+            <p className="lp-sub">Clique nas etapas abaixo para testar o fluxo sem criar conta.</p>
+          </div>
+          <Demo />
         </section>
 
         <section className="lp-wrap lp-sec" id="recursos">
@@ -86,17 +105,32 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
           <h2>Planos</h2>
           <div className="lp-plans">
             <article className="lp-plan">
-              <header><h3>Grátis</h3><span className="seal good">Disponível</span></header>
+              <div className="lp-plan-h"><h3>Grátis</h3><span className="seal good">Disponível</span></div>
               <p>Para montar e usar a sua biblioteca.</p>
               <ul>{FREE.map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
             </article>
             <article className="lp-plan pro">
-              <header><h3>Pro</h3><span className="seal lime">Em breve</span></header>
+              <div className="lp-plan-h"><h3>Pro</h3><span className="seal lime">Em breve</span></div>
               <p>Para quem faz do LinkBase o cofre de tudo.</p>
               <ul>{PRO.map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
             </article>
           </div>
           <p className="lp-small">Mudar de plano nunca apaga o que você já guardou.</p>
+        </section>
+
+        <section className="lp-wrap lp-sec" id="duvidas">
+          <div className="lp-head">
+            <p className="lp-eyebrow">Dúvidas frequentes</p>
+            <h2>Perguntas comuns</h2>
+          </div>
+          <div className="lp-faq">
+            {FAQ.map(([q, r]) => (
+              <details key={q} name="faq">
+                <summary>{q}<span className="dm-pm" aria-hidden /></summary>
+                <p>{r}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         <section className="lp-wrap lp-final">

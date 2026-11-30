@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import { ApiError } from "./http";
-import { entitlementsOf, planLimit } from "./plans";
+import { UPGRADE_MSG, entitlementsOf, planLimit } from "./plans";
 import { domainOf, fold, normalizeUrl } from "@/lib/text";
 import { CATEGORY_BY_SLUG, CONTENT_TYPES } from "@/lib/taxonomy";
 
@@ -9,7 +9,7 @@ export const LIST_COLS = sql`
   i.categories, i.subcategory, i.tags, i.pricing, i.open_source, i.platforms, i.install, i.requirements,
   (i.details - 'links' - 'readme' - 'import_contexts' - 'capture') as details, (i.details ? 'capture') as captured, i.meta, i.link_status, i.http_status, i.final_url,
   i.analysis_status, i.analysis_source, i.analysis_error, i.completeness, i.personal_status, i.favorite, i.priority,
-  i.notes, i.decision, i.is_private, i.source, i.file_id, i.added_at, i.analyzed_at, i.last_checked_at, i.version,
+  i.notes, i.decision, i.is_private, i.source, i.source_ref, i.file_id, i.added_at, i.analyzed_at, i.last_checked_at, i.version,
   i.created_at, i.updated_at, i.deleted_at`;
 
 export const EDITABLE_CONTENT = ["title", "summary", "what_it_does", "use_cases", "how_to_use", "content_type", "categories", "subcategory", "tags", "pricing", "open_source", "platforms", "install", "requirements"] as const;
@@ -122,7 +122,7 @@ export async function createEntries(userId: string, entries: Entry[], opts: { so
           ${incomplete ? "incompleto" : "completo"}, ${incomplete ? "aguardando_identificacao" : "pendente"}, ${e.url ? "pendente" : "sem_url"},
           ${opts.source}, ${e.source_ref || null}, ${opts.batchId || null}, ${toDate(e.added_at) || new Date()}, ${e.file_id || null},
           ${!!e.is_private}, ${e.content_text || null}, ${e.personal_status || "salvo"}, ${!!e.favorite},
-          ${sql.json((e.type_hint ? { declared_type: e.type_hint } : {}) as never)})
+          ${sql.json({ ...(e.type_hint ? { declared_type: e.type_hint } : {}), ...(opts.source === "api" && e.tags?.length ? { declared_tags: e.tags } : {}) } as never)})
         returning id, seq, url, title`;
       if (norm) existing.set(norm, { id: row.id, seq: row.seq });
       if (e.title && kind === "link") existingTitles.set(tkey(e.title), { id: row.id, seq: row.seq });
@@ -130,7 +130,7 @@ export async function createEntries(userId: string, entries: Entry[], opts: { so
     }
   });
   if (result.blocked!.length && !result.created.length && !result.duplicates.length)
-    throw planLimit("itens", `Limite de ${limit} itens do plano Grátis atingido. Faça upgrade para o Pro para salvar mais.`, limit, limit);
+    throw planLimit("itens", UPGRADE_MSG.itens(limit), limit, limit);
   return result;
 }
 

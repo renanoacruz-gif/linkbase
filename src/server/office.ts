@@ -2,6 +2,7 @@
 // Só o criador entra (primeiro e-mail de OWNER_EMAIL, preso à conta que ativou o segundo fator), sempre por sessão de navegador.
 // Para qualquer outra pessoa, com ou sem login, estas rotas respondem 404, como se não existissem.
 import { sql } from "./db";
+import { clientIp } from "../lib/client-ip";
 import { ApiError, json, readJson, v } from "./http";
 import { isCreatorEmail } from "./office-access";
 import { ensureOfficeMigrated } from "./office-migrate";
@@ -45,7 +46,7 @@ function sessionId(req: Request) {
 // ---------------- Segundo fator e sessão elevada ----------------
 
 const notFound = () => new ApiError(404, "Rota não encontrada.");
-const clientOf = (req: Request) => ({ ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "desconhecido", agente: (req.headers.get("user-agent") || "").slice(0, 120) });
+const clientOf = (req: Request) => ({ ip: clientIp(req.headers, process.env, "desconhecido"), agente: (req.headers.get("user-agent") || "").slice(0, 120) });
 
 // Outra conta tentou alcançar o Office: fica registrado (no máximo 5 registros por hora por conta) e vira alerta para o criador.
 async function denied(ctx: Ctx, motivo: string) {
@@ -62,6 +63,8 @@ async function gate(ctx: Ctx, level: "criador" | "office") {
   // Só sessão de navegador: token da extensão ou qualquer cabeçalho Authorization não entra.
   if (!ctx.user || ctx.req.headers.get("authorization")) throw notFound();
   if (!isCreatorEmail(ctx.user.email)) { await denied(ctx, "conta não é a do criador"); throw notFound(); }
+  // E-mail do criador precisa estar confirmado: a conta de um endereço não confirmado não prova que é dele.
+  if (!(await sql`select 1 from users where id = ${ctx.user.id} and email_verified_at is not null`).length) { await denied(ctx, "e-mail do criador não confirmado"); throw notFound(); }
   if (!["GET", "HEAD"].includes(ctx.req.method)) {
     // Escrita exige o cabeçalho Origin do próprio site (o restante do app aceita a ausência dele).
     const origin = ctx.req.headers.get("origin"), host = ctx.req.headers.get("x-forwarded-host") || ctx.req.headers.get("host");

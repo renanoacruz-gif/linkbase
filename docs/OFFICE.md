@@ -153,7 +153,7 @@ Redação por IA não foi implementada. Se um dia for ligada, exige chave e orç
 
 ## Centros (2ª onda)
 
-Migração `db/office/014_office_centers.sql` (só o schema `office`). Código em `src/server/office-centers.ts`. As três telas ficam no grupo "Centros" do menu lateral; no celular, nos atalhos do fim da Recepção e na sala do departamento. Tudo o que entra aqui é registrado por você: nenhum agente escreve nestes centros.
+Migração `db/office/015_office_centers.sql` (só o schema `office`). Código em `src/server/office-centers.ts`. As três telas ficam no grupo "Centros" do menu lateral; no celular, nos atalhos do fim da Recepção e na sala do departamento. Tudo o que entra aqui é registrado por você: nenhum agente escreve nestes centros.
 
 **Centro Financeiro (`#financeiro`).** Lançamentos de receita e despesa com natureza obrigatória:
 

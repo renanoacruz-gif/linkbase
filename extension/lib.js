@@ -1,14 +1,18 @@
 // Funções compartilhadas por popup, painel lateral, opções e service worker.
 import { CODES } from "./codes.js";
-export const DEFAULT_SERVER = "https://linkbaseapp.netlify.app";
+export const DEFAULT_SERVER = "https://getlinkbase.app";
+const LEGACY_SERVER = "https://linkbaseapp.netlify.app"; // endereco antigo (Netlify): migra quem ja tinha salvo
 const store = chrome.storage.local;
 
 export async function getConfig() {
   const c = await store.get(["token", "server", "email", "blocked", "prefs"]);
+  if (c.server === LEGACY_SERVER) { c.server = DEFAULT_SERVER; store.set({ server: DEFAULT_SERVER }); }
   return { server: c.server || DEFAULT_SERVER, token: c.token || null, email: c.email || null, blocked: c.blocked || [], prefs: { badge: false, ...(c.prefs || {}) } };
 }
 export const setConfig = (patch) => store.set(patch);
-export const disconnect = () => store.remove(["token", "email", "lists"]);
+// Em 401 (token expirado) a fila é mantida para reenvio; na desconexão pedida pelo usuário ela é apagada,
+// porque guarda páginas capturadas e não pode seguir para outra conta.
+export const disconnect = (clearQueue = false) => store.remove(clearQueue ? ["token", "email", "lists", "queue"] : ["token", "email", "lists"]);
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }

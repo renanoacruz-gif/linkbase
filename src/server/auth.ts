@@ -1,7 +1,9 @@
+import { isWeakSecret } from "../lib/app-secret";
 import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash, createCipheriv, createDecipheriv } from "node:crypto";
 import { promisify } from "node:util";
 import { sql } from "./db";
 import { ApiError } from "./http";
+import { SCOPE_LIST, type GrantableScope } from "./connect/scopes";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 export const SESSION_COOKIE = "lb_session";
@@ -36,8 +38,9 @@ export function sessionCookie(token: string, secure: boolean) {
 export const clearCookie = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
 export type User = { id: string; email: string; name: string | null; scopes?: string[] };
-export const TOKEN_SCOPES = ["captura", "analise"] as const;
-export type TokenScope = (typeof TOKEN_SCOPES)[number];
+// Modelo de permissões em connect/scopes.ts (captura e analise são as legadas; as demais são do LinkBase Connect).
+export const TOKEN_SCOPES: readonly GrantableScope[] = SCOPE_LIST;
+export type TokenScope = GrantableScope;
 export const parseScopes = (s: string | null | undefined) => (s || "captura").split(",").map((x) => x.trim()).filter((x): x is TokenScope => (TOKEN_SCOPES as readonly string[]).includes(x));
 
 export async function userFromToken(token: string | undefined): Promise<User | null> {
@@ -83,9 +86,14 @@ export async function rateLimit(key: string, max: number, windowSec: number) {
 }
 
 // Cifra chaves de API em repouso (AES-256-GCM, chave derivada de APP_SECRET).
+let warnedWeakSecret = false;
 function secretKey() {
   const s = process.env.APP_SECRET;
   if (!s || s.length < 16) throw new ApiError(500, "APP_SECRET ausente ou curto demais. Configure-o no ambiente.");
+  if (!warnedWeakSecret && isWeakSecret(s)) {
+    warnedWeakSecret = true; // só avisa: recusar tornaria ilegível o que já foi cifrado com este segredo
+    console.warn("[LinkBase] ATENÇÃO: APP_SECRET fraco (menos de 32 caracteres ou o valor de exemplo). Gere um aleatório de 64 caracteres e troque quando puder recadastrar as chaves de IA e o segundo fator.");
+  }
   return createHash("sha256").update("linkbase:" + s).digest();
 }
 export function encrypt(plain: string) {

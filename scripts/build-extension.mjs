@@ -33,7 +33,7 @@ if (testOrigin) {
   m.host_permissions.push(`${testOrigin}/*`, "<all_urls>");
   m.externally_connectable.matches.push(`${testOrigin}/*`);
   writeFileSync(join(out, "manifest.json"), JSON.stringify(m, null, 2));
-  writeFileSync(join(out, "lib.js"), readFileSync(join(SRC, "lib.js"), "utf8").replace('"https://linkbaseapp.netlify.app"', JSON.stringify(testOrigin)));
+  writeFileSync(join(out, "lib.js"), readFileSync(join(SRC, "lib.js"), "utf8").replace('"https://getlinkbase.app"', JSON.stringify(testOrigin)));
   console.log("extensão de teste", out);
   process.exit(0);
 }

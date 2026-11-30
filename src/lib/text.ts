@@ -86,6 +86,14 @@ export function sentences(s: string, max: number): string {
   return parts.slice(0, max).join(" ").trim();
 }
 
+// Título provisório de uma referência ainda sem título: endereço sem protocolo/www/barra final, curto.
+export function titleOf(item: { title?: unknown; url?: unknown }) {
+  if (item.title) return String(item.title);
+  if (!item.url) return "(sem título)";
+  const s = String(item.url).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+  return s.length > 70 ? s.slice(0, 69) + "…" : s;
+}
+
 export function hostLabel(domain?: string | null) {
   return (domain || "").replace(/^(www|m)\./, "");
 }

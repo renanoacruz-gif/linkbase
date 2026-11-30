@@ -135,7 +135,7 @@ h3 { font: 600 14px/1.3 var(--f-head); margin: 0 0 6px; color: var(--ink-2) }
 .field { display: grid; gap: 6px }
 .field > span { font: 12.5px var(--f-label); color: var(--muted) }
 .field .hint { font-size: 12.5px; color: var(--muted) }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--hair); background: transparent; color: var(--ink-2); font: 12.5px var(--f-label); cursor: pointer; white-space: nowrap; transition: all .15s }
 .chip:hover { border-color: var(--hair-3); color: var(--ink) }
 .chip.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--hl) 45%, transparent); color: var(--ink) }
@@ -244,8 +244,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .hero-search:focus-within { border-color: color-mix(in srgb, var(--hl) 60%, var(--hair)); box-shadow: 0 0 0 4px var(--accent-soft) }
 .hero-search input { flex: 1; border: 0; background: none; outline: none; font: 17px var(--f-ui); height: 100% }
 .hero-search svg { width: 20px; height: 20px; color: var(--muted) }
-.quickadd { display: flex; gap: 8px; margin-top: 10px }
-.quickadd .input { height: 42px }
+.hero-hint { margin-top: 8px; font-size: 13.5px; color: var(--muted); max-width: 62ch }
 .drawer { position: relative; height: 210px; perspective: 900px; transform-style: preserve-3d }
 .drawer .card3 { position: absolute; inset: auto 0 0 0; height: 150px; border-radius: 14px; border: 1px solid #2B302D; background: linear-gradient(180deg, #1B1E1D, #111312); box-shadow: 0 20px 40px rgba(0, 0, 0, .5); padding: 14px 16px; transform-origin: 50% 100%; transition: transform .5s var(--ease); color: #D8E6DF; overflow: hidden }
 .drawer .card3 .callno { color: #8A918E }
@@ -365,6 +364,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
   .hero { grid-template-columns: 1fr; gap: 18px; margin-bottom: 22px }
   .drawer { height: 150px; order: -1 } .drawer .card3 { height: 112px }
   .hero-search { height: 50px }
+  .hero-search .btn.ghost { display: none }
   .grid2, .grid3 { grid-template-columns: 1fr }
   .irow { grid-template-columns: 36px minmax(0, 1fr); padding: 12px 4px; min-height: 64px }
   .irow .meta { grid-column: 2; justify-content: flex-start }
@@ -476,3 +476,47 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .rescue-t span { font-size: 12.5px; color: var(--muted) } .rescue-t .s { font-size: 13.5px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .rescue-a { display: flex; flex-wrap: wrap; gap: 6px }
 .rescue-done { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 14px } .rescue-done svg { width: 16px; height: 16px; color: var(--hl) }
+
+/* Captura por compartilhamento: uma tela só, do alvo compartilhado ao botão de salvar. */
+.content.sh { max-width: 540px }
+.sh .panel { margin-top: 4vh }
+.sh-h { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 18px/1.3 var(--f-head) }
+.sh-h svg { flex: none }
+.sh-alvo { display: grid; gap: 5px; padding: 12px 14px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--hair) }
+.sh-url { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere }
+.sh-origem { font-size: 12.5px }
+.plan-cmp th { font: 12px/1.3 var(--f-label); color: var(--muted); font-weight: 400; text-align: center; padding: 6px 8px; border-bottom: 1px solid var(--hair) }
+.plan-cmp td { padding: 9px 8px; border-bottom: 1px solid var(--hair-2); text-align: center; font-variant-numeric: tabular-nums }
+.plan-cmp td:first-child { text-align: left }
+.plan-cmp th:last-child, .plan-cmp td:last-child { color: var(--hl) }
+
+.g-more > summary { cursor: pointer; margin-top: 28px; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface); font-weight: 600; list-style: none }
+.g-more > summary::-webkit-details-marker { display: none }
+.g-more > summary::before { content: "▸ "; color: var(--muted) }
+.g-more[open] > summary::before { content: "▾ " }
+.g-more > summary:hover { border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)) }
+
+/* Configurações: seções recolhíveis (cabeçalho = summary) */
+.sec > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; margin: -6px 0 0 }
+.sec > summary::-webkit-details-marker { display: none }
+.sec > summary h2 { margin: 0 }
+.sec[open] > summary { margin-bottom: 12px }
+.sec .sec-chev { width: 18px; height: 18px; color: var(--muted); transition: transform .2s } .sec[open] .sec-chev { transform: rotate(180deg) }
+.sec > summary:focus-visible { outline: 2px solid var(--hl, var(--lime)); outline-offset: 4px; border-radius: 8px }
+@media (prefers-reduced-motion: reduce) { .sec .sec-chev { transition: none } }
+/* Menu "mais ações" */
+.amenu { position: relative; margin-left: auto }
+.amenu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; padding: 6px; background: var(--surface-2, var(--surface)); border: 1px solid var(--hair-3, var(--hair)); border-radius: var(--r-m); box-shadow: 0 12px 32px rgba(0,0,0,.45); display: grid }
+.amenu-list button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; background: none; border: 0; border-radius: 8px; color: var(--ink); font: 14px var(--f-body, inherit); text-align: left; cursor: pointer }
+.amenu-list button:hover, .amenu-list button:focus-visible { background: var(--accent-soft) }
+.amenu-list button.danger { color: var(--bad); border-top: 1px solid var(--hair); border-radius: 0 0 8px 8px; margin-top: 4px }
+.amenu-list svg { width: 16px; height: 16px }
+.field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: -6px; gap: 12px }
+.field-row label { font: 12.5px var(--f-label); color: var(--muted) }
+.field-extra { display: inline-flex; gap: 14px; align-items: baseline }
+.linklike { background: none; border: 0; padding: 12px 0; font: 12.5px var(--f-label); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.linklike:hover { color: var(--ink) }
+.linklike.strong { font-size: inherit; font-weight: 600; color: var(--ink) }
+
+/* Tags da Ficha: leitura e toque */
+a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36px }

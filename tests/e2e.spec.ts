@@ -92,6 +92,8 @@ test("cadastro individual pelo botão Adicionar", async () => {
 });
 
 test("cadastro em lote com mensagem do WhatsApp colada (inclui duplicado)", async () => {
+  // O contador da fixture é cumulativo (a fixture pode ser reutilizada entre execuções): a guarda abaixo compara com o valor de antes deste teste.
+  const ghBefore: number = (await (await fetch(`${FX}/gh/_stats`)).json()).hits;
   await page.keyboard.press("n");
   const dlg = page.getByRole("dialog", { name: "Adicionar à biblioteca" });
   const msg = `[19/11/2026 09:00] Renan: olha esses links\n${FX}/tool (de novo) ${FX}/guide\nRepo oficial https://github.com/anthropics/claude-cookbooks\n${FX}/tool-paid, ${FX}/gone ${FX}/private ${FX}/blocked\n${FX}/redirect ${FX}/doc.pdf ${FX}/whatsapp-api https://github.com/x/nao-existe\n${FX}/design-skill ${FX}/curso ${FX}/docs`;
@@ -99,6 +101,16 @@ test("cadastro em lote com mensagem do WhatsApp colada (inclui duplicado)", asyn
   await expect(dlg.getByText("14 link(s) detectado(s)")).toBeVisible();
   await dlg.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(/13 adicionada\(s\) · 1 já existia/)).toBeVisible();
+  // Os links github.com acima são só dados: a leitura vai pela API configurada em GITHUB_API_BASE. Se o servidor do app estiver sem ela,
+  // o teste leria o GitHub ao vivo (falha sem internet, ou resultado diferente da fixture). Antes de esperar a fila, que ficaria
+  // tentando de novo até estourar o tempo, confirma que a fixture local recebeu leituras e, se não, falha com a causa.
+  let novas = 0;
+  for (let i = 0; i < 20 && novas === 0; i++) {
+    await page.request.post("/api/jobs/run", { headers: { origin: "http://127.0.0.1:3000" } });
+    novas = (await (await fetch(`${FX}/gh/_stats`)).json()).hits - ghBefore;
+    if (!novas) await new Promise((r) => setTimeout(r, 1000));
+  }
+  expect(novas, "o servidor do app deve subir com GITHUB_API_BASE=http://127.0.0.1:4010/gh (fixture); sem isso o e2e lê o GitHub ao vivo").toBeGreaterThan(0);
   await waitQueue(page.request, 90000);
 });
 
@@ -235,7 +247,8 @@ test("IA modular: provedor compatível, análise sob demanda, limites e busca se
   await page.screenshot({ path: join(SHOTS, "06-configuracoes-ia.png"), fullPage: true });
   const tool = byUrl(await items(page.request), "/tool")!;
   await page.goto(`/ficha?id=${tool.id}`);
-  await page.getByRole("button", { name: "Analisar com IA" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Analisar com IA" }).click();
   await expect(page.getByText("Análise com IA na fila (respeita seus limites).")).toBeVisible();
   await waitQueue(page.request);
   await page.reload();
@@ -321,6 +334,17 @@ test("persistência após recarregar e exportação/restauração de backup", as
   const r = await (await page.request.post("/api/backup/restore", { data: { data: backup, mode: "merge" }, headers: { origin: "http://127.0.0.1:3000" } })).json();
   expect(r.items).toBe(1);
   expect((await items(page.request)).length).toBe(before);
+  // Restauração pela tela (mesclar): o aviso separa as referências que já existiam dos prompts e coleções com o mesmo nome.
+  expect(backup.prompts.length).toBeGreaterThan(0);
+  expect(backup.collections.length).toBeGreaterThan(0);
+  await page.goto("/configuracoes#dados");
+  await page.locator('input[type="file"][accept=".json"]').setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
+  const np = backup.prompts.length, nc = backup.collections.length;
+  const aviso = page.getByText(/^Restaurado: /);
+  await expect(aviso).toContainText(`0 referências (${backup.items.length} já existiam)`);
+  await expect(aviso).toContainText(np === 1 ? "1 prompt com o mesmo nome já existia e foi mantido como estava, sem importar as versões do backup." : `${np} prompts com o mesmo nome já existiam e foram mantidos como estava, sem importar as versões do backup.`);
+  await expect(aviso).toContainText(nc === 1 ? "1 coleção com o mesmo nome já existia: as referências do backup foram adicionadas a ela." : `${nc} coleções com o mesmo nome já existiam: as referências do backup foram adicionadas a elas.`);
+  expect((await items(page.request)).length).toBe(before);
 });
 
 test("PWA: manifest, service worker, consulta offline e fila sem conexão", async () => {
@@ -339,7 +363,7 @@ test("PWA: manifest, service worker, consulta offline e fila sem conexão", asyn
   await expect(page.locator(".irow").first()).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "09-offline.png") });
   await page.goto("/");
-  await page.getByLabel("Link para salvar").fill(`${FX}/tool-paid?offline=1`);
+  await page.getByLabel("Pesquisar ou colar um link para salvar").fill(`${FX}/tool-paid?offline=1`);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByText(/Sem conexão: salvo no dispositivo/)).toBeVisible();
   await ctx.setOffline(false);
@@ -362,10 +386,45 @@ test("sincronização entre dispositivos: salvo no celular, encontrado no comput
   await expect(page.locator(".irow", { hasText: "Curso de React Native" }).first()).toBeVisible();
   const synced = (await items(page.request)).find((i) => i.url?.includes("via=celular"))!;
   expect(synced.analysis_status).toBe("concluido");
-  // compartilhamento nativo / atalho
+  // compartilhamento nativo / atalho: a tela mostra o alvo e salva no toque
   await p.goto(`/compartilhar?url=${encodeURIComponent(FX + "/docs?via=share")}&title=Docs`);
+  await expect(p.getByText(`${FX}/docs?via=share`)).toBeVisible();
+  await p.getByRole("button", { name: "Salvar referência" }).click();
   await expect(p.getByText(/Salvo como #\d+/)).toBeVisible();
   await phone.close();
+});
+
+test("sair apaga o espelho local: nada de uma conta fica no navegador para a próxima", async ({ browser }) => {
+  // sessão própria: sair aqui não pode derrubar a sessão `storage` usada pelos outros testes
+  const c = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const p = await c.newPage();
+  const login = await p.request.post("/api/auth/login", { data: { email: USER.email, password: USER.password }, headers: { origin: "http://127.0.0.1:3000" } });
+  expect(login.ok()).toBeTruthy();
+  await p.goto("/biblioteca");
+  await expect(p.locator(".irow").first()).toBeVisible();
+  await p.waitForTimeout(2500); // sincronização do IndexedDB
+  const idb = (op: "count" | "seed", store: string) => p.evaluate(([o, s]) => new Promise<number>((res, rej) => {
+    const r = indexedDB.open("linkbase");
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const db = r.result;
+      const t = db.transaction(s, o === "seed" ? "readwrite" : "readonly");
+      const st = t.objectStore(s);
+      const q = o === "seed" ? st.add(s === "outbox" ? { op: "residuo" } : { id: "residuo", key: "residuo" }) : st.count();
+      t.oncomplete = () => { db.close(); res(o === "count" ? (q as IDBRequest<number>).result : 1); };
+      t.onerror = () => rej(t.error);
+    };
+  }), [op, store] as const);
+  const stores = ["items", "collections", "projects", "prompts", "outbox", "meta"];
+  // antes de sair: itens sincronizados e resíduos de cada store (inclusive a fila de envio pendente)
+  for (const s of stores.slice(1)) await idb("seed", s);
+  for (const s of stores) expect(await idb("count", s), `${s} antes de sair`).toBeGreaterThan(0);
+  await p.goto("/configuracoes#conta");
+  await p.getByRole("button", { name: "Sair" }).click();
+  // a página navega depois de sair (início ou login): -1 = contexto trocando, tenta de novo
+  for (const s of stores) await expect.poll(() => idb("count", s).catch(() => -1), { message: `${s} depois de sair`, timeout: 20000 }).toBe(0);
+  expect((await p.request.get("/api/auth/me")).status()).toBe(401);
+  await c.close();
 });
 
 test("validação visual e de navegação nas seis resoluções", async ({ browser }) => {

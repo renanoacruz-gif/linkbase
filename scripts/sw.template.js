@@ -3,7 +3,9 @@ const VERSION = "__VERSION__";
 const SHELL = `lb-shell-${VERSION}`;
 const STATIC = "lb-static-v1";
 const FONTS = "lb-fonts-v1";
-const ROUTES = ["/", "/biblioteca", "/buscar", "/entrada", "/colecoes", "/projetos", "/prompts", "/assistente", "/mapa", "/importar", "/configuracoes", "/ficha", "/compartilhar"];
+const SHARE = "lb-share-v1";
+const SHARE_SLOT = "/__compartilhado";
+const ROUTES = ["/", "/biblioteca", "/buscar", "/entrada", "/colecoes", "/projetos", "/prompts", "/assistente", "/mapa", "/importar", "/configuracoes", "/ficha", "/compartilhar", "/atalho"];
 const ASSETS = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/favicon.svg"];
 
 async function precache() {
@@ -15,7 +17,8 @@ async function precache() {
     ROUTES.map(async (path) => {
       try {
         const res = await fetch(path, { credentials: "same-origin", cache: "no-store" });
-        if (!res.ok || res.redirected) return;
+        // x-lb-public marca a página de apresentação servida em "/" a visitantes: guardá-la quebraria o app de quem está logado.
+        if (!res.ok || res.redirected || res.headers.get("x-lb-public")) return;
         const html = await res.clone().text();
         for (const m of html.matchAll(/\/_next\/static\/[^"'\s)]+/g)) assets.add(m[0].replace(/\\u0026/g, "&"));
         await shell.put(path, res);
@@ -43,10 +46,37 @@ function timeout(ms) {
   return new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms));
 }
 
+// O Web Share Target do Android entrega por POST. O service worker recebe esse POST
+// mesmo com o app fechado, guarda o conteúdo num cache próprio e redireciona com 303
+// para a tela de captura. Assim o endereço compartilhado não passa pela barra de
+// endereços: não entra no histórico, no log do servidor nem no cabeçalho Referer.
+async function guardarCompartilhado(req) {
+  try {
+    const f = await req.formData();
+    const dados = {
+      url: f.get("url") || "",
+      text: f.get("text") || "",
+      title: f.get("title") || "",
+      received_at: new Date().toISOString(),
+    };
+    const c = await caches.open(SHARE);
+    await c.put(SHARE_SLOT, new Response(JSON.stringify(dados), { headers: { "content-type": "application/json" } }));
+    return Response.redirect("/compartilhar?sw=1", 303);
+  } catch {
+    // Sem o conteúdo não há o que pré-preencher: a tela abre no estado vazio e explica.
+    return Response.redirect("/compartilhar?sw=erro", 303);
+  }
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
+  const alvo = new URL(req.url);
+  if (req.method === "POST" && alvo.origin === self.location.origin && alvo.pathname === "/compartilhar") {
+    e.respondWith(guardarCompartilhado(req));
+    return;
+  }
   if (req.method !== "GET") return;
-  const url = new URL(req.url);
+  const url = alvo;
   if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
     e.respondWith(
       caches.open(FONTS).then(async (c) => {

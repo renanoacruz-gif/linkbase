@@ -34,7 +34,7 @@ export default function PromptsPage() {
               </span>
               <span className="meta">
                 {p.tool && <span className="seal">{p.tool}</span>}
-                <span className="callno">v{p.versions}</span>
+                <span className="callno" title="Código desta ficha na sua biblioteca">v{p.versions}</span>
                 <button className="btn sm icon ghost" aria-label="Copiar prompt" onClick={(e) => { e.stopPropagation(); copy(p.body); }}><Icon name="copy" /></button>
               </span>
             </div>

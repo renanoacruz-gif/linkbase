@@ -1,0 +1,33 @@
+import { sql } from "./db";
+import { newToken, sha, emailEnabled } from "./access";
+import { sendInviteEmail } from "./invite-email";
+
+// Lembretes do convite da lista de espera: no máximo 2 por pessoa (dia 3 e dia 6 depois do convite, que vale 7 dias).
+// Só para convite ainda válido e sem conta criada; revogar o convite encerra os lembretes. O token do convite é guardado só em hash,
+// então cada lembrete cria um convite novo para o mesmo e-mail, com a mesma data de expiração (não estende a validade) e sem revogar o anterior.
+// Lote pequeno por execução: o plano grátis do Resend permite 100 e-mails por dia.
+const BATCH = 20;
+
+export async function sendInviteReminders(reqOrigin: string): Promise<number> {
+  if (!emailEnabled()) return 0;
+  const due = await sql`
+    select w.id, w.email, w.reminder_count as n, i.expires_at, i.created_by,
+           case when w.invited_at <= now() - interval '6 days' then 'last' else 'first' end as kind
+    from waitlist w join invites i on i.id = w.invite_id
+    where w.invited_at is not null and i.used_at is null and i.revoked_at is null and i.expires_at > now()
+      and ((w.reminder_count = 0 and w.invited_at <= now() - interval '3 days') or (w.reminder_count = 1 and w.invited_at <= now() - interval '6 days'))
+      and not exists (select 1 from users u where u.email = w.email)
+    order by w.invited_at limit ${BATCH}`;
+  let sent = 0;
+  for (const w of due) {
+    const [claimed] = await sql`update waitlist set reminder_count = reminder_count + 1, reminded_at = now() where id = ${w.id} and reminder_count = ${w.n} returning id`;
+    if (!claimed) continue; // outra execução já cuidou deste pedido
+    const token = newToken();
+    const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${w.created_by}, ${w.expires_at}) returning id`;
+    const days = Math.max(1, Math.ceil((new Date(w.expires_at).getTime() - Date.now()) / 86400000));
+    if (await sendInviteEmail(w.email, token, days, true, reqOrigin, w.kind)) { sent++; continue; }
+    await sql`delete from invites where id = ${inv.id}`; // não saiu: desfaz para tentar de novo na próxima execução
+    await sql`update waitlist set reminder_count = ${w.n}, reminded_at = null where id = ${w.id}`;
+  }
+  return sent;
+}

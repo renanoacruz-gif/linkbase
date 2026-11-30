@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "linkbase",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "preview_urls": false,
+  "vars": { "APP_URL": "https://getlinkbase.app", "ALLOW_SIGNUP": "false", "OWNER_EMAIL": "renanoacruz@gmail.com", "SUPPORT_EMAIL": "suporte@getlinkbase.app", "LB_CONNECT_ENABLED": "rest-api-v1" },
+  "routes": [{ "pattern": "getlinkbase.app", "custom_domain": true }],
+  "containers": [
+    {
+      "class_name": "LinkBase",
+      "image": "../Dockerfile",
+      "image_build_context": "..",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "class_name": "LinkBase", "name": "LINKBASE" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LinkBase"] }],
+  "triggers": { "crons": ["30 11,15,19,23 * * *"] }
+}

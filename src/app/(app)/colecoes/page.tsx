@@ -35,7 +35,7 @@ function List() {
                 <Link key={c.id} href={`/colecoes?id=${c.id}`} className="irow">
                   <span className="fav"><Icon name="collection" size={17} /></span>
                   <span style={{ minWidth: 0 }}><span className="t" style={{ display: "block" }}>{c.name}</span><span className="s" style={{ display: "block" }}>{c.description || "Sem descrição"}</span></span>
-                  <span className="meta"><span className="callno">{c.items} ref.</span></span>
+                  <span className="meta"><span className="callno" title="Código desta ficha na sua biblioteca">{c.items} ref.</span></span>
                 </Link>
               ))}
             </div>

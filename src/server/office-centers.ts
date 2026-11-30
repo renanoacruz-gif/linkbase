@@ -104,7 +104,7 @@ export function registerCenters(on: On) {
     await sql.begin(async (tx: Q) => {
       const [e] = await tx`update office.ledger set voided_at = now(), void_reason = ${reason} where id = ${v.uuid(ctx.params.id)} and voided_at is null returning id`;
       if (!e) throw new ApiError(404, "Lançamento não encontrado ou já anulado.");
-      await auditTx(tx, { actor: ctx.user.id, action: "financeiro.anular", target: "financeiro", evidence: `lancamento ${e.id}`, detail: { observacao: reason } });
+      await auditTx(tx, { actor: ctx.user.id, action: "financeiro.anular", target: "financeiro", evidence: `lancamento ${e.id}` });
     });
     await runTool("financeiro", "office.financeiro", "manual");
     return json({ ok: true });

@@ -1,0 +1,17 @@
+{
+  "name": "linkbase-cloudflare",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "wrangler": "latest"
+  }
+}

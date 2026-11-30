@@ -52,7 +52,12 @@ test.beforeAll(async () => {
   const st = await (await admin.get("/api/auth/status")).json();
   const r = st.hasUsers ? await admin.post("/api/auth/login", { data: ADMIN }) : await admin.post("/api/auth/register", { data: ADMIN });
   expect(r.ok(), await r.text()).toBeTruthy();
-  const inv = await (await admin.post("/api/admin/invites", { data: { days: 1 } })).json();
+  // E-mail de administrador só entra com convite emitido para ele: sem convite ou com convite sem e-mail, ninguém registra o endereço alheio
+  const aberto = await (await admin.post("/api/admin/invites", { data: { days: 1 } })).json();
+  expect((await guest.post("/api/auth/register", { data: GUEST })).status()).toBe(403);
+  const semEmail = await guest.post("/api/auth/register", { data: { ...GUEST, invite: aberto.token } });
+  expect(semEmail.status(), await semEmail.text()).toBe(403);
+  const inv = await (await admin.post("/api/admin/invites", { data: { days: 1, email: GUEST.email } })).json();
   const g = await guest.post("/api/auth/register", { data: { ...GUEST, invite: inv.token } });
   expect(g.status(), await g.text()).toBe(201);
 });
@@ -369,11 +374,12 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   // coleta geral: fontes conectadas geram métricas; GitHub não conectado não gera execução nem número
   const res = (await (await admin.post("/api/office/collect", { data: {} })).json()).results as { department_id: string; tool_id: string; status: string; metrics: number }[];
-  expect(res).toHaveLength(15);
+  expect(res).toHaveLength(16);
   expect(res.filter((r) => r.status === "erro")).toEqual([]);
   expect(res.filter((r) => r.status === "nao_conectado").map((r) => r.tool_id)).toEqual(["github.repositorio"]);
   expect(res.find((r) => r.tool_id === "sistema.agendador")).toMatchObject({ status: "ok", metrics: 0 }); // agendador nunca rodou: sem métrica, não zero
   for (const t of ["office.financeiro", "office.roadmap", "office.atestado"]) expect(res.find((r) => r.tool_id === t), t).toMatchObject({ status: "ok", metrics: 0 }); // sem lançamento, item ou atestado: sem número
+  expect(res.find((r) => r.tool_id === "banco.origem")).toMatchObject({ department_id: "produto", status: "ok", metrics: 1 }); // sem itens ainda: só o total, que é zero de verdade
 
   const get = async (dept: string) => {
     const d = await (await admin.get(`/api/office/departments/${dept}`)).json();
@@ -396,8 +402,8 @@ test("7. agentes: começam sem dados; coleta só de leitura com origem e períod
 
   eng = (await get("engenharia")).d;
   const em = (await get("engenharia")).m;
-  expect(em.migracoes.value).toBe(14);
-  expect(em.migracao_ultima.text_value).toBe("014_office_centers.sql");
+  expect(em.migracoes.value).toBe(20);
+  expect(em.migracao_ultima.text_value).toBe("018_pro_aviso.sql");
   expect(em.versao.text_value).toMatch(/^[0-9a-f]{40}$/);
   expect(Object.keys(em).some((k) => k.startsWith("gh_"))).toBe(false);
   expect(eng.runs.map((r: { tool_id: string }) => r.tool_id).sort()).toEqual(["banco.migracoes", "build.versao", "office.roadmap"]); // GitHub não conectado: sem execução
@@ -445,16 +451,16 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
   const evaluate = async () => (await (await admin.post("/api/office/findings/evaluate")).json()) as { open: number; opened: number; resolved: number };
   const count = async (q: ReturnType<typeof sql>) => (await sql`select count(*)::int as n from ${q}`)[0].n as number;
   try {
-    // a) o agendador do teste 7 abriu um ciclo: 14 coletas, 1 fonte não conectada
+    // a) o agendador do teste 7 abriu um ciclo: 15 coletas, 1 fonte não conectada
     let cs = await cycles();
     expect(cs.filter((c) => c.trigger === "agendado")).toHaveLength(1);
-    expect(cs[0]).toMatchObject({ trigger: "agendado", status: "completo", ok: 14, sem_fonte: 1, erro: 0, negado: 0, pendentes: 0 });
-    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(14);
+    expect(cs[0]).toMatchObject({ trigger: "agendado", status: "completo", ok: 15, sem_fonte: 1, erro: 0, negado: 0, pendentes: 0 });
+    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(15);
     // três disparos simultâneos na mesma janela: continua um ciclo, nenhuma coleta repetida
     expect((await Promise.all([cron(), cron(), cron()])).map((r) => r.status())).toEqual([200, 200, 200]);
     cs = await cycles();
     expect(cs.filter((c) => c.trigger === "agendado")).toHaveLength(1);
-    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(14);
+    expect(await count(sql`office.runs where trigger = 'agendado'`)).toBe(15);
     expect(Number((await sql`select beats from office.heartbeats where name = 'cron'`)[0].beats)).toBe(4);
 
     // b) ciclo manual: dois pedidos simultâneos abrem um só e cada etapa roda uma vez
@@ -464,8 +470,8 @@ test("8. orquestração: ciclo único por janela, sem coleta repetida, etapa int
     const id = (await m1.json()).cycle.id as string;
     expect((await m2.json()).cycle.id).toBe(id);
     expect([m1.status(), m2.status()].sort()).toEqual([200, 201]);
-    expect((await cycle(id)).cycle).toMatchObject({ status: "completo", ok: 14, sem_fonte: 1, pendentes: 0 });
-    expect((await count(sql`office.runs where trigger = 'manual'`)) - before).toBe(14);
+    expect((await cycle(id)).cycle).toMatchObject({ status: "completo", ok: 15, sem_fonte: 1, pendentes: 0 });
+    expect((await count(sql`office.runs where trigger = 'manual'`)) - before).toBe(15);
 
     // c) etapa interrompida (trava vencida) é retomada; trava ainda válida não é tomada
     const stepId = (await cycle(id)).steps.find((x) => x.tool_id === "banco.saude")!.id;
@@ -768,7 +774,7 @@ test("10. inteligência: doze perguntas respondidas só com registros, lacunas d
     expect(answers.gastos.unavailable.some((u) => /faturas/.test(u.what))).toBe(true);
     expect(fact(answers.gastos, /Créditos de deploy/)?.kind).toBe("estimativa");
     expect(answers.ultima_alteracao.unavailable.some((u) => /último commit/.test(u.what) && u.kind === "nao_conectado")).toBe(true);
-    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("014_office_centers.sql");
+    expect(fact(answers.ultima_alteracao, "Última migração")?.text).toBe("018_pro_aviso.sql");
     expect(answers.impedimentos.summary).toContain("não infere causas");
     expect(answers.tres_dias.links.some((l) => l.href.startsWith("#reuniao-"))).toBe(true);
     expect(answers.entregas.lists.some((l) => l.title.startsWith("Sem entrega registrada"))).toBe(true);
@@ -877,7 +883,8 @@ test("11. centros: lançamentos com natureza e evidência, roadmap com conclusã
     // o registro de atividades guarda o fato, sem descrição nem valor
     const log = ((await (await admin.get("/api/office/audit?limit=60")).json()).rows as { action: string; detail: Record<string, unknown> }[]).filter((r) => r.action.startsWith("financeiro."));
     expect(log.map((r) => r.action).sort()).toEqual(["financeiro.anular", "financeiro.lancar", "financeiro.lancar", "financeiro.lancar", "financeiro.lancar"]);
-    expect(JSON.stringify(log)).not.toMatch(/1234|Plano do banco|Consultoria/);
+    expect(log.find((r) => r.action === "financeiro.anular")).toMatchObject({ evidence: `lancamento ${rec.id}`, detail: {} });
+    expect(JSON.stringify(log)).not.toMatch(/1234|Plano do banco|Consultoria|lançado em duplicidade/);
     // a inteligência passa a usar os lançamentos
     const gastos = (await (await admin.post("/api/office/intel/ask", { data: { q: "gastos" } })).json()).answer;
     expect(gastos.facts.find((x: { label: string }) => x.label === "Despesa real lançada").value).toBe(1234.56);
@@ -993,7 +1000,7 @@ test("12. interface: portaria, salas, tarefa, inteligência, centros e largura e
   await expect(page.locator(".of-ind", { hasText: "Repositório" }).getByText("Não conectado")).toBeVisible();
   await page.getByRole("button", { name: "Coletar agora" }).click();
   await expect(page.locator(".of-metric", { hasText: "Commit em execução" })).toBeVisible();
-  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("14");
+  await expect(page.locator(".of-metric", { hasText: "Migrações aplicadas" }).locator("b")).toHaveText("20");
   await expect(page.locator(".of-ind", { hasText: "Testes automatizados" }).getByText("Sem dados")).toBeVisible();
   await expect(page.locator(".of-ind", { hasText: "Commits" }).getByText("Sem dados")).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "office-03-sala.png"), fullPage: true });
@@ -1019,7 +1026,7 @@ test("12. interface: portaria, salas, tarefa, inteligência, centros e largura e
   await page.getByRole("button", { name: "Ciclos" }).click();
   await expect(page.getByRole("button", { name: "Executar ciclo agora" })).toBeVisible();
   await page.locator(".of-task", { hasText: "Manual" }).first().click();
-  await expect(page.locator(".of-steps .of-ind")).toHaveCount(15);
+  await expect(page.locator(".of-steps .of-ind")).toHaveCount(16);
   await page.screenshot({ path: join(SHOTS, "office-07-ciclos.png"), fullPage: true });
   // Sala de Reuniões: abrir a reunião, ver os 11 blocos e o relatório de um departamento no formato padrão
   await page.locator('.side a[href="#reunioes"]').click();
@@ -1131,4 +1138,21 @@ test("12. interface: portaria, salas, tarefa, inteligência, centros e largura e
   await page.getByRole("button", { name: "Bloquear" }).click();
   await expect(page.getByRole("heading", { name: "Confirme que é você" })).toBeVisible();
   await ctx.close();
+});
+
+test("12. o criador precisa ter o e-mail confirmado: sem isso o Office responde 404 como se não existisse", async () => {
+  test.skip(!process.env.DATABASE_URL, "exige DATABASE_URL");
+  const sql = postgres(process.env.DATABASE_URL as string, { max: 1, onnotice: () => {} });
+  try {
+    expect((await admin.get("/api/office/status")).status()).toBe(200);
+    await sql`update users set email_verified_at = null where email = ${ADMIN.email}`;
+    const r = await admin.get("/api/office/status");
+    expect(r.status()).toBe(404);
+    expect(await r.text()).toBe(await (await anon.get("/api/office/rota-que-nao-existe")).text());
+    await sql`update users set email_verified_at = now() where email = ${ADMIN.email}`;
+    expect((await admin.get("/api/office/status")).status()).toBe(200);
+  } finally {
+    await sql`update users set email_verified_at = coalesce(email_verified_at, now()) where email = ${ADMIN.email}`;
+    await sql.end();
+  }
 });

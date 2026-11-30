@@ -27,19 +27,66 @@ export class HttpError extends Error {
 }
 export class OfflineError extends Error {}
 
+// Estado da conexão com o servidor: "slow" = pedido demorando (servidor acordando); "unreachable" = há internet, mas o servidor não responde (ex.: rede bloqueando o site).
+export type Conn = "ok" | "slow" | "unreachable";
+let conn: Conn = "ok";
+let pending = 0;
+const connSubs = new Set<() => void>();
+const setConn = (c: Conn) => {
+  if (c === conn) return;
+  conn = c;
+  connSubs.forEach((f) => f());
+};
+export const useConn = () =>
+  useSyncExternalStore(
+    (cb) => {
+      connSubs.add(cb);
+      return () => {
+        connSubs.delete(cb);
+      };
+    },
+    () => conn,
+    () => "ok" as Conn,
+  );
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function api<T = Record<string, unknown>>(path: string, opts: { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal } = {}): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/${path}`, {
-      method: opts.method || (opts.body || opts.form ? "POST" : "GET"),
+  const method = opts.method || (opts.body || opts.form ? "POST" : "GET");
+  const retry = method === "GET"; // só leitura repete sozinha; escrita nunca (evita duplicar)
+  const send = () =>
+    fetch(`/api/${path}`, {
+      method,
       headers: opts.form ? undefined : opts.body !== undefined ? { "content-type": "application/json" } : undefined,
       body: opts.form || (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: opts.signal,
       credentials: "same-origin",
     });
+  let res: Response;
+  pending++;
+  const slow = setTimeout(() => {
+    if (conn === "ok") setConn("slow");
+  }, 4000);
+  try {
+    try {
+      res = await send();
+    } catch (e) {
+      if ((e as Error).name === "AbortError" || !retry || (typeof navigator !== "undefined" && !navigator.onLine)) throw e;
+      await wait(1500);
+      res = await send();
+    }
+    if (retry && [502, 503, 504].includes(res.status)) {
+      await wait(2000);
+      res = await send();
+    }
+    setConn("ok");
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
+    setConn(typeof navigator !== "undefined" && !navigator.onLine ? "ok" : "unreachable");
     throw new OfflineError("Sem conexão com o servidor.");
+  } finally {
+    clearTimeout(slow);
+    pending--;
+    if (conn === "slow" && pending === 0) setConn("ok");
   }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (res.status === 401 && !path.startsWith("auth/")) {

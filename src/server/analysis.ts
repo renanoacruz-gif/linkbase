@@ -201,7 +201,19 @@ export async function applyAnalysis(userId: string, id: string, a: AnalysisInput
 
   const core = (o: Rec) => JSON.stringify([o.what_it_is, o.limitations, o.sources, o.declared_status, o.images_expected, o.fields, o.status, o.missing, o.reasons]);
   const sub = recordSubmitted(details, submitted);
-  const changed = Object.keys(set).length > 0 || core(asst) !== core(prev) || sub.added || item.analysis_status !== statusColumn(st.status) || item.analysis_source !== "assistente";
+  // Nada aplicado e sem estado prévio do assistente (ex.: todos os campos pulados por edição manual):
+  // não cria estado de análise nem altera indicadores.
+  const contributed = applied.length > 0 || sub.added
+    || (["what_it_is", "limitations", "sources", "status", "images_expected"] as const).some(k => (a as Rec)[k] !== undefined);
+  if (!details.assistant && !contributed) {
+    return {
+      item: { id, seq: item.seq as number, url: item.url as string | null },
+      state: null,
+      applied_fields: applied, unchanged_fields: unchanged, skipped_fields: skipped,
+      changed: false,
+    };
+  }
+  const changed =Object.keys(set).length > 0 || core(asst) !== core(prev) || sub.added || item.analysis_status !== statusColumn(st.status) || item.analysis_source !== "assistente";
 
   if (changed) {
     if (Object.keys(set).length) await snapshot(id, userId, "assistente");

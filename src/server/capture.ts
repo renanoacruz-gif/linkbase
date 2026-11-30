@@ -117,7 +117,10 @@ export async function capture(userId: string, b: Rec) {
   const prevShots = (Array.isArray(prev?.screenshots) ? prev!.screenshots : []) as { file_id: string }[];
   const shots = shot ? [shot, ...prevShots].slice(0, 3) : prevShots;
   const dropped = prevShots.filter((s) => !shots.includes(s)).map((s) => s.file_id);
-  if (dropped.length) await sql`delete from files where user_id = ${userId} and id = any(${dropped})`;
+  // Mesma regra da purga da Lixeira: print que algum snapshot do histórico ainda cita (ex.: o da mesclagem) não é apagado.
+  if (dropped.length)
+    await sql`delete from files f where f.user_id = ${userId} and f.id = any(${dropped})
+              and not exists (select 1 from item_history h where h.user_id = f.user_id and h.snapshot::text like '%' || f.id::text || '%')`;
   const prevSel = (Array.isArray(prev?.highlights) ? prev!.highlights : []) as { text: string; at: string }[];
   const highlights = selection && !prevSel.some((h) => h.text === selection) ? [{ text: selection, at: new Date().toISOString() }, ...prevSel].slice(0, 20) : prevSel;
 
