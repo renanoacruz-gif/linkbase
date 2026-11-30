@@ -1,6 +1,6 @@
 # Servidor MCP do LinkBase — Especificação
 
-**Estado: planejada. Não existe código e nada é exposto.** Este documento define o contrato para quando houver aprovação. O MCP é uma fachada fina sobre a API v1: **toda autorização é decidida pelo backend pelo escopo do token**, nunca por metadados do MCP.
+**Estado: fase 1 (stdio, somente leitura: `search_links`, `list_links`, `get_link`, `list_categories`, `list_tags`) implementada em `mcp/` e descrita em `MCP_SETUP.md`; escrita, exportação e HTTP remoto seguem planejados e nada é exposto.** Este documento define o contrato para quando houver aprovação. O MCP é uma fachada fina sobre a API v1: **toda autorização é decidida pelo backend pelo escopo do token**, nunca por metadados do MCP.
 
 ## 1. Princípios
 
