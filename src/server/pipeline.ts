@@ -323,6 +323,9 @@ export async function analyzeItem(userId: string, itemId: string, captured?: Cap
   const edited = new Set<string>([...(item.details?.user_edited || []), ...(item.details?.assistant?.fields || [])]);
   for (const k of edited) delete out[k];
   if (item.title) delete out.title; // título existente (importado ou editado) é preservado
+  // Tags enviadas pela API de integração (details.declared_tags) permanecem junto das geradas pela análise.
+  const declared = item.details?.declared_tags as string[] | undefined;
+  if (declared?.length && Array.isArray(out.tags)) out.tags = [...new Set([...declared, ...(out.tags as string[])])].slice(0, 20);
 
   const hash = captured || stored ? null : createHash("sha256").update(text || "").digest("hex").slice(0, 32);
   const partial = !text.trim() || (!captured && !stored && ["privado", "bloqueado", "removido", "invalido", "indisponivel_temporario"].includes(linkStatus));

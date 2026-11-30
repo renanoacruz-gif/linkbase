@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql, ensureMigrated } from "./db";
 import { appBaseUrl } from "../lib/app-url";
 import { normalizeWhatsapp } from "../lib/phone";
@@ -27,6 +28,8 @@ import { buildExport, restoreBackup } from "./backup";
 import { listTrash, purgeTrash } from "./trash";
 import { PLANS, UPGRADE_MSG, assertFeature, catalog, assertStorage, entitlementsOf, richLeft, richUsed, startTrial, usageOf, type Plan } from "./plans";
 import { registerOffice } from "./office";
+import { registerConnect, hasScope, needsPaidApi, errorBody } from "./connect";
+import { isEnabled, REST_V1_ID } from "./connect/registry";
 import { isCreatorEmail } from "./office-access";
 import { officeCron } from "./office-engine";
 import { fold, normalizeUrl } from "@/lib/text";
@@ -1308,10 +1311,15 @@ routes.push({ ...routes[routes.length - 1], method: "GET" });
 
 const tokenView = (t: Record<string, unknown>) => ({ id: t.id, name: t.name, scopes: parseScopes(t.scope as string), created_at: t.created_at, last_used_at: t.last_used_at ?? null });
 const ANALISE_MSG = UPGRADE_MSG.api_token;
+const API_MSG = "As permissões de API (leitura, busca, escrita e exportação) são do plano Pro. Tokens de captura continuam livres no Grátis.";
+const paidMsg = (scopes: readonly string[]) => (scopes.includes("analise") ? ANALISE_MSG : API_MSG);
 const scopesFrom = (x: unknown): TokenScope[] => {
   if (x === undefined) return ["captura"];
   if (!Array.isArray(x) || !x.length || x.some((k) => !(TOKEN_SCOPES as readonly string[]).includes(k as string))) throw new ApiError(400, `scopes: lista com ${TOKEN_SCOPES.join(" e/ou ")}.`);
-  return [...new Set(x as TokenScope[])];
+  const list = [...new Set(x as TokenScope[])];
+  // Com a API v1 desligada no servidor, só as permissões que já existiam podem ser concedidas.
+  if (list.some((k) => k !== "captura" && k !== "analise") && !isEnabled(REST_V1_ID)) throw new ApiError(400, "A API v1 está desativada neste servidor.");
+  return list;
 };
 on("GET", "ext/tokens", async (ctx) =>
   json({ tokens: (await sql`select id, name, scope, created_at, last_used_at from api_tokens where user_id = ${ctx.user.id} and revoked_at is null order by created_at desc`).map(tokenView) }));
@@ -1319,7 +1327,7 @@ on("POST", "ext/tokens", async (ctx) => {
   await rateLimit("exttoken:" + ctx.user.id, 10, 3600);
   const b = await readJson(ctx.req);
   const scopes = scopesFrom(b.scopes);
-  if (scopes.includes("analise")) await assertFeature(ctx.user.id, "api_token", ANALISE_MSG);
+  if (needsPaidApi(scopes)) await assertFeature(ctx.user.id, "api_token", paidMsg(scopes));
   const t = await createApiToken(ctx.user.id, v.str(b.name, 120) || "Navegador", scopes);
   return json(t, 201);
 });
@@ -1327,7 +1335,7 @@ on("POST", "ext/tokens", async (ctx) => {
 on("PATCH", "ext/tokens/:id", async (ctx) => {
   const b = await readJson(ctx.req);
   const scopes = scopesFrom(b.scopes);
-  if (scopes.includes("analise")) await assertFeature(ctx.user.id, "api_token", ANALISE_MSG);
+  if (needsPaidApi(scopes)) await assertFeature(ctx.user.id, "api_token", paidMsg(scopes));
   const [t] = await sql`update api_tokens set scope = ${scopes.join(",")} where id = ${v.uuid(ctx.params.id)} and user_id = ${ctx.user.id} and revoked_at is null returning id, name, scope, created_at, last_used_at`;
   if (!t) throw new ApiError(404, "Token não encontrado.");
   return json({ token: tokenView(t) });
@@ -1467,6 +1475,10 @@ on("DELETE", "items/:id/images/:imageId", async (ctx) => {
 
 registerOffice(on);
 
+// ---------------- LinkBase Connect (API v1; desligada por padrão, ver LB_CONNECT_ENABLED) ----------------
+
+registerConnect(on);
+
 // ---------------- Dispatcher ----------------
 
 function cookie(req: Request, name: string) {
@@ -1482,6 +1494,23 @@ function isSecure(ctx: Ctx) {
 
 export async function dispatch(req: Request, path: string[], defer: (fn: () => Promise<unknown>) => void): Promise<Response> {
   let expired = false; // sessão por cookie ausente ou vencida (não confundir com outros 401, como senha incorreta)
+  // LinkBase Connect (/api/v1): corpo de erro padronizado, x-request-id e uma linha de log por chamada (sem token, sem conteúdo).
+  const isV1 = path[0] === "v1";
+  const rid = isV1 ? randomUUID() : "";
+  const t0 = Date.now();
+  let matched = "";
+  let who = "";
+  const finish = (res: Response) => {
+    if (!isV1) return res;
+    try {
+      res.headers.set("x-request-id", rid);
+      res.headers.set("x-linkbase-api-version", "1");
+    } catch {
+      /* resposta com cabeçalhos imutáveis: segue sem eles */
+    }
+    console.log(JSON.stringify({ at: "connect", rid, method: req.method, route: matched || "(sem rota)", status: res.status, ms: Date.now() - t0, user: who || null, auth: /^Bearer /i.test(req.headers.get("authorization") || "") ? "token" : "sessao" }));
+    return res;
+  };
   try {
     await ensureMigrated();
     const url = new URL(req.url);
@@ -1498,22 +1527,25 @@ export async function dispatch(req: Request, path: string[], defer: (fn: () => P
       if (r.method !== req.method || r.parts.length !== path.length) continue;
       const params: Record<string, string> = {};
       if (!r.parts.every((p, i) => (p.startsWith(":") ? ((params[p.slice(1)] = decodeURIComponent(path[i])), true) : p === path[i]))) continue;
+      matched = r.parts.join("/");
       if (bearer && !r.token && !r.public) throw new ApiError(403, "Este token só pode salvar e consultar páginas.");
       const user = bearer ? await userFromApiToken(bearer) : await userFromToken(cookie(req, SESSION_COOKIE));
       if (!r.public && !user) expired = !bearer;
       if (!r.public && !user) throw new ApiError(401, bearer ? "Extensão desconectada. Conecte de novo em Configurações." : "Sessão expirada. Entre novamente.");
+      if (user) who = sha(user.id).slice(0, 8);
       const need = r.scope || "captura";
-      if (bearer && user && need !== "any" && !user.scopes?.includes(need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
-      if (bearer && user && need === "analise") await assertFeature(user.id, "api_token", ANALISE_MSG);
-      return await r.handler({ req, url, params, user: user as User, defer });
+      if (bearer && user && need !== "any" && !hasScope(user.scopes, need)) throw new ApiError(403, `Este token não tem a permissão "${need}". Libere em Configurações → Integrações.`, { required_scope: need, scopes: user.scopes });
+      // Qualquer permissão de API (todas menos a captura) segue o plano atual do dono, a cada chamada.
+      if (bearer && user && need !== "any" && need !== "captura") await assertFeature(user.id, "api_token", need === "analise" ? ANALISE_MSG : API_MSG);
+      return finish(await r.handler({ req, url, params, user: user as User, defer }));
     }
     throw new ApiError(404, "Rota não encontrada.");
   } catch (e) {
+    const fail = (status: number, message: string, data?: unknown, headers?: Record<string, string>) => json(isV1 ? errorBody(status, message, data, rid) : { error: message, data }, status, headers);
     // Sessão vencida: apaga o cookie, para o visitante voltar a ver a página de apresentação.
-    if (e instanceof ApiError && expired && cookie(req, SESSION_COOKIE)) return json({ error: e.message, data: e.data }, 401, { "set-cookie": clearCookie });
-    if (e instanceof ApiError) return json({ error: e.message, data: e.data }, e.status);
-    console.error("[api]", e);
-    return json({ error: "Erro interno. Tente novamente." }, 500);
+    if (e instanceof ApiError && expired && cookie(req, SESSION_COOKIE)) return finish(fail(401, e.message, e.data, { "set-cookie": clearCookie }));
+    if (e instanceof ApiError) return finish(fail(e.status, e.message, e.data));
+    console.error("[api]", isV1 ? rid : "", e);
+    return finish(fail(500, "Erro interno. Tente novamente."));
   }
 }
-
