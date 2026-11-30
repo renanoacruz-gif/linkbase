@@ -21,7 +21,7 @@ type Home = {
 
 export default function HomePage() {
   const router = useRouter();
-  const { data, loading, fromCache } = useApi<Home>("home", {
+  const { data, loading } = useApi<Home>("home", {
     offline: async () => {
       const all = (await localSearch("", 400)) as Item[];
       return { counts: { total: all.length, processing: 0, incomplete: 0, favorites: 0, week: 0 }, recent: all.slice(0, 8), favorites: all.filter((i) => i.favorite).slice(0, 6), unanalyzed: [], categories: [], projects: ((await idb.all("projects")) as Home["projects"]).slice(0, 6), suggestions: [] };
@@ -62,7 +62,6 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {fromCache && <div className="notice warn" style={{ marginBottom: 18 }}><Icon name="wifiOff" />Mostrando dados salvos neste dispositivo.</div>}
       {loading && !data ? <SkeletonList /> : total === 0 ? (
         <section className="panel" style={{ maxWidth: 760 }}>
           <Empty title="Sua biblioteca está vazia." action={

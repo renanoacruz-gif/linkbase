@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon, Logo, TYPE_ICON } from "./icons";
 import { Dialog } from "./ui";
-import { api, bus, changed, toast, useApi, useJobs, useOnline, localSearch, OfflineError } from "@/client/api";
+import { api, bus, changed, toast, useApi, useJobs, useOnline, useConn, localSearch, OfflineError } from "@/client/api";
 import { saveText, startSync, outboxCount, flushOutbox } from "@/client/sync";
 import { extractUrls } from "@/lib/text";
 
@@ -40,6 +40,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const online = useOnline();
+  const conn = useConn();
   const { data: plan } = useApi<{ expires_at: string | null; entitlements: { max_items: number | null; trial?: boolean }; usage: { items: number } }>("plan");
   const jobs = useJobs();
   const { data: counts } = useApi<{ inbox: number; total: number }>("counts", { scope: "items" });
@@ -176,6 +177,13 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <div className="main">
         {!online && <div className="offline-bar" role="status">Sem conexão — consultando o que já foi sincronizado. {outbox ? `${outbox} alteração(ões) aguardando envio.` : ""}</div>}
+        {online && conn === "slow" && <div className="offline-bar" role="status"><span className="spinner" style={{ width: 12, height: 12 }} /> Acordando o servidor. Pode levar até 30 segundos…</div>}
+        {online && conn === "unreachable" && (
+          <div className="offline-bar" role="alert">
+            Não consegui falar com o servidor. Mostrando o que está salvo neste dispositivo. Se você está em rede de empresa, escola ou VPN, ela pode estar bloqueando este site.{" "}
+            <button className="btn sm ghost" onClick={() => changed()}>Tentar de novo</button>
+          </div>
+        )}
         {online && plan && plan.entitlements.max_items != null && plan.usage.items >= plan.entitlements.max_items * 0.8 && (
           <div className="offline-bar" role="status">
             {plan.usage.items >= plan.entitlements.max_items ? `Você chegou a ${plan.entitlements.max_items} itens do Grátis. Seus itens continuam seus; para salvar novos, o Pro remove o limite.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis. O Pro remove esse limite.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver Grátis × Pro</Link>
