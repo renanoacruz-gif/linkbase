@@ -17,3 +17,13 @@ for (const path of ["/conheca", "/privacidade"]) {
     expect(html).toMatch(/envia o texto[^.]*print/);
   });
 }
+
+test("/privacidade: cita a hospedagem atual e os dois lembretes do convite, sem marketing", async ({ request }) => {
+  const r = await request.get(`${APP}/privacidade`);
+  expect(r.status()).toBe(200);
+  const html = (await r.text()).replace(/<[^>]+>/g, " ").replace(/&[a-z]+;|&#\d+;/g, " ").replace(/\s+/g, " ");
+  expect(html).toMatch(/Cloudflare \(aplicação\)/);
+  expect(html).not.toMatch(/Netlify/);
+  expect(html).toMatch(/no máximo dois lembretes/);
+  expect(html).toMatch(/Não enviamos mensagens de marketing/);
+});

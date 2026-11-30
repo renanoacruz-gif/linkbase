@@ -1,6 +1,7 @@
 import { test, expect, request as pwRequest, type APIRequestContext } from "@playwright/test";
 
 // Planos e limites no servidor. Requer banco novo, ALLOW_SIGNUP=false e FREE_MAX_ITEMS=5 e FREE_RICH_QUOTA=1 (limites Grátis reduzidos p/ o teste).
+// ATENÇÃO: FREE_RICH_QUOTA é resolvida no BUILD (o Next avalia `process.env.X !== undefined` na compilação): defina as duas variáveis também no `npm run build`, senão o caso 3 vê rich_left 10.
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 const ADMIN = { name: "Renan", email: "renan@exemplo.com", password: "senha-forte-123" };
 const GUEST = { name: "Gratis", email: "gratis@exemplo.com", password: "senha-forte-123" };
