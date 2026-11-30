@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, bus, HttpError, toast } from "@/client/api";
 import { Icon, Logo } from "@/components/icons";
-import { Dialog, Seg, fmtDate } from "@/components/ui";
+import { Dialog, Seg, Toasts, fmtDate } from "@/components/ui";
 
 // ---------- Tipos e rótulos ----------
 type St = "backlog" | "planejada" | "autorizada" | "em_execucao" | "em_validacao" | "concluida" | "bloqueada" | "cancelada" | "falha";
@@ -47,7 +47,7 @@ const VIEWS: { id: string; label: string; long: string; icon: string; group?: st
   { id: "seguranca", label: "Segurança", long: "Centro de Segurança", icon: "lock" },
   { id: "arquivo", label: "Arquivo", long: "Arquivo Corporativo", icon: "folder" },
 ];
-// No celular a barra inferior tem cinco lugares. A Inteligência abre pela pergunta no topo da Recepção; os centros e o Arquivo, pelos atalhos no fim dela e pela sala do departamento.
+// No celular a barra inferior tem cinco lugares. A Inteligência abre pela pergunta no topo da Recepção; os centros e o Arquivo, pelos atalhos logo abaixo do título dela e pela sala do departamento.
 const TABS = VIEWS.filter((x) => ["recepcao", "diretoria", "reunioes", "salas", "operacoes"].includes(x.id));
 const CENTER: Record<string, [string, string]> = { financeiro: ["#financeiro", "Centro Financeiro"], engenharia: ["#roadmap", "Sala de Desenvolvimento"], seguranca: ["#seguranca", "Centro de Segurança"] };
 const WHEN: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" };
@@ -85,8 +85,8 @@ function useLoad<T>(path: string | null, rev: number) {
   useEffect(() => {
     if (!path) return;
     let live = true;
-    call<T>(path).then((d) => live && setData(d), fail);
-    return () => { live = false; };
+    call<T>(path).then((d) => { if (live) { setData(d); bus.emit("office-load", { path, ok: true }); } }, (e) => { if (live) bus.emit("office-load", { path, ok: false }); fail(e); });
+    return () => { live = false; bus.emit("office-load", { path, ok: true }); };
   }, [path, rev]);
   return data;
 }
@@ -153,7 +153,6 @@ function useCollect(mutated: () => void) {
 export default function OfficeApp() {
   const [st, setSt] = useState<Status | null>(null);
   const [denied, setDenied] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<{ id: number; msg: string; error?: boolean }[]>([]);
   // 404 aqui significa sessão encerrada ou conta sem acesso: recarrega uma vez (o servidor manda para o login ou responde 404) e, se persistir, não mostra nada do Office.
   const refresh = useCallback(() => api<Status>("office/status").then((d) => { try { sessionStorage.removeItem("office.reload"); } catch { /* sem armazenamento */ } setSt(d); }, (e) => {
     let again = false;
@@ -164,11 +163,6 @@ export default function OfficeApp() {
     refresh();
     const off = [
       bus.on("office-locked", () => refresh()),
-      bus.on("toast", (t) => {
-        const tt = t as { id: number; msg: string; error?: boolean };
-        setToasts((l) => [...l.slice(-2), tt]);
-        setTimeout(() => setToasts((l) => l.filter((x) => x.id !== tt.id)), 5200);
-      }),
     ];
     return () => off.forEach((f) => f());
   }, [refresh]);
@@ -184,11 +178,7 @@ export default function OfficeApp() {
       ) : (
         <Office st={st} onLock={() => api("office/lock", { method: "POST" }).then(refresh, fail)} onExpire={refresh} />
       )}
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast${t.error ? " err" : ""}`}><Icon name={t.error ? "warning" : "check"} size={18} /><span>{t.msg}</span></div>
-        ))}
-      </div>
+      <Toasts />
     </div>
   );
 }
@@ -263,6 +253,12 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
   const [creating, setCreating] = useState<string | null>(null); // departamento pré-selecionado ("" = nenhum)
   const ov = useLoad<Overview>("office/overview", rev);
 
+  // Cargas que falharam: aviso fixo com "Tentar de novo" (o toast some em segundos e a sala ficaria em esqueleto).
+  const [failed, setFailed] = useState<string[]>([]);
+  useEffect(() => bus.on("office-load", (m) => {
+    const { path, ok } = m as { path: string; ok: boolean };
+    setFailed((l) => (ok ? (l.includes(path) ? l.filter((x) => x !== path) : l) : l.includes(path) ? l : [...l, path]));
+  }), []);
   const [left, setLeft] = useState("");
   useEffect(() => {
     const tick = () => {
@@ -303,6 +299,7 @@ function Office({ st, onLock, onExpire }: { st: Status; onLock: () => void; onEx
           <button className="btn sm" onClick={onLock}><Icon name="lock" /> Bloquear</button>
         </div>
         <main className="content">
+          {failed.length > 0 && <div className="notice bad" role="alert"><Icon name="warning" /><span><b>Não foi possível carregar.</b> Verifique a conexão e tente de novo.</span> <button className="btn sm" onClick={() => { setFailed([]); mutated(); }}>Tentar de novo</button></div>}
           {!ov ? <div className="skeleton" style={{ height: 120 }} /> : view === "recepcao" ? <Reception ov={ov} {...ctx} /> : view === "diretoria" ? <Board ov={ov} {...ctx} />
             : view === "salas" ? (hash.startsWith("sala-") ? <Room id={hash.slice(5)} {...ctx} /> : <Rooms ov={ov} />) : view === "operacoes" ? <Operations ov={ov} {...ctx} />
             : view === "inteligencia" ? <Intelligence ov={ov} {...ctx} />
@@ -370,6 +367,9 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
   return (
     <div className="stack-l">
       <div className="page-head"><div><h1>Recepção</h1><p className="sub">Situação do escritório agora. Os números vêm das tarefas registradas aqui.</p></div></div>
+      <nav className="of-short m-only" aria-label="Centros e arquivo">
+        {VIEWS.filter((x) => !TABS.includes(x) && x.id !== "inteligencia").map((x) => <a key={x.id} className="btn" href={`#${x.id}`}><Icon name={x.icon} /> {x.long}</a>)}
+      </nav>
       <form className="of-ask" onSubmit={(e) => { e.preventDefault(); pendingAsk = ask.trim(); location.hash = "inteligencia"; }}>
         <input id="office-ask-home" className="input" value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Pergunte: o que priorizar nos próximos três dias?" aria-label="Pergunta para a Inteligência do LinkBase" />
         <button className="btn"><Icon name="sparkles" /> Perguntar</button>
@@ -406,9 +406,6 @@ function Reception({ ov, mutated, openTask }: { ov: Overview } & Ctx) {
         </div>
       </Sec>
       <Sec title="Atividade recente"><Timeline rows={ov.activity} empty="Nenhuma atividade registrada." /></Sec>
-      <nav className="of-short m-only" aria-label="Centros e arquivo">
-        {VIEWS.filter((x) => !TABS.includes(x) && x.id !== "inteligencia").map((x) => <a key={x.id} className="btn" href={`#${x.id}`}><Icon name={x.icon} /> {x.long}</a>)}
-      </nav>
     </div>
   );
 }
@@ -1003,9 +1000,9 @@ function Finance({ rev, mutated }: Ctx) {
   const [voiding, setVoiding] = useState<Entry | null>(null);
   if (!data) return <div className="skeleton" style={{ height: 120 }} />;
   const active = data.entries.filter((e) => !e.voided_at);
-  const sum = (kind: string, nature: string, cat?: string) => data.dre.filter((r) => r.kind === kind && r.nature === nature && (!cat || r.category === cat)).reduce((a, r) => a + r.total, 0);
+  const sum = (kind: string, nature: string, cat?: string) => data.dre.filter((r) => r.kind === kind && r.nature === nature && (!cat || r.category === cat)).reduce((a, r) => a + Math.round(r.total * 100), 0) / 100; // soma em centavos inteiros; divide só na exibição
   const cats = (kind: string) => [...new Set(data.dre.filter((r) => r.kind === kind).map((r) => r.category))];
-  const recurring = active.filter((e) => e.recurring && e.kind === "despesa" && e.nature === "real" && e.occurred_on.startsWith(data.month)).reduce((a, e) => a + e.amount, 0);
+  const recurring = active.filter((e) => e.recurring && e.kind === "despesa" && e.nature === "real" && e.occurred_on.startsWith(data.month)).reduce((a, e) => a + Math.round(e.amount * 100), 0) / 100;
   const months = [...new Set(data.months.map((r) => r.month))];
   const at = (m: string, kind: string, nature: string) => data.months.find((r) => r.month === m && r.kind === kind && r.nature === nature)?.total ?? 0;
   const hasReal = active.some((e) => e.nature === "real");

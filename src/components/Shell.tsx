@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon, Logo, TYPE_ICON } from "./icons";
-import { Dialog } from "./ui";
+import { Dialog, Toasts } from "./ui";
 import { api, bus, changed, toast, useApi, useJobs, useOnline, useConn, localSearch, OfflineError } from "@/client/api";
 import { saveText, startSync, outboxCount, flushOutbox } from "@/client/sync";
 import { extractUrls } from "@/lib/text";
@@ -48,7 +48,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const [palette, setPalette] = useState<string | null>(null);
   const [add, setAdd] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<{ id: number; msg: string; error?: boolean; action?: { label: string; run: () => void } }[]>([]);
   const [confirm, setConfirm] = useState<ConfirmReq | null>(null);
   const [drag, setDrag] = useState(false);
   const [outbox, setOutbox] = useState(0);
@@ -58,11 +57,6 @@ export function Shell({ children }: { children: ReactNode }) {
     setRail(localStorage.getItem("lb.rail") === "1");
     startSync();
     const offs = [
-      bus.on("toast", (t) => {
-        const tt = t as { id: number; msg: string };
-        setToasts((l) => [...l.slice(-2), tt]);
-        setTimeout(() => setToasts((l) => l.filter((x) => x.id !== tt.id)), 5200);
-      }),
       bus.on("confirm", (c) => setConfirm(c as ConfirmReq)),
       bus.on("add", (p) => setAdd(typeof p === "string" ? p : "")),
       bus.on("palette", (q) => setPalette(typeof q === "string" ? q : "")),
@@ -235,15 +229,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Dialog>
       )}
       {drag && <div className="dropzone">Solte para adicionar à biblioteca</div>}
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast${t.error ? " err" : ""}`}>
-            <Icon name={t.error ? "warning" : "check"} size={18} />
-            <span>{t.msg}</span>
-            {t.action && <button onClick={t.action.run}>{t.action.label}</button>}
-          </div>
-        ))}
-      </div>
+      <Toasts />
       {update && (
         <div className="update-bar" role="status">
           Nova versão do LinkBase disponível.

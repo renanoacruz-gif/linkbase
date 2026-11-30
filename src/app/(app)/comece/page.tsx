@@ -151,7 +151,6 @@ export default function GuidePage() {
       </details>
 
       <div className="row-gap" style={{ marginTop: 28 }}>
-        <button className="btn primary" onClick={() => openAdd()}><Icon name="plus" /> Salvar meu primeiro link</button>
         <Link className="btn" href="/importar"><Icon name="upload" /> Importar o que já tenho</Link>
         <Link className="btn ghost" href="/">Ir para o início</Link>
       </div>
