@@ -126,7 +126,7 @@ test("9. administração mostra quem ainda não confirmou", async () => {
 test("10. tela: cadastro mostra 'confirme seu e-mail' e o link abre o app", async ({ page }) => {
   const u = { name: "Tela", email: "tela@exemplo.com", password: "senha-tela-12345" };
   await page.goto("/login");
-  await page.getByRole("button", { name: "Criar uma conta" }).click();
+  await page.getByRole("button", { name: "Criar conta", exact: true }).click();
   await page.getByLabel("Nome").fill(u.name);
   await page.getByLabel("E-mail").fill(u.email);
   await page.getByLabel("Senha").fill(u.password);

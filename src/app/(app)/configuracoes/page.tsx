@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, bus, changed, toast, useApi } from "@/client/api";
 import { idb } from "@/client/idb";
 import { syncDown, flushOutbox, outboxCount, limparLocal } from "@/client/sync";
@@ -41,11 +41,30 @@ export default function SettingsPage() {
     localStorage.setItem("lb.theme", t);
     save({ appearance: { theme: t } });
   };
+  // Desktop: todas as seções abertas. Celular: só a primeira (ou a do endereço #seção), para a página não virar um rolo de 9.000 px.
+  useLayoutEffect(() => {
+    if (!s) return;
+    const mobile = matchMedia("(max-width: 767px)").matches;
+    const hash = decodeURIComponent(location.hash.slice(1));
+    document.querySelectorAll<HTMLDetailsElement>("details[data-sec]").forEach((d, i) => { d.open = !mobile || d.id === hash || (!hash && i === 0); });
+    if (hash) document.getElementById(hash)?.scrollIntoView();
+    const onHash = () => { const d = document.getElementById(decodeURIComponent(location.hash.slice(1))) as HTMLDetailsElement | null; if (d?.matches("details[data-sec]")) { d.open = true; d.scrollIntoView(); } };
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, [!!s]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goSec = (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    const d = document.getElementById(id) as HTMLDetailsElement | null;
+    if (!d) return;
+    d.open = true;
+    history.replaceState(null, "", `#${id}`);
+    d.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  };
   if (!s) return <div className="content"><div className="skeleton" style={{ height: 200 }} /></div>;
   return (
     <div className="content">
       <div className="page-head"><div><h1>Configurações</h1></div></div>
-      <nav className="chips settings-nav" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`}>{l}</a>)}</nav>
+      <nav className="chips scroll settings-nav" style={{ marginBottom: 22 }} aria-label="Seções">{SECTIONS.filter(([id]) => id !== "acesso" || who?.admin).map(([id, l]) => <a key={id} className="chip" href={`#${id}`} onClick={(e) => goSec(e, id)}>{l}</a>)}</nav>
       <div className="stack-l">
         <Section id="aparencia" title="Aparência">
           <div className="setting"><div className="txt"><b>Tema</b><span>Escuro é o padrão do LinkBase. O claro mantém a mesma identidade.</span></div>
@@ -107,7 +126,7 @@ export default function SettingsPage() {
 }
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return <section id={id} className="panel"><header><h2>{title}</h2></header>{children}</section>;
+  return <details id={id} data-sec className="panel sec"><summary><h2>{title}</h2><Icon name="chevronDown" className="sec-chev" /></summary>{children}</details>;
 }
 function Row({ title, sub, on, set, disabled }: { title: string; sub?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
   return <div className="setting" style={disabled ? { opacity: 0.5, pointerEvents: "none" } : undefined}><div className="txt"><b>{title}</b>{sub && <span>{sub}</span>}</div><Toggle checked={on} onChange={set} label={title} /></div>;

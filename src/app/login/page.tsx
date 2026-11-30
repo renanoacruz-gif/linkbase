@@ -1,11 +1,36 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useId, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/client/api";
 import Link from "next/link";
 import { Icon, Logo } from "@/components/icons";
 
 type Mode = "login" | "register" | "forgot" | "reset";
+
+// Webmails conhecidos: atalho para abrir a caixa de entrada na tela "Confirme seu e-mail". Domínio fora da lista: sem atalho.
+const WEBMAIL: Record<string, [string, string]> = {
+  "gmail.com": ["Gmail", "https://mail.google.com"], "googlemail.com": ["Gmail", "https://mail.google.com"],
+  "outlook.com": ["Outlook", "https://outlook.live.com/mail/"], "hotmail.com": ["Outlook", "https://outlook.live.com/mail/"], "live.com": ["Outlook", "https://outlook.live.com/mail/"],
+  "yahoo.com": ["Yahoo Mail", "https://mail.yahoo.com"], "yahoo.com.br": ["Yahoo Mail", "https://mail.yahoo.com"],
+  "icloud.com": ["iCloud Mail", "https://www.icloud.com/mail"],
+};
+const webmail = (email: string) => WEBMAIL[(email.split("@")[1] || "").toLowerCase()];
+
+// Campo de senha com "Mostrar/Ocultar" (o rótulo e o botão ficam na mesma linha; o rótulo continua ligado só ao campo).
+function PasswordField({ label, value, onChange, autoComplete, minLength, autoFocus, hint, extra }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number; autoFocus?: boolean; hint?: React.ReactNode; extra?: React.ReactNode }) {
+  const id = useId();
+  const [show, setShow] = useState(false);
+  return (
+    <div className="field">
+      <div className="field-row">
+        <label htmlFor={id}>{label}</label>
+        <span className="field-extra">{extra}<button type="button" className="linklike" aria-pressed={show} aria-controls={id} onClick={() => setShow(!show)}>{show ? "Ocultar" : "Mostrar"}</button></span>
+      </div>
+      <input id={id} className="input" type={show ? "text" : "password"} required minLength={minLength} autoComplete={autoComplete} autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value)} />
+      {hint}
+    </div>
+  );
+}
 
 function LoginInner() {
   const router = useRouter();
@@ -26,6 +51,12 @@ function LoginInner() {
   const [hp, setHp] = useState(""); // isca anti-robô (campo oculto)
   const [needPw, setNeedPw] = useState(false); // o link pede a senha do cadastro (prova que ele é de quem clicou)
   const [vpw, setVpw] = useState("");
+  const [wait, setWait] = useState(0); // segundos até poder reenviar o link de confirmação
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
   useEffect(() => {
     if (verifyToken) {
       // links antigos (sem senha pendente) confirmam sozinhos; os novos respondem SENHA_NECESSARIA sem consumir o link
@@ -66,7 +97,7 @@ function LoginInner() {
       }
       if (mode === "register") {
         const r = await api<{ pending_verification?: boolean; email_sent?: boolean }>("auth/register", { body: { ...f, ...(invite ? { invite } : {}), website: hp } });
-        if (r.pending_verification) { setPending(f.email); return; }
+        if (r.pending_verification) { setPending(f.email); setWait(30); return; }
       } else await api("auth/login", { body: f });
       location.href = mode === "register" ? "/comece" : next.startsWith("/") && !next.startsWith("//") ? next : "/";
     } catch (e) {
@@ -94,6 +125,7 @@ function LoginInner() {
     try {
       await api("auth/resend-verification", { body: { email: pending } });
       setInfo("Se houver uma conta aguardando confirmação, enviamos um novo link.");
+      setWait(30);
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
@@ -111,13 +143,14 @@ function LoginInner() {
           <h2 id="auth-title" style={{ fontSize: 26 }}>{verifyToken ? (needPw ? "Confirme sua senha" : "Confirmando e-mail") : "Confirme seu e-mail"}</h2>
           {verifyToken ? (needPw ? <>
             <p className="muted" style={{ margin: 0 }}>Para ativar a conta, digite a senha que você criou ao se cadastrar. Assim garantimos que este link é do seu cadastro.</p>
-            <label className="field"><span>Senha do cadastro</span><input className="input" type="password" required autoComplete="current-password" autoFocus value={vpw} onChange={(e) => setVpw(e.target.value)} /></label>
+            <PasswordField label="Senha do cadastro" value={vpw} onChange={setVpw} autoComplete="current-password" autoFocus />
             <button className="btn primary block" style={{ minHeight: 44 }} disabled={busy || !vpw}>{busy ? <span className="spinner" /> : null}Confirmar e entrar</button>
           </> : err ? null : <p className="muted" style={{ margin: 0 }}><span className="spinner" /> Validando o link…</p>)
             : <p className="muted" style={{ margin: 0 }}>Enviamos um link de confirmação para <strong>{pending}</strong>. Ele vale por 24 horas. Confira também o spam.</p>}
           {err && <div className="notice bad" role="alert">{err}</div>}
           {info && <div className="notice" role="status">{info}</div>}
-          {pending && <button type="button" className="btn primary block" style={{ minHeight: 44 }} disabled={busy} onClick={resend}>{busy ? <span className="spinner" /> : null}Reenviar link</button>}
+          {pending && webmail(pending) && <a className="btn primary block" style={{ minHeight: 44 }} href={webmail(pending)![1]} target="_blank" rel="noopener noreferrer">Abrir {webmail(pending)![0]}</a>}
+          {pending && <button type="button" className={`btn block${webmail(pending) ? "" : " primary"}`} style={{ minHeight: 44 }} disabled={busy || wait > 0} onClick={resend}>{busy ? <span className="spinner" /> : null}{wait > 0 ? `Reenviar link (${wait} s)` : "Reenviar link"}</button>}
           <button type="button" className="btn ghost" onClick={() => { setPending(null); setErr(null); setInfo(null); if (verifyToken) location.href = "/login"; }}>Voltar para entrar</button>
         </form>
       </div>
@@ -136,19 +169,18 @@ function LoginInner() {
         {mode === "register" && status?.hasUsers && inviteOk && <p className="muted" style={{ margin: 0 }}>Você foi convidado. Sua biblioteca será só sua e começa vazia.</p>}
         {mode === "forgot" && <p className="muted" style={{ margin: 0 }}>Informe o e-mail da conta.</p>}
         {mode === "register" && <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} name="website" />}
-        {mode === "register" && <label className="field"><span>Nome</span><input className="input" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>}
+        {mode === "register" && <label className="field"><span>Nome <span style={{ opacity: .8 }}>(opcional)</span></span><input className="input" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>}
         {mode !== "reset" && <label className="field"><span>E-mail</span><input className="input" type="email" required autoComplete="email" inputMode="email" readOnly={lockedEmail} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>}
-        {mode !== "forgot" && <label className="field"><span>{mode === "reset" ? "Nova senha" : "Senha"}</span><input className="input" type="password" required minLength={mode === "login" ? 1 : 10} autoComplete={mode === "login" ? "current-password" : "new-password"} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-          {mode !== "login" && <span className="hint">Mínimo de 10 caracteres.</span>}
-        </label>}
+        {mode !== "forgot" && <PasswordField label={mode === "reset" ? "Nova senha" : "Senha"} value={f.password} onChange={(v) => setF({ ...f, password: v })} minLength={mode === "login" ? 1 : 10} autoComplete={mode === "login" ? "current-password" : "new-password"}
+          extra={mode === "login" ? <button type="button" className="linklike" onClick={() => go("forgot")}>Esqueci minha senha</button> : undefined}
+          hint={mode !== "login" ? <span className="hint">{f.password.length >= 10 ? "Senha com 10 ou mais caracteres." : `${f.password.length} de 10 caracteres (mínimo).`}</span> : undefined} />}
         {err && <div className="notice bad" role="alert">{err}</div>}
         {info && <div className="notice" role="status">{info}</div>}
         <button className="btn primary block" style={{ minHeight: 44 }} disabled={busy || (mode === "register" && status?.hasUsers && !canRegister && !inviteOk)}>{busy ? <span className="spinner" /> : null}{mode === "login" ? "Entrar" : mode === "forgot" ? "Enviar link" : mode === "reset" ? "Salvar nova senha" : "Criar conta"}</button>
-        {mode === "login" && <button type="button" className="btn ghost" onClick={() => go("forgot")}>Esqueci minha senha</button>}
         {(mode === "forgot" || (mode === "reset" && !resetToken)) && <button type="button" className="btn ghost" onClick={() => go("login")}>Voltar para entrar</button>}
         {mode === "register" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Ao criar a conta, você concorda com os <a href="/privacidade#termos">Termos de Uso</a> e a <a href="/privacidade#privacidade">Política de Privacidade</a>.</p>}
         {canRegister && (mode === "login" || mode === "register") && (
-          <button type="button" className="btn ghost" onClick={() => go(mode === "login" ? "register" : "login")}>{mode === "login" ? "Criar uma conta" : "Já tenho conta"}</button>
+          <p className="muted" style={{ margin: 0, textAlign: "center" }}>{mode === "login" ? "Não tem conta? " : "Já tem conta? "}<button type="button" className="linklike strong" onClick={() => go(mode === "login" ? "register" : "login")}>{mode === "login" ? "Criar conta" : "Entrar"}</button></p>
         )}
         {mode === "register" && status?.hasUsers && status.emailVerification && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Você receberá um link para confirmar o e-mail antes de entrar.</p>}
         {mode === "login" && status?.hasUsers && !canRegister && (

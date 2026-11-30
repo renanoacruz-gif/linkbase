@@ -221,7 +221,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
-      {!path.startsWith("/assistente") && <button className="fab" onClick={() => setAdd("")} aria-label="Adicionar link ou nota"><Icon name="plus" /></button>}
+      {(path === "/" || ["/biblioteca", "/buscar", "/projetos", "/colecoes", "/entrada"].some((p) => path.startsWith(p))) && <button className="fab" onClick={() => setAdd("")} aria-label="Adicionar link ou nota"><Icon name="plus" /></button>}
 
       {palette !== null && <Palette initial={palette} onClose={() => setPalette(null)} />}
       {add !== null && <AddSheet preset={add} onClose={() => setAdd(null)} />}
