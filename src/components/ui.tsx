@@ -45,6 +45,28 @@ export function Dialog({ title, onClose, children, footer, wide, label }: { titl
   );
 }
 
+export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; title?: string };
+// Menu "mais ações": botão com aria-haspopup, itens role=menuitem, fecha com Esc ou clique fora.
+export function ActionMenu({ label = "Mais ações", items }: { label?: string; items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [open]);
+  if (!items.length) return null;
+  return (
+    <div className="amenu" ref={ref}>
+      <button type="button" className="btn sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" /> {label}</button>
+      {open && <div className="amenu-list" role="menu" aria-label={label}>
+        {items.map((it) => <button key={it.label} type="button" role="menuitem" className={it.danger ? "danger" : undefined} title={it.title} onClick={() => { setOpen(false); it.onClick(); }}>{it.icon && <Icon name={it.icon} />} {it.label}</button>)}
+      </div>}
+    </div>
+  );
+}
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={checked} aria-label={label} className="toggle" onClick={() => onChange(!checked)} />;
 }
