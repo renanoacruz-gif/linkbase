@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: Typecheck e testes do MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:mcp
+
+  e2e:
+    name: Build e testes (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: access
+          - suite: office-closed
+          - suite: office
+            owner_email: renan@exemplo.com,convidada-office@exemplo.com
+          - suite: office-github
+            owner_email: renan@exemplo.com
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: linkbase
+          POSTGRES_PASSWORD: linkbase-ci
+          POSTGRES_DB: linkbase_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U linkbase -d linkbase_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://linkbase:linkbase-ci@127.0.0.1:5432/linkbase_ci
+      BASE_URL: http://127.0.0.1:3000
+      APP_URL: http://127.0.0.1:3000
+      APP_SECRET: linkbase-ci-only-app-secret-00000000
+      CRON_SECRET: linkbase-ci-only-cron-secret
+      ALLOW_SIGNUP: 'false'
+      INPROCESS_WORKER: 'false'
+      LB_UNSAFE_ALLOW_PRIVATE_NETWORK: 'false'
+      OWNER_EMAIL: ${{ matrix.owner_email }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Rodar suíte no build de produção
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          pids=()
+          trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+          if [[ "$SUITE" == office-github ]]; then
+            export OFFICE_GITHUB_TOKEN=tok-gh-teste
+            export OFFICE_GITHUB_REPO=acme/linkbase
+            export OFFICE_GITHUB_API_BASE=http://127.0.0.1:4010/office-gh
+            node tests/fixtures/server.mjs &
+            pids+=("$!")
+            curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+              'http://127.0.0.1:4010/office-fx/mode?fail=0' >/dev/null
+          fi
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 &
+          pids+=("$!")
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+            "$BASE_URL/api/health" >/dev/null
+          npm run test:e2e -- "tests/$SUITE.spec.ts"
