@@ -154,9 +154,10 @@ function Detail({ id }: { id: string }) {
 function AddRef({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Item[]>([]);
+  const [erro, setErro] = useState(false);
   const [purpose, setPurpose] = useState("");
   useEffect(() => {
-    const t = setTimeout(() => { if (q.trim()) api<{ results: Item[] }>(`search?q=${encodeURIComponent(q)}&limit=12`).then((r) => setRes(r.results)).catch(() => {}); else setRes([]); }, 200);
+    const t = setTimeout(() => { if (q.trim()) api<{ results: Item[] }>(`search?q=${encodeURIComponent(q)}&limit=12`).then((r) => { setRes(r.results); setErro(false); }).catch(() => setErro(true)); else { setRes([]); setErro(false); } }, 200);
     return () => clearTimeout(t);
   }, [q]);
   return (
@@ -166,6 +167,7 @@ function AddRef({ projectId, onClose }: { projectId: string; onClose: () => void
           <input className="input" style={{ flex: 1 }} autoFocus placeholder="Pesquisar na biblioteca" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="select" style={{ width: "auto" }} value={purpose} onChange={(e) => setPurpose(e.target.value)} aria-label="Finalidade"><option value="">Finalidade…</option>{Object.entries(PURPOSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </div>
+        {erro && <div className="notice bad" role="alert">Não consegui pesquisar agora. Verifique a conexão e continue digitando para tentar de novo.</div>}
         <div className="list">
           {res.map((i) => (
             <button key={i.id} className="irow" style={{ border: 0, borderBottom: "1px solid var(--hair-2)", background: "none", textAlign: "left", width: "100%", gridTemplateColumns: "minmax(0,1fr) auto" }}

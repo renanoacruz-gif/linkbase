@@ -105,6 +105,7 @@ function Inner() {
   const [nota, setNota] = useState("");
   const [colecao, setColecao] = useState("");
   const [cols, setCols] = useState<Col[]>([]);
+  const [colsErro, setColsErro] = useState(false);
   const [dup, setDup] = useState<{ seq: number; title: string | null } | null>(null);
   const [fase, setFase] = useState<"form" | "salvando" | "pronto">("form");
   const [res, setRes] = useState<ShareResult | null>(null);
@@ -112,7 +113,7 @@ function Inner() {
   const salvo = useRef(false);
 
   useEffect(() => {
-    api<{ collections: Col[] }>("collections").then((d) => setCols(d.collections || [])).catch(() => {});
+    api<{ collections: Col[] }>("collections").then((d) => { setCols(d.collections || []); setColsErro(false); }).catch(() => setColsErro(true));
   }, []);
 
   // Aviso de duplicata antes de salvar: o usuário decide se quer salvar mesmo assim.
@@ -240,6 +241,7 @@ function Inner() {
             <option value="">Sem coleção</option>
             {cols.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
+          {colsErro && <span className="hint" role="alert">Não consegui carregar suas coleções. Você ainda pode salvar sem coleção.</span>}
         </label>
 
         <label className="field">
