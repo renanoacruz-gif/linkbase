@@ -54,7 +54,7 @@ test.afterAll(async () => ctx?.close());
 test("chave fixa gera o ID esperado e a página /extensao conecta a extensão", async () => {
   expect(new URL(sw.url()).host).toBe(EXT_ID);
   await app.goto(`${APP}/extensao`);
-  await expect(app.getByText(/Extensão instalada \(versão 1\.1\.1\), ainda não conectada/)).toBeVisible();
+  await expect(app.getByText(/Extensão instalada \(versão 1\.1\.2\), ainda não conectada/)).toBeVisible();
   await expect(app.getByText(/Há uma versão nova/)).toHaveCount(0); // versão do app = versão do manifest
   await app.getByRole("button", { name: "Conectar extensão" }).click();
   await expect(app.getByText(`Conectada como ${USER.email}.`)).toBeVisible();
