@@ -36,3 +36,20 @@ test("celular: botão + só onde adicionar faz sentido; Configurações por seç
   await expect(desk.locator("details[data-sec]:not([open])")).toHaveCount(0);
   await ctx.close(); await desk.close();
 });
+
+test("Biblioteca: título provisório sem protocolo; Ficha não repete o resumo em 'O que faz'", async ({ page }) => {
+  const login = await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
+  expect(login.ok()).toBeTruthy();
+  const list = (await (await page.request.get(`${APP}/api/items?limit=50`)).json()).items as { id: string; url: string | null; title: string | null; summary: string | null; what_it_does: string | null }[];
+  const semTitulo = list.find((i) => !i.title && i.url);
+  expect(semTitulo, "precisa de uma referência sem título (fixture /gone)").toBeTruthy();
+  await page.goto("/biblioteca");
+  await expect(page.getByText(semTitulo!.url!.replace(/^https?:\/\//, ""), { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(semTitulo!.url!, { exact: true })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Filtrar a biblioteca")).toBeVisible();
+  const igual = list.find((i) => i.summary && i.summary === i.what_it_does);
+  if (igual) {
+    await page.goto(`/ficha?id=${igual.id}`);
+    await expect(page.getByText("O que faz", { exact: true })).toHaveCount(0);
+  }
+});

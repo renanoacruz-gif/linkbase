@@ -62,6 +62,7 @@ function Library() {
   };
   const isOn = (k: string, v: string) => (sp.get(k) || "").split(",").includes(v);
   const activeCount = FILTER_KEYS.filter((k) => k !== "q" && sp.get(k)).length;
+  const nothingYet = !!data && data.total === 0 && !sp.get("q") && !activeCount; // biblioteca vazia: sem painel de ficha ao lado
   const check = (id: string, v: boolean) => setChecked((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; });
 
   const bulkRun = async (action: string, data: Record<string, unknown> = {}) => {
@@ -93,7 +94,7 @@ function Library() {
         <Link className="chip" href="/importar"><Icon name="upload" size={14} /> Importar</Link>
       </div>
       <form className="libbar" role="search" onSubmit={(e) => { e.preventDefault(); setParam("q", q.trim() || null); }}>
-        <input className="input" style={{ flex: "1 1 220px", minHeight: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por nome, finalidade ou pergunta" aria-label="Pesquisar na biblioteca" />
+        <input className="input" style={{ flex: "1 1 220px", minHeight: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar a biblioteca" aria-label="Pesquisar na biblioteca" />
         <button type="button" className={`btn${activeCount ? " primary" : ""}`} onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}><Icon name="filter" /> Filtros{activeCount ? ` (${activeCount})` : ""}</button>
         <select className="select" style={{ width: "auto", minHeight: 36 }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordenar">
           <option value="recent">Mais recentes</option><option value="oldest">Mais antigos</option><option value="title">Título A–Z</option><option value="updated">Atualizados</option><option value="priority">Prioridade</option>
@@ -155,7 +156,7 @@ function Library() {
 
   return (
     <>
-      {wide && view === "list" ? (
+      {wide && view === "list" && !nothingYet ? (
         <div className="split">
           <div className="pane list-pane">{head}{body}{more}</div>
           <div className="pane detail-pane" aria-live="polite">{selected ? <Ficha key={selected} id={selected} compact /> : <Empty title="Selecione uma referência" center>A ficha completa aparece aqui.</Empty>}</div>
