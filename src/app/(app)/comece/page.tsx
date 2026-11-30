@@ -1,5 +1,7 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useApi } from "@/client/api";
 import { Icon } from "@/components/icons";
 import { openAdd } from "@/components/Shell";
 
@@ -40,6 +42,14 @@ const SCREENS = [
 ];
 
 export default function GuidePage() {
+  const { data } = useApi<{ counts: { total: number } }>("home");
+  const total = data?.counts.total ?? 0;
+  const [more, setMore] = useState(false);
+  useEffect(() => { // âncoras para seções recolhidas (ex.: /comece#projetos) abrem o bloco e rolam até ele
+    const id = location.hash.slice(1);
+    const el = id ? document.getElementById(id) : null;
+    if (el?.closest("details")) { setMore(true); setTimeout(() => el.scrollIntoView(), 0); }
+  }, []);
   return (
     <div className="content guide">
       <div className="page-head">
@@ -49,6 +59,25 @@ export default function GuidePage() {
         </div>
         <div className="actions"><button className="btn primary" onClick={() => openAdd()}><Icon name="plus" /> Salvar meu primeiro link</button></div>
       </div>
+
+      <h2 className="g-h">Primeiros passos</h2>
+      <ol className="steps" aria-label="Primeiros passos">
+        <li className={`step${total > 0 ? " done" : ""}`}>
+          <b>1. Salve seu primeiro link</b>
+          <p>{total > 0 ? "Pronto: sua biblioteca já tem conteúdo." : "Cole um link. O LinkBase lê a página, resume e classifica."}</p>
+          {total === 0 && <button className="btn primary sm" onClick={() => openAdd()}><Icon name="plus" /> Salvar um link</button>}
+        </li>
+        <li className="step">
+          <b>2. Abra a ficha</b>
+          <p>Veja o resumo, a categoria e por que o item foi classificado assim.</p>
+          {total > 0 && <Link className="btn sm" href="/biblioteca">Abrir a biblioteca</Link>}
+        </li>
+        <li className="step">
+          <b>3. Pesquise com suas palavras</b>
+          <p>Descreva o que lembra, como “aquela ferramenta que transforma PDF em texto”.</p>
+          {total > 0 && <Link className="btn sm" href="/buscar">Pesquisar</Link>}
+        </li>
+      </ol>
 
       <section className="panel privacy" id="privacidade">
         <Icon name="check" size={20} />
@@ -82,6 +111,8 @@ export default function GuidePage() {
         ))}
       </div>
 
+      <details className="g-more" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+        <summary>Saber mais: onde aplicar, cada tela, IA e atalhos</summary>
       <h2 className="g-h">Onde aplicar</h2>
       <div className="g-grid">
         {USES.map((u) => (
@@ -116,6 +147,8 @@ export default function GuidePage() {
           <span><kbd>G</kbd> depois <kbd>H</kbd> <kbd>B</kbd> <kbd>E</kbd> <kbd>P</kbd> <kbd>C</kbd> <kbd>A</kbd> <kbd>M</kbd> <kbd>S</kbd> navegar</span>
         </div>
       </section>
+
+      </details>
 
       <div className="row-gap" style={{ marginTop: 28 }}>
         <button className="btn primary" onClick={() => openAdd()}><Icon name="plus" /> Salvar meu primeiro link</button>

@@ -21,15 +21,15 @@ type Home = {
 
 export default function HomePage() {
   const router = useRouter();
-  const { data, loading, fromCache } = useApi<Home>("home", {
+  const { data, loading } = useApi<Home>("home", {
     offline: async () => {
       const all = (await localSearch("", 400)) as Item[];
       return { counts: { total: all.length, processing: 0, incomplete: 0, favorites: 0, week: 0 }, recent: all.slice(0, 8), favorites: all.filter((i) => i.favorite).slice(0, 6), unanalyzed: [], categories: [], projects: ((await idb.all("projects")) as Home["projects"]).slice(0, 6), suggestions: [] };
     },
   });
   const [q, setQ] = useState("");
-  const [link, setLink] = useState("");
   const [saving, setSaving] = useState(false);
+  const hasLink = extractUrls(q).length > 0;
   const total = data?.counts.total ?? 0;
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
@@ -41,20 +41,24 @@ export default function HomePage() {
         <div>
           <h1>{hello}. O que você procura?</h1>
           <div className="emo">Tudo o que você guardou, explicado e fácil de encontrar.</div>
-          <form className="hero-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/buscar?q=${encodeURIComponent(q)}`); }}>
-            <Icon name="search" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: como transformar meu tablet em segundo monitor?" aria-label="Pesquisar na biblioteca" />
-            <button className="btn primary" disabled={!q.trim()}>Buscar</button>
+          <form className="hero-search" role="search" onSubmit={async (e) => {
+            e.preventDefault();
+            const v = q.trim();
+            if (!v) return;
+            if (hasLink) { setSaving(true); try { await quickSave(v); setQ(""); } finally { setSaving(false); } }
+            else router.push(`/buscar?q=${encodeURIComponent(v)}`);
+          }}>
+            <Icon name={hasLink ? "plus" : "search"} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise ou cole um link para salvar" aria-label="Pesquisar ou colar um link para salvar" inputMode="search" />
+            {hasLink && <button type="button" className="btn ghost" onClick={() => router.push(`/buscar?q=${encodeURIComponent(q.trim())}`)}>Buscar</button>}
+            <button className="btn primary" disabled={!q.trim() || saving}>{saving ? <span className="spinner" /> : null}{hasLink ? "Salvar" : "Buscar"}</button>
           </form>
-          <form className="quickadd" onSubmit={async (e) => { e.preventDefault(); if (!extractUrls(link).length) return openAdd(link); setSaving(true); try { await quickSave(link); setLink(""); } finally { setSaving(false); } }}>
-            <input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole um link para salvar" aria-label="Link para salvar" inputMode="url" />
-            <button className="btn" disabled={saving || !link.trim()}>{saving ? <span className="spinner" /> : <Icon name="plus" />} Salvar</button>
-          </form>
+          <div className="hero-hint">{hasLink ? "Link detectado: Enter salva na biblioteca." : "Digite o que procura, ou cole um link para guardá-lo. Ex.: como transformar meu tablet em segundo monitor?"}</div>
         </div>
         <Link href="/biblioteca" className="drawer island" aria-label={`${total} referências na biblioteca`}>
           {(data?.recent || []).slice(0, 3).reverse().concat(Array(3).fill(null)).slice(0, 3).map((it, i) => (
             <div key={i} className="card3">
-              <span className="callno">{it ? callNo(it) : "LB·0000"}</span>
+              <span className="callno" title="Código desta ficha na sua biblioteca">{it ? callNo(it) : "LB·0000"}</span>
               <div className="t clamp2">{it ? it.title || it.url : i === 2 ? "Sua primeira ficha aparece aqui" : ""}</div>
             </div>
           ))}
@@ -62,7 +66,6 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {fromCache && <div className="notice warn" style={{ marginBottom: 18 }}><Icon name="wifiOff" />Mostrando dados salvos neste dispositivo.</div>}
       {loading && !data ? <SkeletonList /> : total === 0 ? (
         <section className="panel" style={{ maxWidth: 760 }}>
           <Empty title="Sua biblioteca está vazia." action={
@@ -86,7 +89,7 @@ export default function HomePage() {
             </section>
             {data.unanalyzed.length > 0 && (
               <section>
-                <div className="section-head"><h2>Aguardando análise ou identificação</h2><Link className="more" href="/entrada">Caixa de entrada</Link></div>
+                <div className="section-head"><h2>Em análise</h2><Link className="more" href="/entrada">Caixa de entrada</Link></div>
                 <div className="list">{data.unanalyzed.map((i) => <ItemRow key={i.id} item={i} />)}</div>
               </section>
             )}
@@ -95,7 +98,7 @@ export default function HomePage() {
             {data.favorites.length > 0 && (
               <section>
                 <div className="section-head"><h2>Favoritos</h2><Link className="more" href="/biblioteca?fav=1">Todos</Link></div>
-                {data.favorites.map((i) => <Link key={i.id} href={`/ficha?id=${i.id}`} className="mini"><span className="callno">{callNo(i)}</span><span className="t ellipsis">{i.title || i.url}</span></Link>)}
+                {data.favorites.map((i) => <Link key={i.id} href={`/ficha?id=${i.id}`} className="mini"><span className="callno" title="Código desta ficha na sua biblioteca">{callNo(i)}</span><span className="t ellipsis">{i.title || i.url}</span></Link>)}
               </section>
             )}
             {data.categories.length > 0 && (

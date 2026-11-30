@@ -44,7 +44,7 @@ export function ItemTile({ item }: { item: Item }) {
       {img ? <div className="img" style={{ backgroundImage: `url("${String(img).replace(/"/g, "")}")` }} /> : null}
       <div className="row-gap" style={{ gap: 8 }}>
         <span className="fav" style={{ width: 22, height: 22, display: "grid", placeItems: "center" }}><Favicon item={item} size={16} /></span>
-        <span className="callno">{callNo(item)}</span>
+        <span className="callno" title="Código desta ficha na sua biblioteca">{callNo(item)}</span>
         <span className="spacer" />
         {item.favorite ? <Icon name="star" size={14} className="warn" label="Favorito" /> : null}
       </div>
@@ -84,7 +84,7 @@ export function ItemTable({ items, sort, onSort, checked, onCheck }: { items: It
           {items.map((i) => (
             <tr key={i.id} onClick={() => router.push(`/ficha?id=${i.id}`)}>
               {onCheck && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="check" checked={checked?.has(i.id)} onChange={(e) => onCheck(i.id, e.target.checked)} aria-label={`Selecionar ${i.title}`} /></td>}
-              <td><span className="callno">{callNo(i)}</span></td>
+              <td><span className="callno" title="Código desta ficha na sua biblioteca">{callNo(i)}</span></td>
               <td><b style={{ fontWeight: 500 }}>{i.title || i.url}</b><div className="muted ellipsis" style={{ fontSize: 12.5, maxWidth: 360 }}>{hostLabel(i.domain as string)}</div></td>
               <td>{CONTENT_TYPES[i.content_type as string] || "—"}</td>
               <td>{((i.categories as string[]) || []).map((c) => CATEGORY_BY_SLUG[c]?.label || c).join(", ") || "—"}</td>

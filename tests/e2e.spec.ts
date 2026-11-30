@@ -362,7 +362,7 @@ test("PWA: manifest, service worker, consulta offline e fila sem conexão", asyn
   await expect(page.locator(".irow").first()).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "09-offline.png") });
   await page.goto("/");
-  await page.getByLabel("Link para salvar").fill(`${FX}/tool-paid?offline=1`);
+  await page.getByLabel("Pesquisar ou colar um link para salvar").fill(`${FX}/tool-paid?offline=1`);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByText(/Sem conexão: salvo no dispositivo/)).toBeVisible();
   await ctx.setOffline(false);

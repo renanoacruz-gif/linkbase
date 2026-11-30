@@ -244,8 +244,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .hero-search:focus-within { border-color: color-mix(in srgb, var(--hl) 60%, var(--hair)); box-shadow: 0 0 0 4px var(--accent-soft) }
 .hero-search input { flex: 1; border: 0; background: none; outline: none; font: 17px var(--f-ui); height: 100% }
 .hero-search svg { width: 20px; height: 20px; color: var(--muted) }
-.quickadd { display: flex; gap: 8px; margin-top: 10px }
-.quickadd .input { height: 42px }
+.hero-hint { margin-top: 8px; font-size: 13.5px; color: var(--muted); max-width: 62ch }
 .drawer { position: relative; height: 210px; perspective: 900px; transform-style: preserve-3d }
 .drawer .card3 { position: absolute; inset: auto 0 0 0; height: 150px; border-radius: 14px; border: 1px solid #2B302D; background: linear-gradient(180deg, #1B1E1D, #111312); box-shadow: 0 20px 40px rgba(0, 0, 0, .5); padding: 14px 16px; transform-origin: 50% 100%; transition: transform .5s var(--ease); color: #D8E6DF; overflow: hidden }
 .drawer .card3 .callno { color: #8A918E }
@@ -365,6 +364,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
   .hero { grid-template-columns: 1fr; gap: 18px; margin-bottom: 22px }
   .drawer { height: 150px; order: -1 } .drawer .card3 { height: 112px }
   .hero-search { height: 50px }
+  .hero-search .btn.ghost { display: none }
   .grid2, .grid3 { grid-template-columns: 1fr }
   .irow { grid-template-columns: 36px minmax(0, 1fr); padding: 12px 4px; min-height: 64px }
   .irow .meta { grid-column: 2; justify-content: flex-start }
@@ -489,3 +489,9 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .plan-cmp td { padding: 9px 8px; border-bottom: 1px solid var(--hair-2); text-align: center; font-variant-numeric: tabular-nums }
 .plan-cmp td:first-child { text-align: left }
 .plan-cmp th:last-child, .plan-cmp td:last-child { color: var(--hl) }
+
+.g-more > summary { cursor: pointer; margin-top: 28px; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface); font-weight: 600; list-style: none }
+.g-more > summary::-webkit-details-marker { display: none }
+.g-more > summary::before { content: "▸ "; color: var(--muted) }
+.g-more[open] > summary::before { content: "▾ " }
+.g-more > summary:hover { border-color: color-mix(in srgb, var(--hl) 35%, var(--hair)) }

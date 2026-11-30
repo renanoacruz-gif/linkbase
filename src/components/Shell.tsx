@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon, Logo, TYPE_ICON } from "./icons";
 import { Dialog } from "./ui";
-import { api, bus, changed, toast, useApi, useJobs, useOnline, localSearch, OfflineError } from "@/client/api";
+import { api, bus, changed, toast, useApi, useJobs, useOnline, useConn, localSearch, OfflineError } from "@/client/api";
 import { saveText, startSync, outboxCount, flushOutbox } from "@/client/sync";
 import { extractUrls } from "@/lib/text";
 
@@ -40,6 +40,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const online = useOnline();
+  const conn = useConn();
   const { data: plan } = useApi<{ expires_at: string | null; entitlements: { max_items: number | null; trial?: boolean }; usage: { items: number } }>("plan");
   const jobs = useJobs();
   const { data: counts } = useApi<{ inbox: number; total: number }>("counts", { scope: "items" });
@@ -166,9 +167,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-foot nav">
-          <Link href="/comece" aria-current={active("/comece") ? "page" : undefined} title="Como usar"><Icon name="info" /><span className="txt">Como usar</span></Link>
           <Link href="/uso" aria-current={active("/uso") ? "page" : undefined} title="Meu uso"><Icon name="clock" /><span className="txt">Meu uso</span></Link>
-          <Link href="/importar" aria-current={active("/importar") ? "page" : undefined} title="Importar"><Icon name="upload" /><span className="txt">Importar</span></Link>
           <Link href="/lixeira" aria-current={active("/lixeira") ? "page" : undefined} title="Lixeira"><Icon name="trash" /><span className="txt">Lixeira</span></Link>
           <Link href="/configuracoes" aria-current={active("/configuracoes") ? "page" : undefined} title="Configurações"><Icon name="settings" /><span className="txt">Configurações</span></Link>
         </div>
@@ -176,6 +175,13 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <div className="main">
         {!online && <div className="offline-bar" role="status">Sem conexão — consultando o que já foi sincronizado. {outbox ? `${outbox} alteração(ões) aguardando envio.` : ""}</div>}
+        {online && conn === "slow" && <div className="offline-bar" role="status"><span className="spinner" style={{ width: 12, height: 12 }} /> Acordando o servidor. Pode levar até 30 segundos…</div>}
+        {online && conn === "unreachable" && (
+          <div className="offline-bar" role="alert">
+            Não consegui falar com o servidor. Mostrando o que está salvo neste dispositivo. Se você está em rede de empresa, escola ou VPN, ela pode estar bloqueando este site.{" "}
+            <button className="btn sm ghost" onClick={() => changed()}>Tentar de novo</button>
+          </div>
+        )}
         {online && plan && plan.entitlements.max_items != null && plan.usage.items >= plan.entitlements.max_items * 0.8 && (
           <div className="offline-bar" role="status">
             {plan.usage.items >= plan.entitlements.max_items ? `Você chegou a ${plan.entitlements.max_items} itens do Grátis. Seus itens continuam seus; para salvar novos, o Pro remove o limite.` : `Você usou ${plan.usage.items} de ${plan.entitlements.max_items} itens do plano Grátis. O Pro remove esse limite.`} <Link href="/configuracoes#plano" className="btn sm ghost">Ver Grátis × Pro</Link>
@@ -197,6 +203,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="spinner" style={{ width: 12, height: 12 }} /> <span className="num">{busy}</span> <span className="d-only">em análise</span>
             </Link>
           )}
+          <Link href="/comece" className="btn ghost icon" aria-label="Como usar o LinkBase" title="Como usar"><Icon name="info" /></Link>
           <button className="searchpill d-only" onClick={() => setPalette("")} aria-label="Pesquisar (Ctrl+K)">
             <Icon name="search" size={16} /> <span className="txt">Pesquisar na biblioteca</span> <kbd>⌘K</kbd>
           </button>
@@ -364,7 +371,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
                   <span className="ellipsis" style={{ display: "block" }}>{o.h.title || o.h.url}</span>
                   <span className="why ellipsis" style={{ display: "block" }}>{o.h.reasons?.slice(0, 2).join(" · ") || o.h.domain}</span>
                 </span>
-                <span className="callno">#{o.h.seq}</span>
+                <span className="callno" title="Código desta ficha na sua biblioteca">#{o.h.seq}</span>
               </button>
             ) : (
               <div key={"c" + i}>
