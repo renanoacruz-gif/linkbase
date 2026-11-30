@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, bus, HttpError, toast } from "@/client/api";
 import { Icon, Logo } from "@/components/icons";
-import { Dialog, Seg, fmtDate } from "@/components/ui";
+import { Dialog, Seg, Toasts, fmtDate } from "@/components/ui";
 
 // ---------- Tipos e rótulos ----------
 type St = "backlog" | "planejada" | "autorizada" | "em_execucao" | "em_validacao" | "concluida" | "bloqueada" | "cancelada" | "falha";
@@ -153,7 +153,6 @@ function useCollect(mutated: () => void) {
 export default function OfficeApp() {
   const [st, setSt] = useState<Status | null>(null);
   const [denied, setDenied] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<{ id: number; msg: string; error?: boolean }[]>([]);
   // 404 aqui significa sessão encerrada ou conta sem acesso: recarrega uma vez (o servidor manda para o login ou responde 404) e, se persistir, não mostra nada do Office.
   const refresh = useCallback(() => api<Status>("office/status").then((d) => { try { sessionStorage.removeItem("office.reload"); } catch { /* sem armazenamento */ } setSt(d); }, (e) => {
     let again = false;
@@ -164,11 +163,6 @@ export default function OfficeApp() {
     refresh();
     const off = [
       bus.on("office-locked", () => refresh()),
-      bus.on("toast", (t) => {
-        const tt = t as { id: number; msg: string; error?: boolean };
-        setToasts((l) => [...l.slice(-2), tt]);
-        setTimeout(() => setToasts((l) => l.filter((x) => x.id !== tt.id)), 5200);
-      }),
     ];
     return () => off.forEach((f) => f());
   }, [refresh]);
@@ -184,11 +178,7 @@ export default function OfficeApp() {
       ) : (
         <Office st={st} onLock={() => api("office/lock", { method: "POST" }).then(refresh, fail)} onExpire={refresh} />
       )}
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast${t.error ? " err" : ""}`}><Icon name={t.error ? "warning" : "check"} size={18} /><span>{t.msg}</span></div>
-        ))}
-      </div>
+      <Toasts />
     </div>
   );
 }
@@ -1010,9 +1000,9 @@ function Finance({ rev, mutated }: Ctx) {
   const [voiding, setVoiding] = useState<Entry | null>(null);
   if (!data) return <div className="skeleton" style={{ height: 120 }} />;
   const active = data.entries.filter((e) => !e.voided_at);
-  const sum = (kind: string, nature: string, cat?: string) => data.dre.filter((r) => r.kind === kind && r.nature === nature && (!cat || r.category === cat)).reduce((a, r) => a + r.total, 0);
+  const sum = (kind: string, nature: string, cat?: string) => data.dre.filter((r) => r.kind === kind && r.nature === nature && (!cat || r.category === cat)).reduce((a, r) => a + Math.round(r.total * 100), 0) / 100; // soma em centavos inteiros; divide só na exibição
   const cats = (kind: string) => [...new Set(data.dre.filter((r) => r.kind === kind).map((r) => r.category))];
-  const recurring = active.filter((e) => e.recurring && e.kind === "despesa" && e.nature === "real" && e.occurred_on.startsWith(data.month)).reduce((a, e) => a + e.amount, 0);
+  const recurring = active.filter((e) => e.recurring && e.kind === "despesa" && e.nature === "real" && e.occurred_on.startsWith(data.month)).reduce((a, e) => a + Math.round(e.amount * 100), 0) / 100;
   const months = [...new Set(data.months.map((r) => r.month))];
   const at = (m: string, kind: string, nature: string) => data.months.find((r) => r.month === m && r.kind === kind && r.nature === nature)?.total ?? 0;
   const hasReal = active.some((e) => e.nature === "real");

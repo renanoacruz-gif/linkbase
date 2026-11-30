@@ -520,3 +520,6 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 
 /* Tags da Ficha: leitura e toque */
 a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36px }
+.toast .toast-x { margin-left: auto; color: #fff; opacity: .7; display: grid; place-items: center; padding: 4px; min-width: 28px; min-height: 28px }
+.toast .toast-x:hover { opacity: 1 }
+.toast button:not(.toast-x) ~ .toast-x { margin-left: 0 }

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Icon } from "./icons";
+import { bus } from "@/client/api";
 import { CATEGORY_BY_SLUG, LINK_STATUS, ANALYSIS_STATUS } from "@/lib/taxonomy";
 
 export function Dialog({ title, onClose, children, footer, wide, label }: { title?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; label?: string }) {
@@ -203,3 +204,32 @@ export function ItemLink({ id, children, className }: { id: string; children: Re
   return <Link href={`/ficha?id=${id}`} className={className}>{children}</Link>;
 }
 
+
+// Avisos temporários (Shell e Office). Erros e avisos com ação ficam mais tempo; pausam com mouse ou foco; têm botão fechar.
+type ToastData = { id: number; msg: string; error?: boolean; action?: { label: string; run: () => void } };
+function ToastItem({ t, onDone }: { t: ToastData; onDone: () => void }) {
+  const [paused, setPaused] = useState(false);
+  const ms = t.error || t.action ? 9000 : 5200;
+  useEffect(() => {
+    if (paused) return;
+    const id = setTimeout(onDone, ms);
+    return () => clearTimeout(id);
+  }, [paused, ms, onDone]);
+  return (
+    <div className={`toast${t.error ? " err" : ""}`} role={t.error ? "alert" : undefined} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <Icon name={t.error ? "warning" : "check"} size={18} />
+      <span>{t.msg}</span>
+      {t.action && <button onClick={() => { t.action!.run(); onDone(); }}>{t.action.label}</button>}
+      <button className="toast-x" aria-label="Fechar aviso" onClick={onDone}><Icon name="x" size={14} /></button>
+    </div>
+  );
+}
+export function Toasts() {
+  const [list, setList] = useState<ToastData[]>([]);
+  useEffect(() => bus.on("toast", (t) => setList((l) => [...l.slice(-2), t as ToastData])), []);
+  return (
+    <div className="toasts" aria-live="polite">
+      {list.map((t) => <ToastItem key={t.id} t={t} onDone={() => setList((l) => l.filter((x) => x.id !== t.id))} />)}
+    </div>
+  );
+}
