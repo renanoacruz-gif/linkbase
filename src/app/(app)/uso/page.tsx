@@ -61,7 +61,7 @@ export default function UsagePage() {
   const srcMax = Math.max(1, ...data.sources.map((s) => s.n));
 
   return (
-    <div className="content" style={{ maxWidth: 980 }}>
+    <div className="content">
       <div className="page-head">
         <div>
           <h1>Meu uso no LinkBase</h1>

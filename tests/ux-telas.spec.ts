@@ -72,3 +72,23 @@ test("celular: Menu abre todas as seções fora da barra inferior; Biblioteca se
   await expect(p.getByRole("dialog")).toHaveCount(0);
   await ctx.close();
 });
+
+test("celular: Mapa começa com a legenda recolhida; Ficha guarda Coleção/Projeto/Editar em 'Mais ações'", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const login = await ctx.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
+  expect(login.ok()).toBeTruthy();
+  const first = (await (await ctx.request.get(`${APP}/api/items?limit=1`)).json()).items[0];
+  const p = await ctx.newPage();
+  await p.goto("/mapa");
+  await expect(p.getByLabel("Destacar nós")).toBeHidden();
+  await p.getByRole("button", { name: "Legenda e filtros" }).click();
+  await expect(p.getByLabel("Destacar nós")).toBeVisible();
+  await p.getByRole("button", { name: "Recolher" }).click();
+  await expect(p.getByLabel("Destacar nós")).toBeHidden();
+
+  await p.goto(`/ficha?id=${first.id}`);
+  await expect(p.getByRole("button", { name: "Coleção", exact: true })).toBeHidden();
+  await p.getByRole("button", { name: "Mais ações" }).click();
+  for (const n of ["Coleção", "Projeto", "Editar"]) await expect(p.getByRole("menuitem", { name: n })).toBeVisible();
+  await ctx.close();
+});

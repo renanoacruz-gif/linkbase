@@ -50,7 +50,7 @@ export function Dialog({ title, onClose, children, footer, wide, label }: { titl
   );
 }
 
-export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; title?: string };
+export type MenuItem = { label: string; icon?: string; onClick: () => void; danger?: boolean; title?: string; mobileOnly?: boolean };
 // Menu "mais ações": botão com aria-haspopup, itens role=menuitem, fecha com Esc ou clique fora.
 export function ActionMenu({ label = "Mais ações", items }: { label?: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
@@ -67,7 +67,7 @@ export function ActionMenu({ label = "Mais ações", items }: { label?: string; 
     <div className="amenu" ref={ref}>
       <button type="button" className="btn sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" /> {label}</button>
       {open && <div className="amenu-list" role="menu" aria-label={label}>
-        {items.map((it) => <button key={it.label} type="button" role="menuitem" className={it.danger ? "danger" : undefined} title={it.title} onClick={() => { setOpen(false); it.onClick(); }}>{it.icon && <Icon name={it.icon} />} {it.label}</button>)}
+        {items.map((it) => <button key={it.label} type="button" role="menuitem" className={[it.danger ? "danger" : "", it.mobileOnly ? "m-only" : ""].filter(Boolean).join(" ") || undefined} title={it.title} onClick={() => { setOpen(false); it.onClick(); }}>{it.icon && <Icon name={it.icon} />} {it.label}</button>)}
       </div>}
     </div>
   );

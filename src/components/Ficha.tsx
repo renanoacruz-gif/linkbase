@@ -115,10 +115,13 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
         <select className="select" style={{ width: "auto", minHeight: 30, padding: "4px 30px 4px 10px", fontSize: 12.5 }} value={it.personal_status as string} onChange={(e) => patch({ personal_status: e.target.value })} aria-label="Minha relação com o conteúdo">
           {Object.entries(PERSONAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <button className="btn sm" onClick={() => setPicker("collection")}><Icon name="collection" /> Coleção</button>
-        <button className="btn sm" onClick={() => setPicker("project")}><Icon name="project" /> Projeto</button>
-        <button className="btn sm" onClick={() => setEdit(true)}><Icon name="edit" /> Editar</button>
+        <button className="btn sm d-only" onClick={() => setPicker("collection")}><Icon name="collection" /> Coleção</button>
+        <button className="btn sm d-only" onClick={() => setPicker("project")}><Icon name="project" /> Projeto</button>
+        <button className="btn sm d-only" onClick={() => setEdit(true)}><Icon name="edit" /> Editar</button>
         <ActionMenu items={[
+          { label: "Coleção", icon: "collection", mobileOnly: true, onClick: () => setPicker("collection") },
+          { label: "Projeto", icon: "project", mobileOnly: true, onClick: () => setPicker("project") },
+          { label: "Editar", icon: "edit", mobileOnly: true, onClick: () => setEdit(true) },
           ...((it.url || it.kind !== "link") ? [{ label: "Reanalisar", icon: "refresh", title: "Analisar novamente com regras locais", onClick: () => run(`items/${it.id}/analyze`, {}, "Nova análise na fila.") }] : []),
           ...((it.url || it.kind !== "link") ? [{ label: "Analisar com IA", icon: "sparkles", onClick: () => run(`items/${it.id}/analyze`, { ai: true }, "Análise com IA na fila (respeita seus limites).") }] : []),
           ...(it.url ? [{ label: "Verificar", icon: "eye", onClick: () => run(`items/${it.id}/check`, {}, "Verificação de disponibilidade na fila.") }] : []),

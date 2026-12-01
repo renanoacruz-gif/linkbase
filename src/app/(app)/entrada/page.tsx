@@ -40,6 +40,7 @@ export default function InboxPage() {
   };
   const total = sections.reduce((a, s) => a + s.n, 0);
 
+  const retryBtn = (cls: string) => <button className={`btn ${cls}`.trim()} onClick={async () => { await api("items/bulk", { body: { ids: data!.errors.map((i) => i.id), action: "analyze" } }); bus.emit("jobs"); toast("Novas tentativas na fila."); }}><Icon name="refresh" /> Tentar novamente as falhas</button>;
   return (
     <div className="content wide">
       <div className="page-head">
@@ -48,12 +49,13 @@ export default function InboxPage() {
           <p className="sub">Conteúdos recém-adicionados, pendentes de análise ou com informações incompletas.{jobs && jobs.queued + jobs.running > 0 ? ` ${jobs.queued + jobs.running} na fila agora.` : ""}</p>
         </div>
         <div className="actions">
-          {(data?.errors.length || 0) > 0 && <button className="btn" onClick={async () => { await api("items/bulk", { body: { ids: data!.errors.map((i) => i.id), action: "analyze" } }); bus.emit("jobs"); toast("Novas tentativas na fila."); }}><Icon name="refresh" /> Tentar novamente as falhas</button>}
+          {(data?.errors.length || 0) > 0 && retryBtn("d-only")}
         </div>
       </div>
       <div className="chips scroll" style={{ marginBottom: 18 }}>
         <Seg label="Seções" value={tab} onChange={setTab} options={[{ value: "tudo", label: `Tudo · ${total}` }, ...sections.map((s) => ({ value: s.key, label: `${s.label}${s.n ? ` · ${s.n}` : ""}` }))]} />
       </div>
+      {(data?.errors.length || 0) > 0 && <div className="m-only" style={{ marginBottom: 14 }}>{retryBtn("")}</div>}
       {loading && !data ? <SkeletonList /> : !data ? null : total === 0 ? (
         <Empty title="Tudo em ordem." center>Nenhum conteúdo pendente, duplicado ou aguardando decisão.</Empty>
       ) : (
