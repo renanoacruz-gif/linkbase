@@ -150,11 +150,12 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
         {show(d.project_applications) && <><dt>Nos meus projetos</dt><dd>{d.project_applications}</dd></>}
         <dt>Categoria</dt><dd>{cats.join(" · ") || "—"}{it.subcategory ? <span className="muted"> — {it.subcategory as string}</span> : null}</dd>
         {show(it.tags) && <><dt>Tags</dt><dd><span className="chips">{(it.tags as string[]).map((t) => <Link key={t} className="tag" href={`/buscar?q=${encodeURIComponent(t)}`}>{t}</Link>)}</span></dd></>}
-        {it.pricing !== "desconhecido" || technical ? <><dt>Preço</dt><dd>{PRICING[it.pricing as string]}</dd></> : null}
-        {technical && <><dt>Open source</dt><dd>{OPEN_SOURCE[it.open_source as string]}</dd></>}
+        {it.pricing !== "desconhecido" ? <><dt>Preço</dt><dd>{PRICING[it.pricing as string]}</dd></> : null}
+        {technical && it.open_source !== "nao_verificado" ? <><dt>Open source</dt><dd>{OPEN_SOURCE[it.open_source as string]}</dd></> : null}
         {show(it.platforms) && <><dt>Plataformas</dt><dd>{(it.platforms as string[]).join(", ")}</dd></>}
         {show(it.install) && <><dt>Instalação</dt><dd>{(it.install as string[]).join(", ")}</dd></>}
         {show(it.requirements) && <><dt>Requisitos</dt><dd>{it.requirements as string}</dd></>}
+        {technical && (it.pricing === "desconhecido" || it.open_source === "nao_verificado") ? <><dt>Não identificado</dt><dd className="muted">{[it.pricing === "desconhecido" ? "custo" : "", it.open_source === "nao_verificado" ? "licença aberta (open source)" : ""].filter(Boolean).join(" · ")}</dd></> : null}
         <dt>Data de inclusão</dt><dd className="num">{fmtDate(it.added_at, { day: "2-digit", month: "long", year: "numeric" })}{it.source ? <span className="muted"> · via {SOURCE_LABEL[String(it.source)] || String(it.source).replace("_", " ")}</span> : null}</dd>
         <dt>Última verificação</dt><dd className="num">{fmtDate(it.last_checked_at)} · {label(LINK_STATUS, it.link_status as string)}{it.final_url ? <span className="muted"> → {hostLabel(String(it.final_url).replace(/^https?:\/\//, ""))}</span> : null}</dd>
         <dt>Análise</dt><dd>{label(ANALYSIS_STATUS, it.analysis_status as string)}{it.analysis_source ? <span className="muted"> · {String(it.analysis_source).startsWith("ia") ? `IA (${String(it.analysis_source).slice(3)})` : ANALYSIS_SOURCE[String(it.analysis_source)] || "regras locais, sem IA"}</span> : null}{it.analysis_error ? <span className="bad"> · {it.analysis_error as string}</span> : null}</dd>

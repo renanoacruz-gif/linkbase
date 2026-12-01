@@ -92,3 +92,15 @@ test("celular: Mapa começa com a legenda recolhida; Ficha guarda Coleção/Proj
   for (const n of ["Coleção", "Projeto", "Editar"]) await expect(p.getByRole("menuitem", { name: n })).toBeVisible();
   await ctx.close();
 });
+
+test("Ficha: dados 'Desconhecido/Não verificado' viram uma linha única 'Não identificado'", async ({ page }) => {
+  const login = await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
+  expect(login.ok()).toBeTruthy();
+  const list = (await (await page.request.get(`${APP}/api/items?limit=50`)).json()).items as { id: string; content_type: string; pricing: string; open_source: string }[];
+  const alvo = list.find((i) => ["ferramenta", "api", "site", "github", "aplicativo", "skill", "pacote", "extensao"].includes(i.content_type) && i.pricing === "desconhecido" && i.open_source === "nao_verificado");
+  expect(alvo, "precisa de item técnico sem preço e sem open source verificados").toBeTruthy();
+  await page.goto(`/ficha?id=${alvo!.id}`);
+  await expect(page.getByText("Não identificado", { exact: true })).toBeVisible();
+  await expect(page.getByText("Desconhecido", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Não verificado", { exact: true })).toHaveCount(0);
+});
