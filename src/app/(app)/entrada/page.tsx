@@ -46,7 +46,7 @@ export default function InboxPage() {
       <div className="page-head">
         <div>
           <h1>Caixa de entrada</h1>
-          <p className="sub">Conteúdos recém-adicionados, pendentes de análise ou com informações incompletas.{jobs && jobs.queued + jobs.running > 0 ? ` ${jobs.queued + jobs.running} na fila agora.` : ""}</p>
+          <p className="sub">Sua fila de triagem: itens recém-adicionados, em análise, sem identificação, duplicados ou com falha.{jobs && jobs.queued + jobs.running > 0 ? ` ${jobs.queued + jobs.running} na fila agora.` : ""}</p>
         </div>
         <div className="actions">
           {(data?.errors.length || 0) > 0 && retryBtn("d-only")}

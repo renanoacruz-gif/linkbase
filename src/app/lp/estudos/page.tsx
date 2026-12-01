@@ -34,13 +34,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       }
       points={[
         ["check", "Diga para quê ao salvar", "Marque se é para estudar, testar ou avaliar. Depois marque o que virou prática e o que você concluiu."],
-        ["clock", "Resgate da semana", "Cinco itens parados por vez, com uma pergunta só: estou usando, já usei, ainda quero ou arquivo?"],
+        ["clock", "Revisão da semana", "Cinco itens parados por vez, com uma pergunta só: estou usando, já usei, ainda quero ou arquivo?"],
         ["eye", "Meu uso", "Uma tela sua mostra quanto da biblioteca você aproveita, o que está parado e o que nunca experimentou."],
       ]}
       proofTitle="Sem culpa e sem perder nada"
       proof={[
         ["Arquivar não é apagar", "O item sai da frente e continua na busca, com as suas anotações."],
-        ["Cinco por semana, não cinquenta", "O resgate não vira uma lista infinita de pendências para você fugir."],
+        ["Cinco por semana, não cinquenta", "A revisão não vira uma lista infinita de pendências para você fugir."],
         ["Sem pontos nem sequências", "Nada de prêmio por salvar mais. A medida é o que você usou, não o quanto acumulou."],
         ["Só você vê", "Seus números de uso não são compartilhados nem usados para publicidade."],
       ]}

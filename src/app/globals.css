@@ -50,7 +50,8 @@ html { -webkit-text-size-adjust: 100%; background: var(--bg); scroll-padding-top
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-ui); overflow-x: clip; -webkit-font-smoothing: antialiased }
 button, input, select, textarea { font: inherit; color: inherit }
 a { color: inherit; text-decoration: none }
-a.link, .prose a { color: var(--hl); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px }
+a.link, .prose a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--hl); text-underline-offset: 3px; text-decoration-thickness: 1px }
+a.link:hover, .prose a:hover { text-decoration-thickness: 2px }
 img { max-width: 100% }
 :focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; border-radius: 6px }
 ::selection { background: var(--lime); color: var(--on-accent) }
@@ -453,7 +454,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .uso-idle-i { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair-2); background: var(--sunken); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s }
 .uso-idle-i:hover { border-color: var(--hair-3); transform: translateX(2px) }
 .uso-idle-i > b { font: 600 26px/1 var(--f-head); text-align: right } .uso-idle-i .t { display: block; font-weight: 500 } .uso-idle-i .d { display: block; font-size: 13px; color: var(--muted) }
-.uso-idle-i .go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hl); white-space: nowrap } .uso-idle-i .go svg { width: 14px; height: 14px }
+.uso-idle-i .go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); white-space: nowrap } .uso-idle-i .go svg { width: 14px; height: 14px; color: var(--hl) } .uso-idle-i:hover .go { color: var(--ink) }
 .uso-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px }
 .uso-bars { display: flex; align-items: flex-end; gap: 6px; height: 110px } .uso-bars i { flex: 1; border-radius: 4px 4px 2px 2px; background: var(--hair-3); min-height: 3px; transition: height .4s var(--ease) } .uso-bars i.on { background: var(--hl) }
 .uso-axis { display: flex; justify-content: space-between; font: 11px var(--f-label); color: var(--muted); margin-top: 8px }
@@ -590,3 +591,7 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 .legend-body { display: grid; gap: 8px }
 .legend-body[hidden] { display: none }
 @media (max-width: 767px) { .graph-legend.closed { padding: 6px 8px 6px 14px; gap: 0 } }
+
+/* Jakob F3: exclusão definitiva por item com menos peso que Restaurar */
+.btn.danger.quiet { border-color: transparent }
+.btn.danger.quiet:hover { border-color: color-mix(in srgb, var(--bad) 35%, transparent) }
