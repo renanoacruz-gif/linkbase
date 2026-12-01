@@ -569,3 +569,20 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 .scrim { background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px) }
 .palette .opt[aria-selected=true] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 10%, transparent), color-mix(in srgb, var(--hl) 2%, transparent)) }
 :root[data-theme=light] .tabbar a[aria-current=page]::after { background: linear-gradient(180deg, color-mix(in srgb, var(--hl) 12%, transparent), transparent) }
+
+/* Jakob F1: menu do celular + controles da Biblioteca em duas linhas */
+.menulist { display: grid; gap: 2px; padding: 4px 0 }
+.menulist + .menulist { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--hair) }
+.menurow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 10px; border-radius: 12px; color: var(--ink); text-decoration: none }
+.menurow svg { width: 20px; height: 20px; flex: none }
+.menurow > svg:last-child { width: 16px; height: 16px }
+.menurow > span:not(.count) { flex: 1 }
+.menurow > svg:last-child { color: var(--muted) }
+.menurow:hover, .menurow:active { background: var(--surface-2) }
+.menurow[aria-current=page] { background: var(--accent-soft) }
+@media (max-width: 760px) {
+  .libbar > .input { flex: 1 1 100% !important }
+  .libbar > .select { flex: 1 1 0 !important; min-width: 0; font-size: 14px; padding-left: 10px }
+  .libbar .seg button { padding-left: 9px; padding-right: 9px }
+  .libbar > .btn { padding-left: 12px; padding-right: 12px }
+}
