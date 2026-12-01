@@ -372,7 +372,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
           )}
           {q.trim() && !loading && !hits.length && <div className="grp" style={{ paddingBottom: 10 }}>Nada encontrado na biblioteca para “{q}”.</div>}
         </div>
-        <footer><span>↑↓ navegar</span><span>↵ abrir</span><span>esc fechar</span></footer>
+        <footer><span><kbd>↑↓</kbd>navegar</span><span><kbd>↵</kbd>abrir</span><span><kbd>esc</kbd>fechar</span></footer>
       </div>
     </div>
   );

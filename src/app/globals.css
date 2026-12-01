@@ -523,3 +523,49 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 .toast .toast-x { margin-left: auto; color: #fff; opacity: .7; display: grid; place-items: center; padding: 4px; min-width: 28px; min-height: 28px }
 .toast .toast-x:hover { opacity: 1 }
 .toast button:not(.toast-x) ~ .toast-x { margin-left: 0 }
+
+/* ================= Polimento visual (refs. 21st: Limelight Nav, Command Menu, cards) ================= */
+:root { --glow: rgba(198, 255, 0, .38); --edge: rgba(255, 255, 255, .045) }
+:root[data-theme=light] { --glow: rgba(19, 92, 58, .28); --edge: rgba(255, 255, 255, .9) }
+@media (prefers-color-scheme: light) { :root[data-theme=system] { --glow: rgba(19, 92, 58, .28); --edge: rgba(255, 255, 255, .9) } }
+
+/* Caixa de seleção própria (a nativa é um quadrado branco no tema escuro) */
+.check { -webkit-appearance: none; appearance: none; position: relative; display: inline-grid; place-content: center; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 5px; border: 1.5px solid var(--hair-3); background: var(--sunken); transition: background .15s, border-color .15s, transform .12s var(--ease) }
+.check:hover { border-color: color-mix(in srgb, var(--hl) 60%, var(--hair-3)) }
+.check:active { transform: scale(.92) }
+.check:checked { background: var(--hl); border-color: var(--hl) }
+.check:checked::after { content: ""; width: 11px; height: 11px; background: var(--bg); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat }
+
+/* Estado "ainda não dá": neutro, o verde-limão fica só para ação disponível */
+.btn.primary:disabled { opacity: 1; background: var(--surface-2); border-color: var(--hair-3); color: var(--muted) }
+.btn.primary:not(:disabled):hover { box-shadow: 0 0 0 4px var(--accent-soft), 0 10px 26px -10px var(--glow) }
+
+/* Superfícies: borda de luz no topo, hover com tom da marca */
+.panel, .tile, .filters { box-shadow: inset 0 1px 0 var(--edge) }
+.tile:hover { border-color: color-mix(in srgb, var(--hl) 38%, var(--hair-3)); box-shadow: var(--lift), inset 0 1px 0 var(--edge) }
+@supports (corner-shape: squircle) { .panel, .tile, .filters { corner-shape: squircle; border-radius: 20px } }
+
+/* Navegação: luz que acompanha o item ativo (sidebar e barra inferior) */
+.nav a[aria-current=page] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 10%, transparent), transparent 85%), var(--surface) }
+.tabbar a { position: relative }
+.tabbar a > * { position: relative; z-index: 1 }
+.tabbar a[aria-current=page]::before { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 3px; margin-left: -17px; border-radius: 0 0 4px 4px; background: var(--hl); box-shadow: 0 4px 16px 1px var(--glow); animation: limelight .38s var(--ease) }
+.tabbar a[aria-current=page]::after { content: ""; position: absolute; top: 3px; left: 50%; width: 64px; height: 46px; margin-left: -32px; clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, color-mix(in srgb, var(--hl) 20%, transparent), transparent); pointer-events: none; animation: limelight .38s var(--ease) }
+@keyframes limelight { from { opacity: 0; transform: translateY(-4px) scaleX(.5) } }
+@media (prefers-reduced-motion: reduce) { .tabbar a[aria-current=page]::before, .tabbar a[aria-current=page]::after { animation: none } .check { transition: none } }
+
+/* Início: categorias com barra visível; gaveta com a ficha da frente em destaque */
+.catlist .bar { height: 5px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 55%, transparent), var(--hl)); box-shadow: 0 0 12px -2px var(--glow) }
+.drawer .card3:nth-child(1) { opacity: .7 }
+.drawer .card3:nth-child(2) { opacity: .92 }
+.drawer .card3:nth-child(3) { border-color: color-mix(in srgb, var(--lime) 30%, #2B302D); box-shadow: 0 20px 40px rgba(0, 0, 0, .5), 0 0 44px -12px rgba(198, 255, 0, .3) }
+
+/* Biblioteca: linha selecionada com degradê da marca (antes: tom de oliva chapado) */
+.irow[aria-current=true] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 9%, transparent), color-mix(in srgb, var(--hl) 1%, transparent)) }
+
+/* Paleta ⌘K: títulos de grupo em caixa-alta e atalhos como teclas */
+.palette .grp { font: 600 10.5px var(--f-label); letter-spacing: .08em; text-transform: uppercase }
+.palette footer kbd { margin: 0 6px 0 0; background: var(--surface-2) }
+.scrim { background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px) }
+.palette .opt[aria-selected=true] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 10%, transparent), color-mix(in srgb, var(--hl) 2%, transparent)) }
+:root[data-theme=light] .tabbar a[aria-current=page]::after { background: linear-gradient(180deg, color-mix(in srgb, var(--hl) 12%, transparent), transparent) }
