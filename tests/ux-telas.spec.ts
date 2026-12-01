@@ -46,10 +46,29 @@ test("Biblioteca: título provisório sem protocolo; Ficha não repete o resumo 
   await page.goto("/biblioteca");
   await expect(page.getByText(semTitulo!.url!.replace(/^https?:\/\//, ""), { exact: true }).first()).toBeVisible();
   await expect(page.getByText(semTitulo!.url!, { exact: true })).toHaveCount(0);
-  await expect(page.getByPlaceholder("Filtrar a biblioteca")).toBeVisible();
+  await expect(page.getByPlaceholder("Filtrar nesta lista")).toBeVisible();
   const igual = list.find((i) => i.summary && i.summary === i.what_it_does);
   if (igual) {
     await page.goto(`/ficha?id=${igual.id}`);
     await expect(page.getByText("O que faz", { exact: true })).toHaveCount(0);
   }
+});
+
+test("celular: Menu abre todas as seções fora da barra inferior; Biblioteca sem chips e com ajuda '?'", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const login = await ctx.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
+  expect(login.ok()).toBeTruthy();
+  const p = await ctx.newPage();
+  await p.goto("/biblioteca");
+  await expect(p.locator(".chips.scroll")).toHaveCount(0);
+  await expect(p.getByRole("link", { name: "Como usar o LinkBase" })).toBeVisible();
+  await p.getByRole("button", { name: "Menu" }).click();
+  const dlg = p.getByRole("dialog", { name: "Menu" });
+  for (const n of ["Caixa de entrada", "Coleções", "Prompts", "Mapa de conhecimento", "Importar", "Meu uso", "Lixeira", "Configurações", "Como usar"]) {
+    await expect(dlg.getByRole("link", { name: n })).toBeVisible();
+  }
+  await dlg.getByRole("link", { name: "Coleções" }).click();
+  await expect(p).toHaveURL(/\/colecoes/);
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await ctx.close();
 });

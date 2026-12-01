@@ -48,6 +48,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const [palette, setPalette] = useState<string | null>(null);
   const [add, setAdd] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmReq | null>(null);
   const [drag, setDrag] = useState(false);
   const [outbox, setOutbox] = useState(0);
@@ -197,11 +198,11 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="spinner" style={{ width: 12, height: 12 }} /> <span className="num">{busy}</span> <span className="d-only">em análise</span>
             </Link>
           )}
-          <Link href="/comece" className="btn ghost icon" aria-label="Como usar o LinkBase" title="Como usar"><Icon name="info" /></Link>
+          <Link href="/comece" className="btn ghost icon" aria-label="Como usar o LinkBase" title="Ajuda: como usar"><Icon name="help" /></Link>
           <button className="searchpill d-only" onClick={() => setPalette("")} aria-label="Pesquisar (Ctrl+K)">
             <Icon name="search" size={16} /> <span className="txt">Pesquisar na biblioteca</span> <kbd>⌘K</kbd>
           </button>
-          <Link href="/configuracoes" className="btn ghost icon m-only" aria-label="Configurações"><Icon name="settings" /></Link>
+          <button className="btn ghost icon m-only" onClick={() => setMenu(true)} aria-label="Menu" aria-haspopup="dialog"><Icon name="menu" /></button>
           <button className="btn primary d-only" onClick={() => setAdd("")}><Icon name="plus" /> Adicionar</button>
         </header>
         <main id="conteudo" tabIndex={-1}>{children}</main>
@@ -219,6 +220,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {palette !== null && <Palette initial={palette} onClose={() => setPalette(null)} />}
       {add !== null && <AddSheet preset={add} onClose={() => setAdd(null)} />}
+      {menu && <MenuSheet inbox={counts?.inbox || 0} onClose={() => setMenu(false)} />}
       {confirm && (
         <Dialog title={confirm.msg} onClose={() => { confirm.resolve(false); setConfirm(null); }}
           footer={<>
@@ -379,6 +381,38 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
 }
 
 // ---------- Adicionar ----------
+// Menu do celular: todas as seções que não cabem na barra inferior.
+const MENU_MORE = [
+  { href: "/entrada", label: "Caixa de entrada", icon: "inbox" },
+  { href: "/colecoes", label: "Coleções", icon: "collection" },
+  { href: "/prompts", label: "Prompts", icon: "prompt" },
+  { href: "/mapa", label: "Mapa de conhecimento", icon: "map" },
+  { href: "/importar", label: "Importar", icon: "upload" },
+];
+const MENU_ACCOUNT = [
+  { href: "/uso", label: "Meu uso", icon: "clock" },
+  { href: "/lixeira", label: "Lixeira", icon: "trash" },
+  { href: "/configuracoes", label: "Configurações", icon: "settings" },
+  { href: "/comece", label: "Como usar", icon: "help" },
+];
+function MenuSheet({ inbox, onClose }: { inbox: number; onClose: () => void }) {
+  const path = usePathname();
+  const group = (items: typeof MENU_MORE) => items.map((n) => (
+    <Link key={n.href} href={n.href} className="menurow" onClick={onClose} aria-current={path === n.href || path.startsWith(n.href + "/") ? "page" : undefined}>
+      <Icon name={n.icon} />
+      <span>{n.label}</span>
+      {n.href === "/entrada" && inbox > 0 ? <span className="count alert">{inbox}</span> : null}
+      <Icon name="chevronRight" size={16} />
+    </Link>
+  ));
+  return (
+    <Dialog title="Menu" onClose={onClose}>
+      <nav className="menulist" aria-label="Menu">{group(MENU_MORE)}</nav>
+      <nav className="menulist" aria-label="Conta e ajuda">{group(MENU_ACCOUNT)}</nav>
+    </Dialog>
+  );
+}
+
 function AddSheet({ preset, onClose }: { preset: string; onClose: () => void }) {
   const [mode, setMode] = useState<"links" | "nota" | "arquivo">("links");
   const [text, setText] = useState(preset);

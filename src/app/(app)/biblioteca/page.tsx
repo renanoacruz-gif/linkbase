@@ -1,6 +1,5 @@
 "use client";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, changed, toast, useApi, localSearch, bus } from "@/client/api";
 import { ItemRow, ItemTile, ItemTable, SkeletonList, type Item } from "@/components/ItemViews";
@@ -86,15 +85,8 @@ function Library() {
           <p className="sub num">{loading && !data ? "Carregando…" : `${data?.total ?? 0} referência(s)${activeCount ? " com filtros" : ""}`}{data?.semantic ? " · inclui busca semântica" : ""}{fromCache ? " · offline" : ""}</p>
         </div>
       </div>
-      <div className="chips scroll m-only" style={{ marginBottom: 12 }}>
-        <Link className="chip" href="/entrada"><Icon name="inbox" size={14} /> Entrada</Link>
-        <Link className="chip" href="/colecoes"><Icon name="collection" size={14} /> Coleções</Link>
-        <Link className="chip" href="/prompts"><Icon name="prompt" size={14} /> Prompts</Link>
-        <Link className="chip" href="/mapa"><Icon name="map" size={14} /> Mapa</Link>
-        <Link className="chip" href="/importar"><Icon name="upload" size={14} /> Importar</Link>
-      </div>
       <form className="libbar" role="search" onSubmit={(e) => { e.preventDefault(); setParam("q", q.trim() || null); }}>
-        <input className="input" style={{ flex: "1 1 220px", minHeight: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar a biblioteca" aria-label="Pesquisar na biblioteca" />
+        <input className="input" style={{ flex: "1 1 220px", minHeight: 36 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar nesta lista" aria-label="Pesquisar na biblioteca" />
         <button type="button" className={`btn${activeCount ? " primary" : ""}`} onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}><Icon name="filter" /> Filtros{activeCount ? ` (${activeCount})` : ""}</button>
         <select className="select" style={{ width: "auto", minHeight: 36 }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordenar">
           <option value="recent">Mais recentes</option><option value="oldest">Mais antigos</option><option value="title">Título A–Z</option><option value="updated">Atualizados</option><option value="priority">Prioridade</option>
