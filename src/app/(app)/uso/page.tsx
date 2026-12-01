@@ -51,7 +51,7 @@ export default function UsagePage() {
   const on = feats.filter((x) => x.on), off = feats.filter((x) => !x.on);
 
   const idle: { n: number; t: string; d: string; href: string; cta: string }[] = [
-    { n: t.idle, t: "guardados há mais de 30 dias e sem uso", d: "Continuam como “Salvo” e você não reabriu no último mês.", href: "/#resgate", cta: "Fazer o resgate da semana" },
+    { n: t.idle, t: "guardados há mais de 30 dias e sem uso", d: "Continuam como “Salvo” e você não reabriu no último mês.", href: "/#resgate", cta: "Fazer a revisão da semana" },
     { n: t.loose, t: "fora de coleções e projetos", d: "Soltos na biblioteca: só aparecem se você buscar.", href: "/biblioteca", cta: "Organizar" },
     { n: t.pending, t: "esperando você na Caixa de entrada", d: "Incompletos ou que não puderam ser lidos.", href: "/entrada", cta: "Abrir a Caixa de entrada" },
     { n: t.broken, t: "com link fora do ar", d: "Removidos, inválidos ou indisponíveis na última verificação.", href: "/entrada", cta: "Ver quais são" },

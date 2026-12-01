@@ -29,14 +29,14 @@ export function RescueCard() {
   };
   const total = Math.min(data.per_week, data.handled + data.items.length);
   return (
-    <section id="resgate" className="rescue" aria-label="Resgate da semana">
+    <section id="resgate" className="rescue" aria-label="Revisão da semana">
       <div className="section-head">
-        <h2>Resgate da semana</h2>
+        <h2>Revisão da semana</h2>
         <span className="label num">{Math.min(data.handled, total)} de {total}</span>
         <span className="more">{data.idle > data.items.length ? `${data.idle.toLocaleString("pt-BR")} parados no total` : ""}</span>
       </div>
       {data.items.length === 0 ? (
-        <p className="rescue-done"><Icon name="check" /> Resgate desta semana concluído. Semana que vem tem mais.</p>
+        <p className="rescue-done"><Icon name="check" /> Revisão desta semana concluída. Semana que vem tem mais.</p>
       ) : (
         <>
           <p className="muted" style={{ margin: "0 0 10px", fontSize: 13.5 }}>Você guardou há mais de um mês e não voltou. O que fazer com cada um?</p>

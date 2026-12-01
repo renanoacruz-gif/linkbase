@@ -51,7 +51,7 @@ export default function TrashPage() {
               </span>
               <span className="meta row-gap">
                 <button className="btn sm" onClick={() => restore(r)}><Icon name="refresh" /> Restaurar</button>
-                <button className="btn sm danger" onClick={() => purge([r], false)}><Icon name="trash" /> Excluir definitivamente</button>
+                <button className="btn sm danger quiet" onClick={() => purge([r], false)}><Icon name="trash" /> Excluir definitivamente</button>
               </span>
             </div>
           ))}
