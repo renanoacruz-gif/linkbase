@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, type SimulationNodeDatum, type SimulationLinkDatum } from "d3-force";
 import { useApi } from "@/client/api";
 import { Empty } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { CATEGORY_BY_SLUG, RELATION_TYPES } from "@/lib/taxonomy";
 
 type N = SimulationNodeDatum & { id: string; kind: "item" | "cat" | "proj"; label: string; ref?: string; deg: number };
@@ -14,6 +15,8 @@ export default function MapPage() {
   const { data, loading } = useApi<G>("graph");
   const [show, setShow] = useState({ cat: true, proj: true, onlyConnected: false });
   const [focus, setFocus] = useState("");
+  const [legendOpen, setLegendOpen] = useState(true);
+  useEffect(() => { if (window.matchMedia("(max-width: 767px)").matches) setLegendOpen(false); }, []);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -141,8 +144,12 @@ export default function MapPage() {
     <div className="graph-wrap">
       <canvas ref={canvas} role="img" aria-label={`Mapa de conhecimento com ${data.items.length} referências e ${relCount} relações. Use a Biblioteca para navegação por teclado.`} />
       <div ref={tip} className="graph-tip" hidden />
-      <div className="graph-legend">
-        <b style={{ fontFamily: "var(--f-head)", fontSize: 14 }}>Mapa de conhecimento</b>
+      <div className={`graph-legend${legendOpen ? "" : " closed"}`}>
+        <div className="row-gap" style={{ justifyContent: "space-between" }}>
+          <b style={{ fontFamily: "var(--f-head)", fontSize: 14 }}>Mapa de conhecimento</b>
+          <button type="button" className="btn sm ghost m-only" aria-expanded={legendOpen} aria-controls="graph-legend-body" onClick={() => setLegendOpen((o) => !o)}><Icon name={legendOpen ? "chevronDown" : "filter"} size={14} /> {legendOpen ? "Recolher" : "Legenda e filtros"}</button>
+        </div>
+        <div id="graph-legend-body" className="legend-body" hidden={!legendOpen}>
         <span className="muted">{data.items.length} referências · {relCount} relações · {data.projectLinks.length} vínculos com projetos</span>
         <input className="input" style={{ minHeight: 32 }} placeholder="Destacar…" value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Destacar nós" />
         <span><i style={{ background: "var(--ink-2)" }} />Referência <i style={{ border: "2px solid var(--hl)", marginLeft: 10 }} />Categoria <i style={{ border: "2px solid #2FA36A", marginLeft: 10 }} />Projeto</span>
@@ -151,6 +158,7 @@ export default function MapPage() {
         <label className="row-gap"><input type="checkbox" className="check" checked={show.proj} onChange={(e) => setShow({ ...show, proj: e.target.checked })} /> Projetos</label>
         <label className="row-gap"><input type="checkbox" className="check" checked={show.onlyConnected} onChange={(e) => setShow({ ...show, onlyConnected: e.target.checked })} /> Só itens com relações</label>
         <span className="muted" title={Object.values(RELATION_TYPES).join(", ")}>Arraste para mover · role ou faça pinça para zoom · clique para abrir</span>
+        </div>
       </div>
     </div>
   );
