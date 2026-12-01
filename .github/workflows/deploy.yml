@@ -60,6 +60,9 @@ jobs:
       - name: Instalar wrangler
         working-directory: cloudflare
         run: npm ci
+      - name: Registrar o commit para o build da imagem
+        # o wrangler só aceita image_vars estático e não repassa env como build-arg; o arquivo entra no contexto do Docker e o gen-build lê
+        run: echo "${{ github.sha }}" > .build-commit
       - name: Deploy (build da imagem no runner, que já traz Docker)
         working-directory: cloudflare
         run: npx wrangler deploy --containers-rollout=immediate

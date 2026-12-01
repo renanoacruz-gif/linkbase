@@ -8,7 +8,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+ARG COMMIT_REF
+ENV NEXT_TELEMETRY_DISABLED=1 COMMIT_REF=$COMMIT_REF REQUIRE_COMMIT=1
 RUN npm run build
 
 FROM node:22-alpine AS run
