@@ -287,7 +287,7 @@ test("18. a fila offline fica com a conta que a criou e morre ao sair", async ({
   expect(await naFila()).toBeGreaterThan(0);
 
   // sai sem sincronizar: a fila e os espelhos têm de ir junto
-  await p.goto("/configuracoes");
+  await p.goto("/configuracoes#conta");
   await p.getByRole("button", { name: "Sair", exact: true }).click();
   await p.waitForURL(/\/(login|conheca)?(\?|$)/, { timeout: 20000 });
   expect(await naFila(), "sair tem de limpar a fila local").toBe(0);
