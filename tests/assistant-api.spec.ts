@@ -334,7 +334,7 @@ test("11. ficha mostra análise, estado, fontes, imagens e o texto enviado; sess
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.screenshot({ path: join(SHOTS, "ficha-assistente-390.png"), fullPage: true });
   // configurações: lista de tokens com as permissões
-  await page.goto(`${APP}/configuracoes`);
+  await page.goto(`${APP}/configuracoes#integracoes`); // no celular só a seção do hash abre
   await expect(page.getByText("gravar análises e imagens").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Gerar token do assistente" })).toBeVisible();
   await page.screenshot({ path: join(SHOTS, "configuracoes-token.png") });
