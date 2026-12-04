@@ -93,6 +93,22 @@ test("celular: Mapa começa com a legenda recolhida; Ficha guarda Coleção/Proj
   await ctx.close();
 });
 
+test("celular: um só botão principal por tela e código da Ficha neutro", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  expect((await ctx.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } })).ok()).toBeTruthy();
+  const first = (await (await ctx.request.get(`${APP}/api/items?limit=1`)).json()).items[0];
+  const p = await ctx.newPage();
+  const fab = p.getByRole("button", { name: "Adicionar link ou nota" });
+  for (const rota of ["/projetos", "/colecoes"]) { await p.goto(rota); await expect(fab).toHaveCount(0); }
+  await p.goto("/entrada"); await expect(fab).toBeVisible();
+  await p.goto(`/ficha?id=${first.id}`);
+  const bg = await p.locator(".ficha .tab").evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(bg).not.toBe("rgb(198, 255, 0)");
+  await p.goto("/");
+  await expect(p.getByPlaceholder("Buscar ou colar um link")).toBeVisible();
+  await ctx.close();
+});
+
 test("Ficha: dados 'Desconhecido/Não verificado' viram uma linha única 'Não identificado'", async ({ page }) => {
   const login = await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
   expect(login.ok()).toBeTruthy();

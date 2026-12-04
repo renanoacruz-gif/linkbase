@@ -49,7 +49,7 @@ export default function HomePage() {
             else router.push(`/buscar?q=${encodeURIComponent(v)}`);
           }}>
             <Icon name={hasLink ? "plus" : "search"} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise ou cole um link para salvar" aria-label="Pesquisar ou colar um link para salvar" inputMode="search" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar ou colar um link" aria-label="Pesquisar ou colar um link para salvar" inputMode="search" />
             {hasLink && <button type="button" className="btn ghost" onClick={() => router.push(`/buscar?q=${encodeURIComponent(q.trim())}`)}>Buscar</button>}
             <button className="btn primary" disabled={!q.trim() || saving}>{saving ? <span className="spinner" /> : null}{hasLink ? "Salvar" : "Buscar"}</button>
           </form>
