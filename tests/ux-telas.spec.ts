@@ -93,6 +93,21 @@ test("celular: Mapa começa com a legenda recolhida; Ficha guarda Coleção/Proj
   await ctx.close();
 });
 
+test("Mapa em forma de cérebro: tudo parte do nome do usuário da conta", async ({ page }) => {
+  const login = await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
+  expect(login.ok()).toBeTruthy();
+  const nome = ((await (await page.request.get(`${APP}/api/auth/me`)).json()).user.name as string) || "";
+  const erros: string[] = [];
+  page.on("pageerror", (e) => erros.push(e.message));
+  await page.goto("/mapa");
+  const cv = page.getByRole("img", { name: /em forma de cérebro/i });
+  await expect(cv).toBeVisible();
+  if (nome) await expect(cv).toHaveAttribute("aria-label", new RegExp(`tudo parte de ${nome}`, "i"));
+  await expect(page.getByText(/Tudo parte de/)).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(erros).toEqual([]);
+});
+
 test("Ficha: dados 'Desconhecido/Não verificado' viram uma linha única 'Não identificado'", async ({ page }) => {
   const login = await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
   expect(login.ok()).toBeTruthy();
