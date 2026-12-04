@@ -162,6 +162,11 @@ function LoginInner() {
         <Logo size={44} />
         <h1 style={{ marginTop: 28 }}>LinkBase</h1>
         <p>Meu conhecimento, organizado.</p>
+        <ul className="pitch">
+          <li><b>Salve</b> links de qualquer lugar, em um toque.</li>
+          <li><b>Encontre</b> pelo que você lembra, não pelo endereço.</li>
+          <li><b>Conecte</b> ideias em coleções, projetos e no mapa.</li>
+        </ul>
       </div>
       <form onSubmit={submit} aria-labelledby="auth-title">
         <h2 id="auth-title" style={{ fontSize: 26 }}>{title}</h2>

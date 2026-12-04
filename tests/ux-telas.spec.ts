@@ -120,3 +120,17 @@ test("Ficha: dados 'Desconhecido/Não verificado' viram uma linha única 'Não i
   await expect(page.getByText("Desconhecido", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Não verificado", { exact: true })).toHaveCount(0);
 });
+
+test("login desktop: painel mostra proposta de valor; celular esconde", async ({ browser }) => {
+  const d = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const p = await d.newPage();
+  await p.goto(`${APP}/login`);
+  await expect(p.locator(".auth .art .pitch li")).toHaveCount(3);
+  await expect(p.locator(".auth .art .pitch")).toBeVisible();
+  await d.close();
+  const m = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const q = await m.newPage();
+  await q.goto(`${APP}/login`);
+  await expect(q.locator(".auth .art .pitch")).toBeHidden();
+  await m.close();
+});

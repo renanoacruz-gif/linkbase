@@ -331,6 +331,10 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 .auth .art h1 { font: 600 clamp(34px, 4.4vw, 60px)/1 var(--f-head); margin: 0; letter-spacing: -.02em; color: #fff }
 .auth .art p { font: italic 22px/1.4 var(--f-emo); color: #D8E6DF; margin: 12px 0 0 }
 .auth form { align-self: center; padding: 40px; display: grid; gap: 16px }
+.auth .art .pitch { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 10px; max-width: 420px; font: 15px/1.45 var(--f-body, inherit); color: #B9CDC3 }
+.auth .art .pitch li { padding-left: 16px; position: relative }
+.auth .art .pitch li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--hl) }
+.auth .art .pitch b { color: #fff; font-weight: 600 }
 
 /* ================= Responsivo ================= */
 @media (max-width: 1279px) { .split { grid-template-columns: minmax(320px, 420px) minmax(0, 1fr) } .split > .pane.list-pane { padding-left: 34px } }
@@ -387,7 +391,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
   .toasts { bottom: calc(var(--tab-h) + 84px + env(safe-area-inset-bottom)) }
   .chat { height: calc(100dvh - 52px - var(--tab-h) - env(safe-area-inset-bottom)) }
   .graph-wrap { height: calc(100dvh - 52px - var(--tab-h)) }
-  .auth { grid-template-columns: 1fr } .auth .art { min-height: 34vh; padding: 28px } .auth form { padding: 24px }
+  .auth { grid-template-columns: 1fr } .auth .art .pitch { display: none } .auth .art { min-height: 34vh; padding: 28px } .auth form { padding: 24px }
   .bulkbar { top: 56px }
   .update-bar { left: 12px; right: 12px; bottom: calc(var(--tab-h) + 12px) }
 }

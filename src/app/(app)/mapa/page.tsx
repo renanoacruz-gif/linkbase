@@ -99,14 +99,32 @@ export default function MapPage() {
         ctx.beginPath(); ctx.arc(n.x!, n.y!, r(n), 0, Math.PI * 2);
         if (n.kind === "item") { ctx.fillStyle = match ? col.hl : catColor(n.cat); ctx.fill(); }
         else { ctx.fillStyle = col.bg; ctx.fill(); ctx.lineWidth = 2 / view.k; ctx.strokeStyle = n.kind === "cat" ? catColor(n.ref) : col.good; ctx.stroke(); }
-        if (n.kind !== "item" || match || view.k > 1.8 || (n.rel >= 2 && view.k > 1.6)) {
-          const txt = n.label.slice(0, 40), tx = n.x! + r(n) + 4, ty = n.y! + 4;
-          const px = (n.kind === "item" ? 10 : n.deg > 20 ? 13 : 12) / view.k; // texto com tamanho fixo na tela, qualquer que seja o zoom
-          ctx.font = `${n.kind === "item" ? "" : "600 "}${px}px "Lucida Grande", sans-serif`;
-          ctx.lineJoin = "round"; ctx.lineWidth = 3 / view.k; ctx.strokeStyle = col.bg; ctx.strokeText(txt, tx, ty);
-          ctx.fillStyle = n.kind === "item" ? col.muted : col.ink;
-          ctx.fillText(txt, tx, ty);
-        }
+      }
+      // rótulos por prioridade (filtro > categorias/projetos > itens com mais relações); sem sobreposição e sempre dentro da tela
+      const ox = W / 2 + view.x, oy = H / 2 + view.y;
+      const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      const cand = graph.nodes.filter((n) => n.kind !== "item" || (f && n.label.toLowerCase().includes(f)) || view.k > 1.8 || (n.rel >= 2 && view.k > 1.6));
+      const prio = (n: N) => ((f && n.label.toLowerCase().includes(f)) ? 1e6 : 0) + (n.kind === "item" ? n.rel : 1000 + n.deg);
+      cand.sort((a, b) => prio(b) - prio(a));
+      ctx.lineJoin = "round";
+      for (const n of cand) {
+        const match = !!f && n.label.toLowerCase().includes(f);
+        ctx.globalAlpha = f && !match ? 0.25 : 1;
+        const txt = n.label.slice(0, 40);
+        const px = (n.kind === "item" ? 10 : n.deg > 20 ? 13 : 12) / view.k; // texto com tamanho fixo na tela, qualquer que seja o zoom
+        ctx.font = `${n.kind === "item" ? "" : "600 "}${px}px "Lucida Grande", sans-serif`;
+        const w = ctx.measureText(txt).width, rr = r(n);
+        let tx = n.x! + rr + 4;
+        if (ox + (tx + w) * view.k > W - 8) tx = n.x! - rr - 4 - w; // não cabe à direita: vai para a esquerda
+        const ty = n.y! + 4, m = 2 / view.k;
+        const box = { x0: tx - m, y0: ty - px - m, x1: tx + w + m, y1: ty + px * 0.3 + m };
+        const sx0 = ox + box.x0 * view.k, sx1 = ox + box.x1 * view.k, sy0 = oy + box.y0 * view.k, sy1 = oy + box.y1 * view.k;
+        if (sx0 < 4 || sx1 > W - 4 || sy0 < 4 || sy1 > H - 4) continue;
+        if (!match && placed.some((q) => box.x0 < q.x1 && box.x1 > q.x0 && box.y0 < q.y1 && box.y1 > q.y0)) continue;
+        placed.push(box);
+        ctx.lineWidth = 3 / view.k; ctx.strokeStyle = col.bg; ctx.strokeText(txt, tx, ty);
+        ctx.fillStyle = n.kind === "item" ? col.muted : col.ink;
+        ctx.fillText(txt, tx, ty);
       }
       ctx.globalAlpha = 1;
     };
