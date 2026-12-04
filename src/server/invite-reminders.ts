@@ -20,7 +20,7 @@ export async function sendInviteReminders(reqOrigin: string): Promise<number> {
     order by w.invited_at limit ${BATCH}`;
   let sent = 0;
   for (const w of due) {
-    const [claimed] = await sql`update waitlist set reminder_count = reminder_count + 1, reminded_at = now() where id = ${w.id} and reminder_count = ${w.n} returning id`;
+    const [claimed] = await sql`update waitlist set reminder_count = ${w.kind === "last" ? 2 : w.n + 1}, reminded_at = now() where id = ${w.id} and reminder_count = ${w.n} returning id`;
     if (!claimed) continue; // outra execução já cuidou deste pedido
     const token = newToken();
     const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${w.created_by}, ${w.expires_at}) returning id`;
