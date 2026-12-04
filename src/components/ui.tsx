@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Icon } from "./icons";
+import { Icon, TYPE_ICON } from "./icons";
 import { bus } from "@/client/api";
 import { CATEGORY_BY_SLUG, LINK_STATUS, ANALYSIS_STATUS } from "@/lib/taxonomy";
 
@@ -99,11 +99,26 @@ export function Empty({ title, children, action, center }: { title: string; chil
   );
 }
 
+// Ícones genéricos por origem (sem logotipos de terceiros): o reconhecimento vem da forma, não de uma letra solta.
+const SOURCE_ICON: Record<string, string> = {
+  "instagram.com": "video", "tiktok.com": "video", "youtube.com": "video", "youtu.be": "video", "vimeo.com": "video",
+  "github.com": "github", "x.com": "at", "twitter.com": "at", "threads.net": "at", "linkedin.com": "at",
+};
+export function sourceIcon(item: Record<string, unknown>): string | null {
+  const d = String(item.domain || "").replace(/^(www|m)\./, "").toLowerCase();
+  if (!d) return null;
+  if (SOURCE_ICON[d]) return SOURCE_ICON[d];
+  const t = TYPE_ICON[item.content_type as string];
+  return t || "globe";
+}
+
 export function Favicon({ item, size = 18 }: { item: Record<string, unknown>; size?: number }) {
   const [err, setErr] = useState(false);
   const meta = (item.meta || {}) as { favicon?: string };
   const src = meta.favicon;
   const letter = String(item.title || item.domain || "•").trim().charAt(0).toUpperCase();
+  const ico = sourceIcon(item);
+  if ((!src || err) && ico) return <Icon name={ico} size={Math.round(size * 0.85)} className="srcico" />;
   if (!src || err) return <span aria-hidden>{letter}</span>;
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setErr(true)} />;

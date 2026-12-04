@@ -62,6 +62,8 @@ const P: Record<string, string> = {
   history: "M4 12a8 8 0 1 0 2.3-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2",
   install: "M12 3v11M8 10l4 4 4-4M5 17h14v3H5z",
   device: "M7 3h10v18H7zM11 18h2",
+  at: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 8v5.2a2.3 2.3 0 0 0 4.6 0V12a8.6 8.6 0 1 0-3.4 6.9",
+  carousel: "M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 8v8M21 8v8",
 };
 
 export function Icon({ name, size, label, className }: { name: keyof typeof P | string; size?: number; label?: string; className?: string }) {

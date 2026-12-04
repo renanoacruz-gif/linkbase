@@ -7,8 +7,31 @@ import { hostLabel, titleOf } from "@/lib/text";
 
 export type Item = Record<string, unknown> & { id: string; seq: number; title: string | null; url: string | null; reasons?: string[]; snippet?: string | null };
 
-function subtitle(i: Item) {
-  return (i.what_it_does as string) || (i.summary as string) || (i.notes as string) || hostLabel(i.domain as string) || (i.completeness === "incompleto" ? "Endereço pendente de identificação" : "");
+// Cabeçalho em CAIXA ALTA que a análise grava no início de "o que faz" (ex.: "O QUE O REEL DIZ (áudio transcrito, 52 s…)"): repete em todo cartão.
+const HEADER = /^[A-ZÀ-ÝÇ]{1,3}(?: [A-ZÀ-ÝÇ]+){2,}/;
+// "Reel de @autor (25/11/2026, 1 min) sobre…": origem, autor e duração viram uma linha de metadados.
+const LEAD = /^(PARCIAL\. )?(Reel|Carrossel|Post|Vídeo|Video|Thread)\s+(?:de|do|da)\s+(@[\w.]+|[^(,:]{2,40}?)\s*\(([^)]{0,40})\)[\s,:-]*/;
+
+export function cardText(i: Item): { meta: string | null; text: string } {
+  const what = ((i.what_it_does as string) || "").trim();
+  const sum = ((i.summary as string) || "").trim();
+  let text = what;
+  if (what && HEADER.test(what.split("\n")[0])) text = sum || what.split("\n").slice(1).join(" ").replace(/^\s*[-•]\s*/, "").trim();
+  if (!text) text = sum || ((i.notes as string) || "");
+  let meta: string | null = null;
+  const m = LEAD.exec(text);
+  if (m) {
+    meta = [m[2], m[3], m[4]].map((x) => x.trim()).filter(Boolean).join(" · ");
+    const rest = text.slice(m[0].length).trim();
+    if (rest) text = (m[1] || "") + rest;
+  }
+  if (!text) text = hostLabel(i.domain as string) || (i.completeness === "incompleto" ? "Endereço pendente de identificação" : "");
+  return { meta, text };
+}
+
+function RowText({ item }: { item: Item }) {
+  const { meta, text } = cardText(item);
+  return <>{meta ? <span className="k">{meta}</span> : null}{text}</>;
 }
 
 export function ItemRow({ item, selected, onSelect, current, onOpen, checked, onCheck, showReasons }: {
@@ -24,7 +47,7 @@ export function ItemRow({ item, selected, onSelect, current, onOpen, checked, on
       <span style={{ minWidth: 0 }}>
         <span className="t" style={{ display: "block" }}>{item.favorite ? <Icon name="star" size={13} className="warn" label="Favorito" /> : null} {titleOf(item)}</span>
         <span className="s" style={{ display: "block" }}>
-          {showReasons && item.reasons?.length ? <span className="soft">{item.reasons.slice(0, 2).join(" · ")}</span> : subtitle(item)}
+          {showReasons && item.reasons?.length ? <span className="soft">{item.reasons.slice(0, 2).join(" · ")}</span> : <RowText item={item} />}
         </span>
       </span>
       <span className="meta">
@@ -39,6 +62,7 @@ export function ItemRow({ item, selected, onSelect, current, onOpen, checked, on
 export function ItemTile({ item }: { item: Item }) {
   const router = useRouter();
   const img = (item.meta as { image?: string })?.image;
+  const { meta, text } = cardText(item);
   return (
     <article className="tile" onClick={() => router.push(`/ficha?id=${item.id}`)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && router.push(`/ficha?id=${item.id}`)} aria-label={item.title || item.url || "Referência"}>
       {img ? <div className="img" style={{ backgroundImage: `url("${String(img).replace(/"/g, "")}")` }} /> : null}
@@ -49,7 +73,8 @@ export function ItemTile({ item }: { item: Item }) {
         {item.favorite ? <Icon name="star" size={14} className="warn" label="Favorito" /> : null}
       </div>
       <div className="t clamp2">{titleOf(item)}</div>
-      <div className="s clamp2">{subtitle(item)}</div>
+      {meta ? <div className="k">{meta}</div> : null}
+      <div className="s clamp2">{text}</div>
       <footer>
         <StatusSeal item={item} />
         <span className="seal"><Icon name={TYPE_ICON[item.content_type as string] || "link"} size={11} /> {(CONTENT_TYPES[item.content_type as string] || "Link").split(" ")[0]}</span>
