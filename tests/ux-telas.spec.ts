@@ -155,3 +155,12 @@ test("login desktop: painel mostra proposta de valor; celular esconde", async ({
   await expect(q.locator(".auth .art .pitch")).toBeHidden();
   await m.close();
 });
+
+test("páginas de anúncio /lp/*: mesmo visual escuro do app (sem fundo branco forçado)", async ({ page }) => {
+  for (const s of ["estudos", "prompts", "ferramentas"]) {
+    await page.goto(`${APP}/lp/${s}`);
+    await expect(page.locator(".lp")).toBeVisible();
+    await expect(page.locator(".lp-light")).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(7, 7, 8)");
+  }
+});
