@@ -107,6 +107,7 @@ test("celular: um só botão principal por tela e código da Ficha neutro", asyn
   await p.goto("/");
   await expect(p.getByPlaceholder("Buscar ou colar um link")).toBeVisible();
   await ctx.close();
+});
 
 test("hierarquia: Projetos sem placeholder repetido, Coleções com cartões, Configurações sem aba cortada, Ficha sem linhas vazias", async ({ page }) => {
   expect((await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } })).ok()).toBeTruthy();
