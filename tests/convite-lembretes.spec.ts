@@ -131,3 +131,27 @@ test("7. revogar um convite do ciclo revoga também os links dos lembretes e par
   await cron();
   expect(await mails("l7@exemplo.com")).toHaveLength(antes);
 });
+
+test("8. criar a conta com um link do ciclo revoga os outros links não usados do ciclo", async () => {
+  const valid = async (t: string) => (await (await (await client()).post("/api/auth/invite", { data: { invite: t } })).json()).valid;
+  const status = async (t: string) => (await db`select used_at, revoked_at from invites where token_hash = ${createHash("sha256").update(t).digest("hex")}`)[0];
+  const unico = await (await admin.post("/api/admin/invites", { data: { email: "l8@exemplo.com", days: 7 } })).json(); // convite avulso: fora do ciclo
+  await invite("l8@exemplo.com");
+  await ago("l8@exemplo.com", "3 days 1 hour");
+  await cron();
+  const [orig, lembrete] = (await mails("l8@exemplo.com")).filter((x) => x.html.includes("convite=")).slice(-2).map(tokenOf);
+  expect(await valid(orig)).toBe(true);
+  // conta criada com o link original: o link do lembrete cai, o usado fica como usado (não revogado)
+  const reg = await (await client()).post("/api/auth/register", { data: { email: "l8@exemplo.com", password: "senha-forte-123", invite: orig } });
+  expect(reg.ok(), await reg.text()).toBeTruthy();
+  expect(await valid(lembrete)).toBe(false);
+  expect((await status(lembrete)).revoked_at).not.toBeNull();
+  const usado = await status(orig);
+  expect(usado.used_at).not.toBeNull();
+  expect(usado.revoked_at).toBeNull();
+  expect(await valid(unico.token)).toBe(true); // o convite avulso para o mesmo e-mail não é afetado
+  // caso do teste 4 (conta criada com o link do lembrete): o convite-base também foi revogado
+  const [base] = await db`select i.used_at, i.revoked_at from waitlist w join invites i on i.id = w.invite_id where w.email = 'l2@exemplo.com'`;
+  expect(base.used_at).toBeNull();
+  expect(base.revoked_at).not.toBeNull();
+});
