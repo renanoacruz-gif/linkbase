@@ -107,6 +107,7 @@ test("celular: um só botão principal por tela e código da Ficha neutro", asyn
   await p.goto("/");
   await expect(p.getByPlaceholder("Buscar ou colar um link")).toBeVisible();
   await ctx.close();
+});
 
 test("hierarquia: Projetos sem placeholder repetido, Coleções com cartões, Configurações sem aba cortada, Ficha sem linhas vazias", async ({ page }) => {
   expect((await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } })).ok()).toBeTruthy();
@@ -154,4 +155,13 @@ test("login desktop: painel mostra proposta de valor; celular esconde", async ({
   await q.goto(`${APP}/login`);
   await expect(q.locator(".auth .art .pitch")).toBeHidden();
   await m.close();
+});
+
+test("páginas de anúncio /lp/*: mesmo visual escuro do app (sem fundo branco forçado)", async ({ page }) => {
+  for (const s of ["estudos", "prompts", "ferramentas"]) {
+    await page.goto(`${APP}/lp/${s}`);
+    await expect(page.locator(".lp")).toBeVisible();
+    await expect(page.locator(".lp-light")).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(7, 7, 8)");
+  }
 });

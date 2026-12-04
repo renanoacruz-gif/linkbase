@@ -12,7 +12,6 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <AdPage
       a={a}
       source="lp-prompts"
-      light
       seal="Para quem trabalha com IA"
       title="Seu melhor prompt está perdido"
       em="no histórico do chat."

@@ -12,7 +12,6 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <AdPage
       a={a}
       source="lp-ferramentas"
-      light
       seal="Para quem garimpa ferramenta nova"
       title="A ferramenta que você precisa hoje,"
       em="você já salvou ano passado."

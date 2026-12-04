@@ -19,7 +19,6 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <AdPage
       a={a}
       source="lp-estudos"
-      light
       seal="Para quem salva curso e não volta"
       title="Salvou o curso."
       em="Assistiu?"
