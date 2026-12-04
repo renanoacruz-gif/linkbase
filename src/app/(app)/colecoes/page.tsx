@@ -40,10 +40,10 @@ function List() {
               ))}
             </div>
           )}
-          {cols.length === 0 && <Empty title="Nenhuma coleção ainda.">Crie a partir de uma sugestão ou do zero.</Empty>}
+          {cols.length === 0 && <Empty title="Nenhuma coleção ainda.">Escolha uma sugestão para começar, ou use “Nova coleção” para criar do zero.</Empty>}
           <section style={{ marginTop: 26 }}>
             <h3>Sugestões rápidas</h3>
-            <div className="chips">{COLLECTION_IDEAS.filter((n) => !cols.some((c) => c.name === n)).map((n) => <button key={n} className="chip" onClick={() => create(n)}><Icon name="plus" size={13} /> {n}</button>)}</div>
+            <div className="idea-grid">{COLLECTION_IDEAS.filter((n) => !cols.some((c) => c.name === n)).map((n) => <button key={n} className="idea" onClick={() => create(n)}><Icon name="plus" size={15} /> {n}</button>)}</div>
           </section>
         </>
       )}
