@@ -8,9 +8,22 @@ import { sendInviteEmail } from "./invite-email";
 // Revogar qualquer convite desse ciclo na Central revoga também os demais ainda não usados (rota admin/invites/:id/revoke).
 // Lote pequeno por execução: o plano grátis do Resend permite 100 e-mails por dia.
 const BATCH = 20;
+// Teto de lembretes em 24 horas corridas (janela móvel: respeita o teto em qualquer recorte de dia do provedor), deixando folga
+// para convites, confirmação de cadastro e redefinição de senha. O que passar do teto fica para a próxima execução, mais antigos primeiro.
+export function reminderDailyMax(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.INVITE_REMINDER_DAILY_MAX);
+  return Number.isInteger(n) && n >= 0 ? n : 60;
+}
 
 export async function sendInviteReminders(reqOrigin: string): Promise<number> {
   if (!emailEnabled()) return 0;
+  // Lembretes que saíram nas últimas 24 horas: convites para e-mail da lista de espera que não são o convite-base atual dele.
+  // Conta para cima de propósito (inclui convite avulso ou "Novo convite" para esse e-mail), nunca para baixo; lembrete que falhou é apagado e não conta.
+  const [{ n: recent }] = await sql`select count(*)::int as n from invites i
+    where i.created_at > now() - interval '24 hours'
+      and exists (select 1 from waitlist w where w.email = i.email and w.invite_id is not null and w.invite_id <> i.id)`;
+  const limit = Math.min(BATCH, reminderDailyMax() - recent);
+  if (limit <= 0) return 0;
   const due = await sql`
     select w.id, w.email, w.invite_id, w.reminder_count as n, i.expires_at, i.created_by,
            case when w.invited_at <= now() - interval '6 days' then 'last' else 'first' end as kind
@@ -18,7 +31,7 @@ export async function sendInviteReminders(reqOrigin: string): Promise<number> {
     where w.invited_at is not null and i.used_at is null and i.revoked_at is null and i.expires_at > now()
       and ((w.reminder_count = 0 and w.invited_at <= now() - interval '3 days') or (w.reminder_count = 1 and w.invited_at <= now() - interval '6 days'))
       and not exists (select 1 from users u where u.email = w.email)
-    order by w.invited_at limit ${BATCH}`;
+    order by w.invited_at limit ${limit}`;
   let sent = 0;
   for (const w of due) {
     const [claimed] = await sql`update waitlist set reminder_count = ${w.kind === "last" ? 2 : w.n + 1}, reminded_at = now() where id = ${w.id} and reminder_count = ${w.n} returning id`;

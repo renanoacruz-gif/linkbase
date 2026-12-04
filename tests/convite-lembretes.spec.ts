@@ -155,3 +155,26 @@ test("8. criar a conta com um link do ciclo revoga os outros links não usados d
   expect(base.used_at).toBeNull();
   expect(base.revoked_at).not.toBeNull();
 });
+
+test("9. teto diário: passou do teto em 24 horas, o resto espera a próxima execução (mais antigo primeiro)", async () => {
+  const teto = Number.isInteger(Number(process.env.INVITE_REMINDER_DAILY_MAX)) ? Number(process.env.INVITE_REMINDER_DAILY_MAX) : 60;
+  await db`update invites set created_at = created_at - interval '25 hours'`; // tira da janela de 24 horas os envios dos testes anteriores, mantendo a ordem
+  await invite("l9a@exemplo.com");
+  await invite("l9b@exemplo.com");
+  // teto - 1 lembretes "já enviados" nas últimas 24 horas (convites para um e-mail da lista que não são o convite-base dele)
+  await db`insert into invites (token_hash, email, expires_at)
+    select 'teto-' || g || '-' || gen_random_uuid(), 'l1@exemplo.com', now() + interval '1 day' from generate_series(1, ${teto - 1}::int) g`;
+  await ago("l9a@exemplo.com", "3 days 2 hours");
+  await ago("l9b@exemplo.com", "3 days 1 hour");
+  await cron();
+  expect(await mails("l9a@exemplo.com")).toHaveLength(2);
+  expect(await mails("l9b@exemplo.com")).toHaveLength(1);
+  await cron();
+  expect(await mails("l9b@exemplo.com")).toHaveLength(1);
+  // um envio sai da janela de 24 horas: abre uma vaga e o lembrete que esperava sai
+  await db`update invites set created_at = now() - interval '25 hours' where id = (select id from invites where token_hash like 'teto-%' limit 1)`;
+  await cron();
+  const m = await mails("l9b@exemplo.com");
+  expect(m).toHaveLength(2);
+  expect(m[1].subject).toBe("Seu acesso ao LinkBase está reservado");
+});
