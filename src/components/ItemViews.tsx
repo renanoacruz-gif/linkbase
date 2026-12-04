@@ -11,7 +11,7 @@ export type Item = Record<string, unknown> & { id: string; seq: number; title: s
 const HEADER = /^(?:(?:[A-ZÀ-ÝÇ0-9ºª]+[,.]?\s+){2,}[A-ZÀ-ÝÇ0-9ºª]+|[A-ZÀ-ÝÇ]{7,})/;
 // "Reel (@autor) sobre…", "Carrossel de 12 slides (03/12/2026, @autor) com…", "Reel de 1min29s (02/12/2026, 164 curtidas) de @autor demonstrando…":
 // origem, autor, duração/formato e data viram uma linha de metadados.
-const LEAD = /^(PARCIAL\. )?(Reel|Carrossel|Post|Vídeo|Video|Thread)(\s+de\s+[^(@]{1,30}?)?\s*\(([^)]{0,120})\)(\s+de\s+@[\w.]+)?[\s,:-]*/;
+const LEAD = /^(PARCIAL\. )?(Reel|Carrossel|Post|Vídeo|Video|Thread)(\s+(?:de\s+)?[^\s(@]+(?:\s[^\s(@]+)?)?\s*\((?=[^)]*(?:@|\d{2}\/\d{2}\/\d{4}))([^)]{0,120})\)(\s+de\s+@[\w.]+)?[\s,:-]*/;
 
 export function cardText(i: Item): { meta: string | null; text: string } {
   const what = ((i.what_it_does as string) || "").trim();
