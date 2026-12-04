@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import { newToken, sha, emailEnabled } from "./access";
-import { sendInviteEmail } from "./invite-email";
+import { sendInviteEmail, type Reminder } from "./invite-email";
 
 // Lembretes do convite da lista de espera: no máximo 2 por pessoa (dia 3 e dia 6 depois do convite, que vale 7 dias).
 // Só para convite ainda válido e sem conta criada; revogar o convite encerra os lembretes. O token do convite é guardado só em hash,
@@ -24,7 +24,8 @@ export async function sendInviteReminders(reqOrigin: string): Promise<number> {
       and exists (select 1 from waitlist w where w.email = i.email and w.invite_id is not null and w.invite_id <> i.id)`;
   const limit = Math.min(BATCH, reminderDailyMax() - recent);
   if (limit <= 0) return 0;
-  const due = await sql`
+  // Linhas tipadas: kind é Reminder, o que sendInviteEmail aceita. O TypeScript não lê o SQL: ao mudar o "case" abaixo, mantenha só 'first' e 'last'.
+  const due = await sql<{ id: string; email: string; invite_id: string; n: number; expires_at: Date; created_by: string | null; kind: Reminder }[]>`
     select w.id, w.email, w.invite_id, w.reminder_count as n, i.expires_at, i.created_by,
            case when w.invited_at <= now() - interval '6 days' then 'last' else 'first' end as kind
     from waitlist w join invites i on i.id = w.invite_id
