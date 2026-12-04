@@ -221,8 +221,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
 
 /* ================= Ficha (elemento-assinatura) ================= */
 .ficha { position: relative; max-width: 880px }
-.ficha .tab { position: absolute; top: -1px; right: 28px; padding: 6px 10px 7px; background: var(--lime); color: var(--on-accent); font: 11px/1 var(--f-brand); letter-spacing: .06em; border-radius: 0 0 7px 7px }
-:root[data-theme=light] .ficha .tab { background: var(--forest); color: #fff }
+.ficha .tab { position: absolute; top: -1px; right: 28px; padding: 6px 10px 7px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--hair-3); border-top: 0; font: 11px/1 var(--f-brand); letter-spacing: .06em; border-radius: 0 0 7px 7px }
 .ficha-head { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; align-items: start; padding-bottom: 18px; border-bottom: 1px solid var(--hair) }
 .ficha-head .fav { width: 56px; height: 56px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; border: 1px solid var(--hair); overflow: hidden }
 .ficha-head .fav img { width: 30px; height: 30px }
@@ -359,14 +358,16 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
   .page-head h1 { font-size: 30px }
   .page-head .actions { margin-left: 0; width: 100% }
   .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--glass); backdrop-filter: saturate(160%) blur(24px); -webkit-backdrop-filter: saturate(160%) blur(24px); border-top: 1px solid var(--glass-b) }
-  .tabbar a { display: grid; justify-items: center; align-content: center; gap: 3px; font: 10.5px var(--f-label); color: var(--muted); min-height: 44px }
+  .tabbar a { display: grid; justify-items: center; align-content: center; gap: 3px; font: 11.5px var(--f-label); color: var(--muted); min-height: 44px }
+  .tabbar { background: color-mix(in srgb, var(--surface) 94%, transparent) }
+  .ficha .tab { right: 16px }
   .tabbar a svg { width: 24px; height: 24px }
   .tabbar a[aria-current=page] { color: var(--hl) }
   .fab { display: grid; position: fixed; right: 16px; bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom)); z-index: 41; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--lime); color: var(--on-accent); place-items: center; box-shadow: 0 12px 28px rgba(0, 0, 0, .55); cursor: pointer; transition: transform .15s var(--ease) }
   :root[data-theme=light] .fab { background: var(--forest); color: #fff }
   .fab:active { transform: scale(.92) } .fab svg { width: 26px; height: 26px }
   .hero { grid-template-columns: 1fr; gap: 18px; margin-bottom: 22px }
-  .drawer { height: 150px; order: -1 } .drawer .card3 { height: 112px }
+  .drawer { height: 132px; margin-top: 6px } .drawer .card3 { height: 100px }
   .hero-search { height: 50px }
   .hero-search .btn.ghost { display: none }
   .grid2, .grid3 { grid-template-columns: 1fr }
@@ -553,9 +554,9 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 .tabbar a { position: relative }
 .tabbar a > * { position: relative; z-index: 1 }
 .tabbar a[aria-current=page]::before { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 3px; margin-left: -17px; border-radius: 0 0 4px 4px; background: var(--hl); box-shadow: 0 4px 16px 1px var(--glow); animation: limelight .38s var(--ease) }
-.tabbar a[aria-current=page]::after { content: ""; position: absolute; top: 3px; left: 50%; width: 64px; height: 46px; margin-left: -32px; clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, color-mix(in srgb, var(--hl) 20%, transparent), transparent); pointer-events: none; animation: limelight .38s var(--ease) }
+.tabbar a[aria-current=page] span { font-weight: 600 }
 @keyframes limelight { from { opacity: 0; transform: translateY(-4px) scaleX(.5) } }
-@media (prefers-reduced-motion: reduce) { .tabbar a[aria-current=page]::before, .tabbar a[aria-current=page]::after { animation: none } .check { transition: none } }
+@media (prefers-reduced-motion: reduce) { .tabbar a[aria-current=page]::before { animation: none } .check { transition: none } }
 
 /* Início: categorias com barra visível; gaveta com a ficha da frente em destaque */
 .catlist .bar { height: 5px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 55%, transparent), var(--hl)); box-shadow: 0 0 12px -2px var(--glow) }
@@ -571,7 +572,6 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 .palette footer kbd { margin: 0 6px 0 0; background: var(--surface-2) }
 .scrim { background: rgba(0, 0, 0, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px) }
 .palette .opt[aria-selected=true] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 10%, transparent), color-mix(in srgb, var(--hl) 2%, transparent)) }
-:root[data-theme=light] .tabbar a[aria-current=page]::after { background: linear-gradient(180deg, color-mix(in srgb, var(--hl) 12%, transparent), transparent) }
 
 /* Jakob F1: menu do celular + controles da Biblioteca em duas linhas */
 .menulist { display: grid; gap: 2px; padding: 4px 0 }
