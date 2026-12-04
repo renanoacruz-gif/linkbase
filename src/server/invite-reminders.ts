@@ -25,8 +25,9 @@ export async function sendInviteReminders(reqOrigin: string): Promise<number> {
     if (!claimed) continue; // outra execução já cuidou deste pedido
     const token = newToken();
     // Só cria se o convite-base não foi revogado entre a seleção e aqui (a revogação pela Central derruba o ciclo inteiro).
+    // A expiração é copiada no próprio banco: passando pelo JavaScript ela perderia os microssegundos e deixaria de casar com a do convite-base.
     const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at)
-      select ${sha(token)}, ${w.email}, ${w.created_by}, ${w.expires_at} where exists (select 1 from invites where id = ${w.invite_id} and revoked_at is null) returning id`;
+      select ${sha(token)}, ${w.email}, b.created_by, b.expires_at from invites b where b.id = ${w.invite_id} and b.revoked_at is null returning id`;
     if (!inv) continue;
     const days = Math.max(1, Math.ceil((new Date(w.expires_at).getTime() - Date.now()) / 86400000));
     if (await sendInviteEmail(w.email, token, days, true, reqOrigin, w.kind)) { sent++; continue; }
