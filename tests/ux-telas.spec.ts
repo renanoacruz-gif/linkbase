@@ -107,6 +107,27 @@ test("celular: um só botão principal por tela e código da Ficha neutro", asyn
   await p.goto("/");
   await expect(p.getByPlaceholder("Buscar ou colar um link")).toBeVisible();
   await ctx.close();
+
+test("hierarquia: Projetos sem placeholder repetido, Coleções com cartões, Configurações sem aba cortada, Ficha sem linhas vazias", async ({ page }) => {
+  expect((await page.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } })).ok()).toBeTruthy();
+  const nome = `Projeto sem texto ${Date.now()}`;
+  const criado = await page.request.post(`${APP}/api/projects`, { data: { name: nome, description: "", status: "ativo", stack: [], keywords: [] }, headers: { origin: APP } });
+  expect(criado.ok()).toBeTruthy();
+  await page.goto("/projetos");
+  await expect(page.getByText(nome)).toBeVisible();
+  await expect(page.getByText(/Adicione descrição e palavras-chave/)).toHaveCount(0);
+  await expect(page.locator(".irow .seal", { hasText: /^Ativo$/i })).toHaveCount(0);
+  await page.goto("/colecoes");
+  await expect(page.locator("button.idea").first()).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.goto("/configuracoes");
+  const ultima = page.locator("nav.settings-nav a").last();
+  const box = await ultima.boundingBox();
+  expect(box && box.x + box.width <= 1366).toBeTruthy();
+  const itens = (await (await page.request.get(`${APP}/api/items?limit=50`)).json()).items as { id: string; last_checked_at: string | null }[];
+  const sem = itens.find((i) => !i.last_checked_at), com = itens.find((i) => i.last_checked_at);
+  if (sem) { await page.goto(`/ficha?id=${sem.id}`); await expect(page.getByText("Última verificação")).toHaveCount(0); }
+  if (com) { await page.goto(`/ficha?id=${com.id}`); await expect(page.getByText("Última verificação")).toBeVisible(); }
 });
 
 test("Ficha: dados 'Desconhecido/Não verificado' viram uma linha única 'Não identificado'", async ({ page }) => {

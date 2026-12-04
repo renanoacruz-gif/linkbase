@@ -33,11 +33,11 @@ function List() {
               <span className="fav"><Icon name="project" size={17} /></span>
               <span style={{ minWidth: 0 }}>
                 <span className="t" style={{ display: "block" }}>{p.name}</span>
-                <span className="s" style={{ display: "block" }}>{p.description || (p.keywords.length ? p.keywords.join(", ") : "Adicione descrição e palavras-chave para melhorar as sugestões")}</span>
+                {(p.description || p.keywords.length > 0) && <span className="s" style={{ display: "block" }}>{p.description || p.keywords.join(", ")}</span>}
               </span>
               <span className="meta">
                 {p.suggested > 0 && <span className="seal lime">{p.suggested} sugestões</span>}
-                <span className="seal">{PROJECT_STATUS[p.status]}</span>
+                {p.status !== "ativo" && <span className="seal">{PROJECT_STATUS[p.status]}</span>}
                 <span className="callno" title="Código desta ficha na sua biblioteca">{p.items} ref.</span>
               </span>
             </Link>
