@@ -340,7 +340,18 @@ on("DELETE", "admin/waitlist/:id", async (ctx) => {
 });
 on("POST", "admin/invites/:id/revoke", async (ctx) => {
   await requireAdmin(ctx.user);
-  await sql`update invites set revoked_at = now() where id = ${v.uuid(ctx.params.id)} and used_at is null and revoked_at is null`;
+  // Convite da lista de espera: os lembretes criam convites novos para o mesmo e-mail, com o mesmo autor e a mesma expiração
+  // (ver invite-reminders.ts). Revogar qualquer um deles revoga o ciclo inteiro ainda não usado; revogar o convite-base encerra os lembretes.
+  await sql`
+    with t as (select id, email, expires_at, created_by from invites where id = ${v.uuid(ctx.params.id)} and used_at is null and revoked_at is null),
+    b as (select x.id, x.email, x.expires_at, x.created_by, x.created_at from t
+          join waitlist w on w.email = t.email join invites x on x.id = w.invite_id
+          where x.id = t.id or (x.expires_at = t.expires_at and x.created_by is not distinct from t.created_by))
+    update invites i set revoked_at = now()
+    where i.used_at is null and i.revoked_at is null
+      and (i.id in (select id from t)
+        or exists (select 1 from b where i.id = b.id
+          or (i.email = b.email and i.expires_at = b.expires_at and i.created_by is not distinct from b.created_by and i.created_at >= b.created_at)))`;
   return json({ ok: true });
 });
 on("POST", "admin/users/:id/reset", async (ctx) => {

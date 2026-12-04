@@ -4,14 +4,15 @@ import { sendInviteEmail } from "./invite-email";
 
 // Lembretes do convite da lista de espera: no máximo 2 por pessoa (dia 3 e dia 6 depois do convite, que vale 7 dias).
 // Só para convite ainda válido e sem conta criada; revogar o convite encerra os lembretes. O token do convite é guardado só em hash,
-// então cada lembrete cria um convite novo para o mesmo e-mail, com a mesma data de expiração (não estende a validade) e sem revogar o anterior.
+// então cada lembrete cria um convite novo para o mesmo e-mail, com o mesmo autor e a mesma data de expiração (não estende a validade) e sem revogar o anterior.
+// Revogar qualquer convite desse ciclo na Central revoga também os demais ainda não usados (rota admin/invites/:id/revoke).
 // Lote pequeno por execução: o plano grátis do Resend permite 100 e-mails por dia.
 const BATCH = 20;
 
 export async function sendInviteReminders(reqOrigin: string): Promise<number> {
   if (!emailEnabled()) return 0;
   const due = await sql`
-    select w.id, w.email, w.reminder_count as n, i.expires_at, i.created_by,
+    select w.id, w.email, w.invite_id, w.reminder_count as n, i.expires_at, i.created_by,
            case when w.invited_at <= now() - interval '6 days' then 'last' else 'first' end as kind
     from waitlist w join invites i on i.id = w.invite_id
     where w.invited_at is not null and i.used_at is null and i.revoked_at is null and i.expires_at > now()
@@ -23,7 +24,10 @@ export async function sendInviteReminders(reqOrigin: string): Promise<number> {
     const [claimed] = await sql`update waitlist set reminder_count = ${w.kind === "last" ? 2 : w.n + 1}, reminded_at = now() where id = ${w.id} and reminder_count = ${w.n} returning id`;
     if (!claimed) continue; // outra execução já cuidou deste pedido
     const token = newToken();
-    const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at) values (${sha(token)}, ${w.email}, ${w.created_by}, ${w.expires_at}) returning id`;
+    // Só cria se o convite-base não foi revogado entre a seleção e aqui (a revogação pela Central derruba o ciclo inteiro).
+    const [inv] = await sql`insert into invites (token_hash, email, created_by, expires_at)
+      select ${sha(token)}, ${w.email}, ${w.created_by}, ${w.expires_at} where exists (select 1 from invites where id = ${w.invite_id} and revoked_at is null) returning id`;
+    if (!inv) continue;
     const days = Math.max(1, Math.ceil((new Date(w.expires_at).getTime() - Date.now()) / 86400000));
     if (await sendInviteEmail(w.email, token, days, true, reqOrigin, w.kind)) { sent++; continue; }
     await sql`delete from invites where id = ${inv.id}`; // não saiu: desfaz para tentar de novo na próxima execução

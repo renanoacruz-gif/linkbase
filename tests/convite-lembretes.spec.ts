@@ -1,5 +1,6 @@
 import { test, expect, request as pwRequest, type APIRequestContext } from "@playwright/test";
 import postgres from "postgres";
+import { createHash } from "node:crypto";
 
 // Lembretes do convite da lista de espera (dia 3 e dia 6). Mesmo ambiente de convite-canais.spec.ts, mais DATABASE_URL (para recuar as datas).
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
@@ -108,4 +109,25 @@ test("6. 'Novo convite' pela Central zera a contagem e reinicia o ciclo", async 
   await ago("l6@exemplo.com", "3 days 1 hour");
   await cron();
   expect(await mails("l6@exemplo.com")).toHaveLength(4);
+});
+
+test("7. revogar um convite do ciclo revoga também os links dos lembretes e para os lembretes", async () => {
+  const valid = async (t: string) => (await (await (await client()).post("/api/auth/invite", { data: { invite: t } })).json()).valid;
+  const unico = await (await admin.post("/api/admin/invites", { data: { email: "l7@exemplo.com", days: 7 } })).json(); // convite avulso: fora do ciclo
+  await invite("l7@exemplo.com");
+  await ago("l7@exemplo.com", "3 days 1 hour");
+  await cron();
+  const m = (await mails("l7@exemplo.com")).filter((x) => x.html.includes("convite="));
+  const [orig, lembrete] = m.slice(-2).map(tokenOf);
+  expect(await valid(lembrete)).toBe(true);
+  // revoga o convite do lembrete (não o original): o ciclo inteiro cai
+  const [r] = await db`select id from invites where token_hash = ${createHash("sha256").update(lembrete).digest("hex")}`;
+  expect((await admin.post(`/api/admin/invites/${r.id}/revoke`)).ok()).toBeTruthy();
+  expect(await valid(orig)).toBe(false);
+  expect(await valid(lembrete)).toBe(false);
+  expect(await valid(unico.token)).toBe(true); // o convite avulso para o mesmo e-mail não é afetado
+  const antes = (await mails("l7@exemplo.com")).length;
+  await ago("l7@exemplo.com", "6 days 1 hour");
+  await cron();
+  expect(await mails("l7@exemplo.com")).toHaveLength(antes);
 });
