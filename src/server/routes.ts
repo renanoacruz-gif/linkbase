@@ -117,6 +117,17 @@ on("POST", "auth/register", async (ctx) => {
     const [claimed] = await sql`update invites set used_at = now() where token_hash = ${sha(inviteTok!)} and used_at is null and revoked_at is null and expires_at > now() returning id`;
     if (!claimed) throw new ApiError(403, "Convite inválido, expirado ou já usado.");
     inviteId = claimed.id;
+    // Convite da lista de espera: os demais links do mesmo ciclo (convite-base e lembretes, ver invite-reminders.ts) perdem o sentido
+    // com a conta criada; revoga os não usados. Mesmo critério de ciclo da rota admin/invites/:id/revoke; convite avulso fica fora.
+    await sql`
+      with t as (select id, email, expires_at, created_by from invites where id = ${inviteId}),
+      b as (select x.id, x.email, x.expires_at, x.created_by, x.created_at from t
+            join waitlist w on w.email = t.email join invites x on x.id = w.invite_id
+            where x.id = t.id or (date_trunc('milliseconds', x.expires_at) = date_trunc('milliseconds', t.expires_at) and x.created_by is not distinct from t.created_by))
+      update invites i set revoked_at = now()
+      where i.used_at is null and i.revoked_at is null
+        and exists (select 1 from b where i.id = b.id
+          or (i.email = b.email and date_trunc('milliseconds', i.expires_at) = date_trunc('milliseconds', b.expires_at) and i.created_by is not distinct from b.created_by and i.created_at >= b.created_at))`;
   }
   const pwHash = await hashPassword(pw);
   // com verificação, a conta nasce com uma senha-isca; a do cadastro fica no link e só passa a valer quando ele é confirmado
