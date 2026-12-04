@@ -7,21 +7,24 @@ import { hostLabel, titleOf } from "@/lib/text";
 
 export type Item = Record<string, unknown> & { id: string; seq: number; title: string | null; url: string | null; reasons?: string[]; snippet?: string | null };
 
-// Cabeçalho em CAIXA ALTA que a análise grava no início de "o que faz" (ex.: "O QUE O REEL DIZ (áudio transcrito, 52 s…)"): repete em todo cartão.
-const HEADER = /^[A-ZÀ-ÝÇ]{1,3}(?: [A-ZÀ-ÝÇ]+){2,}/;
-// "Reel de @autor (25/11/2026, 1 min) sobre…": origem, autor e duração viram uma linha de metadados.
-const LEAD = /^(PARCIAL\. )?(Reel|Carrossel|Post|Vídeo|Video|Thread)\s+(?:de|do|da)\s+(@[\w.]+|[^(,:]{2,40}?)\s*\(([^)]{0,40})\)[\s,:-]*/;
+// Cabeçalho em CAIXA ALTA que a análise grava no início de "o que faz" ("O QUE O REEL DIZ (…)", "TRANSCRIÇÃO DOS 12 SLIDES (…)", "CARDÁPIO transcrito…"): repete em todo cartão.
+const HEADER = /^(?:(?:[A-ZÀ-ÝÇ0-9ºª]+[,.]?\s+){2,}[A-ZÀ-ÝÇ0-9ºª]+|[A-ZÀ-ÝÇ]{7,})/;
+// "Reel (@autor) sobre…", "Carrossel de 12 slides (03/12/2026, @autor) com…", "Reel de 1min29s (02/12/2026, 164 curtidas) de @autor demonstrando…":
+// origem, autor, duração/formato e data viram uma linha de metadados.
+const LEAD = /^(PARCIAL\. )?(Reel|Carrossel|Post|Vídeo|Video|Thread)(\s+de\s+[^(@]{1,30}?)?\s*\(([^)]{0,120})\)(\s+de\s+@[\w.]+)?[\s,:-]*/;
 
 export function cardText(i: Item): { meta: string | null; text: string } {
   const what = ((i.what_it_does as string) || "").trim();
   const sum = ((i.summary as string) || "").trim();
   let text = what;
-  if (what && HEADER.test(what.split("\n")[0])) text = sum || what.split("\n").slice(1).join(" ").replace(/^\s*[-•]\s*/, "").trim();
+  if (what && HEADER.test(what) && /[(:]/.test(what.slice(0, 140))) text = sum || what.split("\n").slice(1).join(" ").replace(/^\s*[-•]\s*/, "").trim();
   if (!text) text = sum || ((i.notes as string) || "");
   let meta: string | null = null;
   const m = LEAD.exec(text);
   if (m) {
-    meta = [m[2], m[3], m[4]].map((x) => x.trim()).filter(Boolean).join(" · ");
+    const author = /@[\w.]+/.exec(m[0])?.[0];
+    const date = /\d{2}\/\d{2}\/\d{4}/.exec(m[4])?.[0];
+    meta = [m[2], author, m[3]?.replace(/^\s*de\s+/, "").trim(), date].filter(Boolean).join(" · ");
     const rest = text.slice(m[0].length).trim();
     if (rest) text = (m[1] || "") + rest;
   }
