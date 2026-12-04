@@ -598,3 +598,10 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 /* Jakob F3: exclusão definitiva por item com menos peso que Restaurar */
 .btn.danger.quiet { border-color: transparent }
 .btn.danger.quiet:hover { border-color: color-mix(in srgb, var(--bad) 35%, transparent) }
+
+/* Mapa: cor por categoria (luminosidade por tema), botão Centralizar, legenda de categorias */
+:root { --cat-l: 64% }
+:root[data-theme=light] { --cat-l: 40% }
+@media (prefers-color-scheme: light) { :root[data-theme=system] { --cat-l: 40% } }
+.graph-fit { position: absolute; right: 16px; bottom: 16px; min-height: 34px; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px) }
+.cat-keys { display: grid; gap: 4px }
