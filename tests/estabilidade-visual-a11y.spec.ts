@@ -5,7 +5,7 @@ const USER = { email: "renan@exemplo.com", password: "senha-forte-123" };
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 
 async function logado(browser: import("@playwright/test").Browser, viewport: { width: number; height: number }, mobile = false) {
-  const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
+  const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
   const r = await ctx.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
   expect(r.ok()).toBeTruthy();
   return ctx;
