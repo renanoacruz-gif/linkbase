@@ -189,7 +189,7 @@ export default function MapPage() {
   }, [graph, focus, router]);
 
   if (loading && !data) return <div className="content"><div className="skeleton" style={{ height: 300 }} /></div>;
-  if (!data?.items.length) return <div className="content"><Empty title="O mapa aparece quando houver referências.">Ele mostra conexões reais: relações entre conteúdos, categorias e projetos.</Empty></div>;
+  if (!data?.items.length) return <div className="content"><h1 className="sr">Mapa de conhecimento</h1><Empty title="O mapa aparece quando houver referências.">Ele mostra conexões reais: relações entre conteúdos, categorias e projetos.</Empty></div>;
   const relCount = data.relations.length;
   return (
     <div className="graph-wrap">
