@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { idb } from "./idb";
+import { idb, esvaziarEspelho } from "./idb";
 
 // ---------- Barramento de eventos ----------
 type Listener = (payload?: unknown) => void;
@@ -90,6 +90,7 @@ export async function api<T = Record<string, unknown>>(path: string, opts: { met
   }
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (res.status === 401 && !path.startsWith("auth/")) {
+    await esvaziarEspelho().catch(() => {});
     if (typeof location !== "undefined" && !location.pathname.startsWith("/login")) location.href = location.pathname === "/" ? "/" : `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   }
   if (!res.ok) throw new HttpError(res.status, data?.error || `Erro ${res.status}`, data?.data);

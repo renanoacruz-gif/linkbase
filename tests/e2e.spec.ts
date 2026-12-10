@@ -421,6 +421,8 @@ test("sair apaga o espelho local: nada de uma conta fica no navegador para a pr�
   for (const s of stores) expect(await idb("count", s), `${s} antes de sair`).toBeGreaterThan(0);
   await p.goto("/configuracoes#conta");
   await p.getByRole("button", { name: "Sair" }).click();
+  // o resíduo na fila de envio é recusado pelo servidor: sair com trabalho não enviado exige confirmação explícita (nunca descarta em silêncio)
+  await p.getByRole("dialog").getByRole("button", { name: "Sair e descartar" }).click();
   // a página navega depois de sair (início ou login): -1 = contexto trocando, tenta de novo
   for (const s of stores) await expect.poll(() => idb("count", s).catch(() => -1), { message: `${s} depois de sair`, timeout: 20000 }).toBe(0);
   expect((await p.request.get("/api/auth/me")).status()).toBe(401);

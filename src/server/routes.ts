@@ -1160,47 +1160,108 @@ on("POST", "conflicts/:id/resolve", async (ctx) => {
 
 // ---------------- Sincronização (PWA / offline) ----------------
 
+// Sincronização para baixo, paginada por cursor. Cada entidade (itens, coleções, projetos, prompts) segue a ordem (updated_at, id):
+// o id desempata linhas com o mesmo carimbo, então nenhuma linha é pulada nem repetida entre páginas. `has_more` avisa que há mais;
+// o cliente repete com `cursor=next` até esgotar e só então avança o `since`. Sem `limit`, o teto antigo (5000) se mantém para clientes antigos.
+const SYNC_MAX = 5000;
+const TS_RE = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d(:?\d\d)?)?$/;
+type Cur = [string, string];
+function lerCursor(raw: string | null): { i?: Cur; c?: Cur; p?: Cur; r?: Cur } {
+  if (!raw) return {};
+  try {
+    const o = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    const out: Record<string, Cur> = {};
+    for (const k of ["i", "c", "p", "r"]) if (o[k]) {
+      if (!Array.isArray(o[k]) || !TS_RE.test(String(o[k][0])) || !UUID_RE.test(String(o[k][1]))) throw 0;
+      out[k] = [String(o[k][0]), String(o[k][1])];
+    }
+    return out;
+  } catch {
+    throw new ApiError(400, "Cursor de sincronização inválido.");
+  }
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 on("GET", "sync", async (ctx) => {
   const since = qs(ctx.url, "since") || "1970-01-01T00:00:00Z";
   const now = new Date().toISOString();
   const uid = ctx.user.id;
+  const limit = Math.max(1, Math.min(SYNC_MAX, Math.floor(Number(qs(ctx.url, "limit"))) || SYNC_MAX));
+  const cur = lerCursor(qs(ctx.url, "cursor"));
+  const linksAfter = (qs(ctx.url, "links_after") || "").split("|");
+  const la = linksAfter.length === 2 && UUID_RE.test(linksAfter[0]) && UUID_RE.test(linksAfter[1]) ? linksAfter : null;
+  // (updated_at, id) > cursor, escrito de forma que o índice (user_id, updated_at) limite a varredura.
+  const apos = (col: ReturnType<typeof sql>, idc: ReturnType<typeof sql>, c?: Cur) => (c ? sql`and ${col} >= ${c[0]}::timestamptz and (${col}, ${idc}) > (${c[0]}::timestamptz, ${c[1]}::uuid)` : sql``);
+  const semLinks = qs(ctx.url, "links") === "none"; // o cliente já recebeu todos os vínculos nas páginas anteriores
   const [items, collections, links, projects, prompts] = await Promise.all([
-    sql`select ${LIST_COLS} from items i where i.user_id = ${uid} and i.updated_at > ${since} order by i.updated_at limit 5000`,
-    sql`select * from collections where user_id = ${uid} and updated_at > ${since}`,
-    sql`select ci.collection_id, ci.item_id from collection_items ci join collections c on c.id = ci.collection_id where c.user_id = ${uid} and c.deleted_at is null`,
-    sql`select * from projects where user_id = ${uid} and updated_at > ${since}`,
-    sql`select p.*, (select body from prompt_versions v where v.prompt_id = p.id order by n desc limit 1) as body from prompts p where p.user_id = ${uid} and p.updated_at > ${since}`,
+    sql`select ${LIST_COLS}, i.updated_at::text as _u from items i where i.user_id = ${uid} and i.updated_at > ${since} ${apos(sql`i.updated_at`, sql`i.id`, cur.i)} order by i.updated_at, i.id limit ${limit + 1}`,
+    sql`select c.*, c.updated_at::text as _u from collections c where c.user_id = ${uid} and c.updated_at > ${since} ${apos(sql`c.updated_at`, sql`c.id`, cur.c)} order by c.updated_at, c.id limit ${limit + 1}`,
+    semLinks ? Promise.resolve([] as { collection_id: string; item_id: string }[]) : sql`select ci.collection_id, ci.item_id from collection_items ci join collections c on c.id = ci.collection_id where c.user_id = ${uid} and c.deleted_at is null
+        ${la ? sql`and (ci.collection_id, ci.item_id) > (${la[0]}::uuid, ${la[1]}::uuid)` : sql``} order by ci.collection_id, ci.item_id limit ${limit * 5 + 1}`,
+    sql`select pr.*, pr.updated_at::text as _u from projects pr where pr.user_id = ${uid} and pr.updated_at > ${since} ${apos(sql`pr.updated_at`, sql`pr.id`, cur.p)} order by pr.updated_at, pr.id limit ${limit + 1}`,
+    sql`select p.*, p.updated_at::text as _u, (select body from prompt_versions v where v.prompt_id = p.id order by n desc limit 1) as body from prompts p where p.user_id = ${uid} and p.updated_at > ${since} ${apos(sql`p.updated_at`, sql`p.id`, cur.r)} order by p.updated_at, p.id limit ${limit + 1}`,
   ]);
+  const next: Record<string, Cur> = { ...(cur as Record<string, Cur>) };
+  const corta = (rows: Record<string, unknown>[], key: string, max: number) => {
+    const mais = rows.length > max;
+    const page = mais ? rows.slice(0, max) : rows;
+    const last = page[page.length - 1];
+    if (last) next[key] = [String(last._u), String(last.id)];
+    for (const r of page) delete r._u;
+    return { page, mais };
+  };
+  const I = corta(items, "i", limit), C = corta(collections, "c", limit), P = corta(projects, "p", limit), R = corta(prompts, "r", limit);
+  const linksMais = links.length > limit * 5;
+  const linksPage = linksMais ? links.slice(0, limit * 5) : links;
+  const lastLink = linksPage[linksPage.length - 1];
+  const has_more = I.mais || C.mais || P.mais || R.mais || linksMais;
   // `account` deixa o cliente amarrar a fila local à conta: operação pendente de
   // outra conta nunca é enviada por quem entrar depois no mesmo navegador.
-  return json({ account: uid, now, items, collections, collectionItems: links, projects, prompts });
+  return json({
+    account: uid, now, items: I.page, collections: C.page, collectionItems: linksPage, projects: P.page, prompts: R.page,
+    has_more, next: has_more ? Buffer.from(JSON.stringify(next)).toString("base64url") : null,
+    links_next: linksMais && lastLink ? `${lastLink.collection_id}|${lastLink.item_id}` : null,
+  });
 });
 
+// Lote máximo por pedido. O cliente envia em lotes de até MAX_PUSH; o que passar disso NÃO é processado e volta em `remaining`
+// (nunca um corte silencioso: o cliente mantém na fila tudo o que não recebeu resultado).
+const MAX_PUSH = 500;
 on("POST", "sync/push", async (ctx) => {
   const b = await readJson(ctx.req, 5_000_000);
-  const ops = Array.isArray(b.ops) ? b.ops.slice(0, 500) : [];
+  const all = Array.isArray(b.ops) ? b.ops : [];
+  const ops = all.slice(0, MAX_PUSH);
   const results: unknown[] = [];
+  // Edições offline do mesmo item feitas a partir da mesma versão-base são sequenciais (mesmo aparelho), não concorrentes:
+  // depois de aplicar a primeira, as seguintes partem da versão que ela produziu. Edição de outro aparelho muda a versão e continua sendo conflito.
+  const cadeia = new Map<string, { base: number; atual: number }>();
   for (const op of ops) {
     try {
       if (op.op === "create") {
         const text = v.str(op.text, 200000) || "";
         const entries: Entry[] = op.kind === "note" ? [{ kind: "note", title: text.split("\n")[0].slice(0, 120), note: text, client_id: v.str(op.client_id, 80) }] : parseFreeText(text).entries.map((e) => ({ ...e, client_id: entriesClientId(op.client_id, e) }));
         const r = await ingest(ctx, entries, "offline");
-        results.push({ client_id: op.client_id, ok: true, created: r.created.length, duplicates: r.duplicates.length, blocked: r.blocked?.length ?? 0 });
+        results.push({ qid: op.qid, client_id: op.client_id, ok: true, created: r.created.length, duplicates: r.duplicates.length, blocked: r.blocked?.length ?? 0 });
       } else if (op.op === "patch") {
         const fields = { ...(op.fields || {}) };
         validateItemPatch(fields);
-        await patchItem(ctx.user.id, v.uuid(op.id), fields, op.base_version);
-        results.push({ id: op.id, ok: true });
+        const id = v.uuid(op.id);
+        const c = cadeia.get(id);
+        const base = op.base_version != null && c && Number(op.base_version) === c.base ? c.atual : op.base_version;
+        const cur = await patchItem(ctx.user.id, id, fields, base);
+        if (op.base_version != null) cadeia.set(id, { base: Number(op.base_version), atual: Number(cur.version) });
+        results.push({ qid: op.qid, id: op.id, ok: true, version: cur.version });
       } else if (op.op === "delete") {
-        await sql`update items set deleted_at = now(), version = version + 1, updated_at = now() where id = ${v.uuid(op.id)} and user_id = ${ctx.user.id}`;
-        results.push({ id: op.id, ok: true });
-      } else results.push({ ok: false, error: "Operação desconhecida." });
+        await sql`update items set deleted_at = now(), version = version + 1, updated_at = now() where id = ${v.uuid(op.id)} and user_id = ${ctx.user.id} and deleted_at is null`;
+        results.push({ qid: op.qid, id: op.id, ok: true });
+      } else results.push({ qid: op.qid, ok: false, status: 400, error: "Operação desconhecida." });
     } catch (e) {
-      results.push({ id: op.id, client_id: op.client_id, ok: false, conflict: e instanceof ApiError && e.status === 409, limit: e instanceof ApiError && e.status === 402, error: (e as Error).message });
+      // status: 4xx (exceto 408/429) = falha permanente, a edição precisa de decisão do usuário; sem status ou 5xx/429 = transitória, o cliente tenta de novo.
+      const status = e instanceof ApiError ? e.status : 500;
+      results.push({ qid: op.qid, id: op.id, client_id: op.client_id, ok: false, status, conflict: status === 409, limit: status === 402, error: e instanceof ApiError ? e.message : "Erro temporário no servidor." });
     }
   }
-  return json({ results });
+  return json({ results, remaining: all.length - ops.length });
 });
 
 // ---------------- Configurações e IA ----------------
