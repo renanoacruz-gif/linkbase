@@ -1,17 +1,16 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { api, changed, toast, useApi } from "@/client/api";
+import { api, changed, toast } from "@/client/api";
 import { Icon } from "@/components/icons";
 import { callNo, fmtDate } from "@/components/ui";
 import type { Item } from "@/components/ItemViews";
 
-type Rescue = { items: Item[]; handled: number; idle: number; per_week: number };
+export type Rescue = { items: Item[]; handled: number; idle: number; per_week: number };
 const DONE: Record<string, string> = { using: "Marcado como em utilização.", done: "Marcado como concluído.", keep: "Mantido. Volta a aparecer daqui a 2 meses.", archive: "Arquivado." };
 
 // Resgate semanal: poucos itens parados por vez, com decisão em um toque. Nada é apagado.
-export function RescueCard() {
-  const { data, setData } = useApi<Rescue>("rescue");
+export function RescueCard({ data, setData }: { data?: Rescue; setData: (d: Rescue) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   if (!data || (data.items.length === 0 && data.handled === 0)) return null;
   const act = async (it: Item, action: "using" | "done" | "keep" | "archive") => {

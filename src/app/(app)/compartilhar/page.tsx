@@ -156,7 +156,7 @@ function Inner() {
     return (
       <div className="content sh">
         <div className="panel stack" aria-busy>
-          <h2 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h2>
+          <h1 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h1>
           <p className="muted" style={{ margin: 0 }}><span className="spinner" /> Lendo o que foi compartilhado…</p>
         </div>
       </div>
@@ -167,7 +167,7 @@ function Inner() {
     return (
       <div className="content sh">
         <div className="panel stack">
-          <h2 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h2>
+          <h1 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h1>
           <p className="muted">Nada foi compartilhado. Use o botão + na biblioteca para colar um link, ou compartilhe uma página de outro aplicativo.</p>
           <div className="row-gap"><Link className="btn primary" href="/">Início</Link><Link className="btn" href="/extensao">Como capturar páginas</Link></div>
         </div>
@@ -180,10 +180,10 @@ function Inner() {
     return (
       <div className="content sh">
         <div className="panel stack">
-          <h2 className="sh-h">
+          <h1 className="sh-h">
             {res.queued ? <Icon name="clock" /> : ok ? <Icon name="check" className="good" /> : <Icon name="merge" className="warn" />}
             {res.queued ? "Guardado no dispositivo" : ok ? `Salvo como #${res.item?.seq}` : res.duplicates ? `Já estava salvo como #${res.item?.seq}` : "Nada salvo"}
-          </h2>
+          </h1>
           <p className="muted" style={{ margin: 0 }}>
             {res.queued
               ? "Sem conexão agora. A referência será enviada sozinha quando a internet voltar."
@@ -211,7 +211,7 @@ function Inner() {
           void salvar();
         }}
       >
-        <h2 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h2>
+        <h1 className="sh-h"><Logo size={20} /> Salvar no LinkBase</h1>
 
         <div className="sh-alvo">
           {principal ? (

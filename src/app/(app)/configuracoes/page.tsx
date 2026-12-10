@@ -2,13 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, bus, changed, toast, useApi } from "@/client/api";
 import { idb } from "@/client/idb";
-import { syncDown, flushOutbox, outboxCount, limparLocal } from "@/client/sync";
+import { syncDown, flushOutbox, outboxCount, prepararSaida, sairDoAparelho } from "@/client/sync";
 import { Icon } from "@/components/icons";
 import { Dialog, Seg, Toggle, fmtDate } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
 import { ExtensionTokens, AssistantTokenMaker } from "@/components/ExtensionTokens";
 import { ConnectPanel } from "@/components/ConnectPanel";
 import { Admin } from "@/components/Admin";
+import { NaoAplicadas } from "@/components/NaoAplicadas";
 import { PlanUsage } from "@/components/PlanUsage";
 import Link from "next/link";
 
@@ -74,7 +75,7 @@ export default function SettingsPage() {
         <Section id="processamento" title="Processamento automático">
           <Row title="Analisar novos links automaticamente" sub="Lê a página, metadados e APIs oficiais; classifica por regras locais (sem custo)." on={s.processing.autoAnalyze} set={(v) => save({ processing: { autoAnalyze: v } })} />
           <div className="setting"><div className="txt"><b>Verificar links a cada</b><span>Detecta links quebrados, redirecionamentos, repositórios arquivados e novas versões. Escolha "Nunca" para desativar.</span></div>
-            <select className="select" style={{ width: "auto" }} value={s.processing.checkIntervalDays} onChange={(e) => save({ processing: { checkIntervalDays: Number(e.target.value) } })}>
+            <select className="select" aria-label="Verificar links a cada" style={{ width: "auto" }} value={s.processing.checkIntervalDays} onChange={(e) => save({ processing: { checkIntervalDays: Number(e.target.value) } })}>
               {[0, 7, 15, 30, 60, 90].map((d) => <option key={d} value={d}>{d ? `${d} dias` : "Nunca"}</option>)}
             </select></div>
           <Row title="Reanalisar quando o conteúdo mudar" sub="Desligado: apenas sinaliza na Caixa de entrada. Suas anotações e resumos anteriores nunca são substituídos sem histórico." on={s.processing.autoReanalyzeOnChange} set={(v) => save({ processing: { autoReanalyzeOnChange: v } })} />
@@ -275,7 +276,7 @@ function Account() {
   return (
     <>
       <div className="setting"><div className="txt"><b>{me?.user.name || "Conta"}</b><span>{me?.user.email}</span></div>
-        <button className="btn sm" onClick={async () => { await api("auth/logout", { method: "POST" }); await limparLocal(); await idb.clear("meta"); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); location.href = "/"; }}><Icon name="logout" /> Sair</button></div>
+        <button className="btn sm" onClick={async () => { if (!(await prepararSaida(confirmDialog))) return; await api("auth/logout", { method: "POST" }); await sairDoAparelho(); await idb.clear("meta"); if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); location.href = "/"; }}><Icon name="logout" /> Sair</button></div>
       <div className="setting" style={{ flexWrap: "wrap" }}><div className="txt"><b>Alterar senha</b><span>Encerra as outras sessões.</span></div>
         <div className="row-gap"><input className="input" type="password" placeholder="Senha atual" autoComplete="current-password" style={{ width: 160 }} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /><input className="input" type="password" placeholder="Nova senha (10+)" autoComplete="new-password" style={{ width: 170 }} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           <button className="btn sm" disabled={!pw.current || pw.next.length < 10} onClick={async () => { try { await api("auth/password", { body: pw }); toast("Senha alterada."); setPw({ current: "", next: "" }); reload(); } catch (e) { toast((e as Error).message, { error: true }); } }}>Alterar</button></div></div>
@@ -319,15 +320,16 @@ function DeleteAccount() {
 }
 
 function SyncInfo() {
-  const [info, setInfo] = useState<{ last?: string; local: number; outbox: number }>({ local: 0, outbox: 0 });
-  const load = async () => setInfo({ last: await idb.meta.get<string>("lastSync"), local: (await idb.all("items")).length, outbox: await outboxCount() });
+  const [info, setInfo] = useState<{ last?: string; local: number; outbox: number; parcial?: boolean }>({ local: 0, outbox: 0 });
+  const load = async () => setInfo({ last: await idb.meta.get<string>("lastSync"), local: (await idb.all("items")).length, outbox: await outboxCount(), parcial: !!(await idb.meta.get("cursor")) });
   useEffect(() => { load(); return bus.on("synced", load); }, []);
   return (
     <>
-      <div className="setting"><div className="txt"><b>Neste dispositivo</b><span>{info.local} referências disponíveis offline · última sincronização {info.last ? fmtDate(info.last, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"} · {info.outbox} alteração(ões) aguardando envio</span></div>
+      <div className="setting"><div className="txt"><b>Neste dispositivo</b><span>{info.local} referências disponíveis offline · última sincronização {info.last ? fmtDate(info.last, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"} · {info.outbox} alteração(ões) aguardando envio{info.parcial ? " · cópia incompleta: continua sozinha quando a conexão voltar" : ""}</span></div>
         <button className="btn sm" onClick={async () => { await flushOutbox(); await syncDown(); load(); toast("Sincronizado."); }}><Icon name="refresh" /> Sincronizar agora</button></div>
       <div className="setting"><div className="txt"><b>Limpar dados locais</b><span>Remove a cópia offline deste dispositivo (os dados no servidor não são afetados).</span></div>
-        <button className="btn sm" onClick={async () => { await idb.clear("items"); await idb.meta.set("since", null); await syncDown(); load(); toast("Cópia local recriada."); }}>Recriar cópia local</button></div>
+        <button className="btn sm" onClick={async () => { await idb.clear("items"); await idb.meta.set("since", null); await idb.meta.set("cursor", null); await syncDown(); load(); toast("Cópia local recriada."); }}>Recriar cópia local</button></div>
+      <NaoAplicadas />
       <p className="label">LinkBase 1.0 · PWA · Next.js + PostgreSQL. Atalhos: ⌘/Ctrl+K pesquisar, N adicionar, G+B biblioteca, ? ajuda.</p>
     </>
   );

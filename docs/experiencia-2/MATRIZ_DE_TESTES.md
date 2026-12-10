@@ -30,3 +30,7 @@
 
 ## Suítes automatizadas existentes
 `tests/e2e.spec.ts`, `ux-telas.spec.ts`, `ux-conexao.spec.ts` (Playwright) e dezenas de specs de API (`tests/*.spec.ts`). A CI executa apenas parte; `ux-telas.spec.ts` não roda na CI (descoberto na rodada anterior).
+
+
+## Atualização Etapa 2
+Biblioteca grande (199 a 10.000) e sync (4.999 a 12.000) **testadas** com dados sintéticos; fila offline, troca de conta e sessão expirada testadas; CLS e a11y com testes automatizados. Detalhes e lacunas: `ETAPA2_RELATORIO.md` §6–7.

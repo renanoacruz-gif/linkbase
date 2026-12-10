@@ -50,3 +50,13 @@ export const idb = {
     set: (key: string, value: unknown) => idb.put("meta", { key, value }),
   },
 };
+
+/** Sessão recusada pelo servidor (401 fora de /auth): apaga só o que quem pegar o aparelho conseguiria ler — itens, coleções,
+ *  projetos, prompts e marcadores de sincronização. A fila de envio e a conta dona (`account`) ficam: são trabalho do usuário
+ *  que ainda não chegou ao servidor e só serão enviados quando a MESMA conta voltar a entrar (ver regras em sync.ts).
+ *  Sem rede nunca há 401, então o uso offline legítimo não é afetado. */
+export async function esvaziarEspelho() {
+  for (const st of ["items", "collections", "projects", "prompts"] as const) await idb.clear(st);
+  for (const k of ["since", "cursor", "lastSync"]) await idb.meta.set(k, null);
+  await idb.meta.set("collectionItems", []);
+}

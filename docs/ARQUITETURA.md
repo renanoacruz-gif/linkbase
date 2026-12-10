@@ -85,7 +85,8 @@ Ordem: metadados → leitura → regras → semelhança → IA → cache. IA **d
 ## PWA e sincronização
 
 - Service worker: pré-cache das telas e dos assets; navegação rede-primeiro com fallback; API nunca cacheada; atualização só quando o usuário toca em “Atualizar”.
-- IndexedDB: espelho incremental (`/api/sync?since=`) de itens, coleções, projetos e prompts → biblioteca, busca, fichas e início funcionam offline.
-- Fila offline: novos links/notas e edições → `/api/sync/push` ao reconectar (idempotente via `client_id`).
-- Conflitos: edição com `base_version` diferente → registrada em `sync_conflicts` → resolvida na Caixa de entrada.
+- IndexedDB: espelho incremental de itens, coleções, projetos e prompts → biblioteca, busca, fichas e início funcionam offline. `GET /api/sync?since=&limit=&cursor=` pagina por cursor `(updated_at, id)` (`has_more`, `next`, `links_next`); o cliente repete até esgotar e só então avança o `since` (com 10 s de sobreposição). O cursor fica salvo (`meta.cursor`) para retomar após queda de conexão.
+- Fila offline (`outbox`): novos links/notas e edições → `/api/sync/push` em lotes de até 500 operações / ~1 MB, resultados casados por `qid`. Só sai da fila o que o servidor aplicou ou guardou como conflito. Falha transitória (rede, 5xx, 429, sem resultado) fica com tentativas e espera crescente; falha permanente (4xx, limite do plano) vai para “não aplicadas” (Configurações > Sincronização) com a edição inteira. Criação é idempotente por `client_id`; edição já refletida no estado atual é aceita sem conflito; edições offline em sequência do mesmo item seguem da versão produzida pela anterior.
+- Conflitos: edição com `base_version` diferente e conteúdo diferente → registrada em `sync_conflicts` (sem duplicar reenvios) → resolvida na Caixa de entrada.
+- Sessão e contas: cada operação pendente carrega a conta que a criou e só é enviada quando a sessão atual (`auth/me`) é dessa conta. 401 fora de `/auth` esvazia o espelho legível mas preserva fila e conta dona. Sair tenta enviar a fila e pede confirmação se sobrar algo; a fila de outra conta é guardada até 14 dias e nunca enviada por quem entrou depois.
 - Share target (Android/desktop instalado) → `/compartilhar`. iPhone: Atalhos → “Abrir URL” `https://SEU_DOMINIO/compartilhar?url=` + entrada compartilhada.

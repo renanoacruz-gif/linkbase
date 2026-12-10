@@ -8,7 +8,7 @@ import { ItemRow, SkeletonList, type Item } from "@/components/ItemViews";
 import { Icon } from "@/components/icons";
 import { Empty, callNo } from "@/components/ui";
 import { openAdd, quickSave } from "@/components/Shell";
-import { RescueCard } from "@/components/Rescue";
+import { RescueCard, type Rescue as RescueData } from "@/components/Rescue";
 import { CATEGORY_BY_SLUG, RELATION_TYPES } from "@/lib/taxonomy";
 import { extractUrls } from "@/lib/text";
 
@@ -27,6 +27,10 @@ export default function HomePage() {
       return { counts: { total: all.length, processing: 0, incomplete: 0, favorites: 0, week: 0 }, recent: all.slice(0, 8), favorites: all.filter((i) => i.favorite).slice(0, 6), unanalyzed: [], categories: [], projects: ((await idb.all("projects")) as Home["projects"]).slice(0, 6), suggestions: [] };
     },
   });
+  // A Revisão da semana chega em outra requisição. A lista só aparece quando as duas responderam (ou a da Revisão falhou),
+  // senão o cartão empurraria "Adicionados recentemente" para baixo depois de o usuário já ter começado a ler (CLS).
+  const rescue = useApi<RescueData>("rescue");
+  const rescueSettled = rescue.data !== undefined || rescue.error !== null;
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
   const hasLink = extractUrls(q).length > 0;
@@ -55,7 +59,7 @@ export default function HomePage() {
           </form>
           <div className="hero-hint">{hasLink ? "Link detectado: Enter salva na biblioteca." : "Digite o que procura, ou cole um link para guardá-lo. Ex.: como transformar meu tablet em segundo monitor?"}</div>
         </div>
-        <Link href="/biblioteca" className="drawer island" aria-label={data ? `${total} referências na biblioteca` : "Biblioteca"} aria-busy={!data}>
+        <Link href="/biblioteca" className="drawer island" aria-busy={!data}>
           {(data?.recent || []).slice(0, 3).reverse().concat(Array(3).fill(null)).slice(0, 3).map((it, i) => (
             <div key={i} className="card3">
               {data ? <span className="callno" title="Código desta ficha na sua biblioteca">{it ? callNo(it) : "LB·0000"}</span> : <span className="skeleton" style={{ display: "block", width: 56, height: 10 }} />}
@@ -63,10 +67,11 @@ export default function HomePage() {
             </div>
           ))}
           <div className="count num">{data ? <>{total.toLocaleString("pt-BR")}<small>referências</small></> : <span className="skeleton" style={{ display: "block", width: 64, height: 30 }} />}</div>
+          <span className="sr"> Abrir a Biblioteca</span>
         </Link>
       </section>
 
-      {loading && !data ? <SkeletonList /> : total === 0 ? (
+      {(loading && !data) || (data && !rescueSettled) ? <SkeletonList /> : total === 0 ? (
         <section className="panel" style={{ maxWidth: 760 }}>
           <Empty title="Sua biblioteca está vazia." action={
             <div className="row-gap">
@@ -82,7 +87,7 @@ export default function HomePage() {
       ) : data ? (
         <div className="home-grid">
           <div className="stack-l">
-            <RescueCard />
+            <RescueCard data={rescue.data} setData={rescue.setData} />
             <section>
               <div className="section-head"><h2>Adicionados recentemente</h2><Link className="more" href="/biblioteca">Ver biblioteca</Link></div>
               <div className="list">{data.recent.map((i) => <ItemRow key={i.id} item={i} />)}</div>

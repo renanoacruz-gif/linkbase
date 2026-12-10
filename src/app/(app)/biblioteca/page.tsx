@@ -1,7 +1,8 @@
 "use client";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api, changed, toast, useApi, localSearch, bus } from "@/client/api";
+import { api, changed, toast, localSearch, bus } from "@/client/api";
+import { usePagedList } from "@/client/paged";
 import { ItemRow, ItemTile, ItemTable, SkeletonList, type Item } from "@/components/ItemViews";
 import { Ficha, Picker } from "@/components/Ficha";
 import { Icon } from "@/components/icons";
@@ -29,7 +30,6 @@ function Library() {
   const wide = useWide(900);
   const [view, setView] = useState<"list" | "grid" | "table">("list");
   const [sort, setSort] = useState("recent");
-  const [limit, setLimit] = useState(80);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -38,16 +38,17 @@ function Library() {
 
   useEffect(() => { setView((localStorage.getItem("lb.view") as "list") || "list"); }, []);
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, sp.get(k) || ""]).filter(([, v]) => v));
-  const qs = new URLSearchParams({ ...filters, sort, limit: String(limit) }).toString();
-  const { data, loading, fromCache } = useApi<{ items: Item[]; total: number; intent?: { hints: string[] }; semantic?: boolean }>(`items?${qs}`, {
+  const qs = new URLSearchParams({ ...filters, sort }).toString();
+  // Páginas acumuladas (80 por vez) por cursor: "Carregar mais" acrescenta, nunca refaz nem repete o que já está na tela.
+  const { items, total, ready, meta, fromCache, hasMore, loading, loadingMore, error, loadMore } = usePagedList<Item>(`items?${qs}`, {
     scope: "items",
+    pageSize: 80,
     offline: async () => {
-      const items = (await localSearch(filters.q || "", 500)) as Item[];
-      const f = items.filter((i) => (!filters.cat || (i.categories as string[]).includes(filters.cat)) && (!filters.type || filters.type.split(",").includes(i.content_type as string)) && (!filters.fav || i.favorite));
-      return { items: f.slice(0, limit), total: f.length };
+      const all = (await localSearch(filters.q || "", 100000)) as Item[];
+      return all.filter((i) => (!filters.cat || (i.categories as string[]).includes(filters.cat)) && (!filters.type || filters.type.split(",").includes(i.content_type as string)) && (!filters.fav || i.favorite));
     },
   });
-  const items = data?.items || [];
+  const data = ready ? { total, intent: meta.intent, semantic: meta.semantic } : undefined;
   useEffect(() => { if (wide && view === "list" && !selected && items[0]) setSelected(items[0].id); }, [wide, view, items, selected]);
 
   const setParam = (k: string, v: string | null) => {
@@ -82,7 +83,7 @@ function Library() {
       <div className="page-head" style={{ marginBottom: 14 }}>
         <div>
           <h1>Biblioteca</h1>
-          <p className="sub num">{loading && !data ? "Carregando…" : `${data?.total ?? 0} referência(s)${activeCount ? " com filtros" : ""}`}{data?.semantic ? " · inclui busca semântica" : ""}{fromCache ? " · offline" : ""}</p>
+          <p className="sub num">{loading && !data ? "Carregando…" : `${items.length < total ? `${items.length} de ${total}` : total} referência(s)${activeCount ? " com filtros" : ""}`}{data?.semantic ? " · inclui busca semântica" : ""}{fromCache ? " · offline" : ""}</p>
         </div>
       </div>
       <form className="libbar" role="search" onSubmit={(e) => { e.preventDefault(); setParam("q", q.trim() || null); }}>
@@ -144,8 +145,14 @@ function Library() {
   ) : (
     <div className="list">{list.map((i) => <ItemRow key={i.id} item={i} showReasons={!!sp.get("q")} selected={wide && selected === i.id} onSelect={wide ? () => setSelected(i.id) : undefined} checked={checked.has(i.id)} onCheck={(v) => check(i.id, v)} />)}</div>
   );
-  const more = data && data.total > items.length && !sp.get("q") ? <div style={{ padding: 16, textAlign: "center" }}><button className="btn" onClick={() => setLimit((l) => l + 80)}>Carregar mais ({data.total - items.length})</button></div> : null;
-
+  const cappedNote = sp.get("q") && meta.capped ? "A busca mostra até os 200 resultados mais relevantes. Refine com filtros para ver outros." : null;
+  const more = data && (hasMore || cappedNote || (error && items.length)) ? (
+    <div style={{ padding: 16, textAlign: "center" }}>
+      {hasMore && <button className="btn" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Carregando…" : `Carregar mais (${total - items.length})`}</button>}
+      {error && items.length > 0 && <p className="label" role="alert" style={{ marginTop: 8 }}>Não foi possível carregar mais agora. Tente de novo.</p>}
+      {!hasMore && cappedNote && <p className="label">{cappedNote}</p>}
+    </div>
+  ) : null;
   return (
     <>
       {wide && view === "list" && !nothingYet ? (
