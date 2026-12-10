@@ -1,0 +1,3852 @@
+[
+ {
+  "vp": "320x568",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "320x568",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 59,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "320x568",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 320,
+  "cw": 320,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 5,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "360x800",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 59,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "360x800",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 360,
+  "cw": 360,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "390x844",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "390x844",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 390,
+  "cw": 390,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 8,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "430x932",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "430x932",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 430,
+  "cw": 430,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "768x1024",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 81,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 4,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "768x1024",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 768,
+  "cw": 768,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 83,
+  "h1": 2,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 4,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1024x768",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 1024,
+  "cw": 1024,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1366x768",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 83,
+  "h1": 2,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 4,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1366x768",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 1366,
+  "cw": 1366,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1440x900",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 83,
+  "h1": 2,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 4,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1440x900",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 1440,
+  "cw": 1440,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 83,
+  "h1": 2,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 4,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "1920x1080",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 1920,
+  "cw": 1920,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/login",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/conheca",
+  "landed": "/conheca",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "LinkBase — Meu conhecimento, organizado.",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/lp/estudos",
+  "landed": "/lp/estudos",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Salvou o curso. Assistiu? — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/lp/prompts",
+  "landed": "/lp/prompts",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Seu melhor prompt está perdido no histórico do chat — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/lp/ferramentas",
+  "landed": "/lp/ferramentas",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "A ferramenta que você precisa hoje, você já salvou ano passado — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/lp/abas",
+  "landed": "/lp/abas",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Feche as abas. Guarde o que importa — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/lp/whatsapp",
+  "landed": "/lp/whatsapp",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 9,
+  "h1": 1,
+  "title": "Pare de mandar links para você mesmo — LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/privacidade",
+  "landed": "/privacidade",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 0,
+  "h1": 1,
+  "title": "Termos e Privacidade · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/office",
+  "landed": "/login",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "Entrar · LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/",
+  "landed": "/",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 4,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": []
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/biblioteca",
+  "landed": "/biblioteca",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 83,
+  "h1": 2,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/buscar",
+  "landed": "/buscar",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/mapa",
+  "landed": "/mapa",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 4,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/projetos",
+  "landed": "/projetos",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/colecoes",
+  "landed": "/colecoes",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/entrada",
+  "landed": "/entrada",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 63,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/comece",
+  "landed": "/comece",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/importar",
+  "landed": "/importar",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/lixeira",
+  "landed": "/lixeira",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/compartilhar",
+  "landed": "/compartilhar",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 0,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/extensao",
+  "landed": "/extensao",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/atalho",
+  "landed": "/atalho",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/uso",
+  "landed": "/uso",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 2,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/prompts",
+  "landed": "/prompts",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/assistente",
+  "landed": "/assistente",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/configuracoes",
+  "landed": "/configuracoes",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 1,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "vp": "2560x1080",
+  "route": "/ficha",
+  "landed": "/ficha",
+  "overflowX": false,
+  "sw": 2560,
+  "cw": 2560,
+  "smallTargets": 3,
+  "h1": 1,
+  "title": "LinkBase",
+  "lang": "pt-BR",
+  "errors": [
+   "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ }
+]
