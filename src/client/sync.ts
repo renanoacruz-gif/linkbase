@@ -250,6 +250,8 @@ export async function flushOutbox(opts: { auto?: boolean } = {}) {
     bus.emit("jobs");
     changed();
     await syncDown();
+  } catch {
+    /* falha local inesperada (ex.: IndexedDB indisponível): o que já estava na fila continua nela; o próximo ciclo tenta de novo */
   } finally {
     flushing = false;
   }
