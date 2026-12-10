@@ -96,7 +96,9 @@ for (const n of SIZES) {
         expect(w.ids.length, `${ctx}: alcançados`).toBe(exp.length);
         expect(w.ids, `${ctx}: ordem determinística`).toEqual(exp);
       }
-      test.info().annotations.push({ type: "tempo por página", description: `n=${n} página=${page} p50=${pct(times, 0.5)}ms p95=${pct(times, 0.95)}ms requisições=${times.length}` });
+      const d = `n=${n} página=${page} p50=${pct(times, 0.5)}ms p95=${pct(times, 0.95)}ms máx=${Math.max(...times)}ms requisições=${times.length}`;
+      test.info().annotations.push({ type: "tempo por página", description: d });
+      console.log("[tempo por página]", d);
     });
 
     test(`API: paginação por offset também é determinística (${n})`, async () => {
@@ -138,6 +140,7 @@ for (const n of SIZES) {
       test.setTimeout(300_000);
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, storageState: await api.storageState() });
       const p = await ctx.newPage();
+      const t0 = Date.now();
       await p.goto("/biblioteca");
       const rows = p.locator(".list-pane .irow[data-id]");
       await expect(rows.first()).toBeVisible();
@@ -155,7 +158,9 @@ for (const n of SIZES) {
       expect(new Set(ids).size).toBe(n);
       if (n >= 1000) {
         const dom = await p.evaluate(() => ({ nos: document.querySelectorAll("*").length, heap: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0 }));
-        test.info().annotations.push({ type: "custo de DOM", description: `n=${n} nós=${dom.nos} heapJS=${Math.round(dom.heap / 1e6)}MB cliques=${clicks}` });
+        const d = `n=${n} nós=${dom.nos} heapJS=${Math.round(dom.heap / 1e6)}MB cliques=${clicks} tempo=${Math.round((Date.now() - t0) / 1000)}s`;
+        test.info().annotations.push({ type: "custo de DOM", description: d });
+        console.log("[custo de DOM]", d);
       }
       await ctx.close();
     });
