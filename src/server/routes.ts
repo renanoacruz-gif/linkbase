@@ -528,16 +528,20 @@ on("GET", "counts", async (ctx) => {
 
 // ---------------- Itens ----------------
 
+// Teto de itens por página. A resposta informa o limite efetivo; quem precisa de mais pagina por cursor/offset.
+const MAX_PAGE = 200;
 on("GET", "items", async (ctx) => {
-  const limit = Math.min(200, Number(qs(ctx.url, "limit")) || 60);
-  const offset = Math.max(0, Number(qs(ctx.url, "offset")) || 0);
+  const limit = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number(qs(ctx.url, "limit"))) || 60));
+  const offset = Math.max(0, Math.floor(Number(qs(ctx.url, "offset"))) || 0);
   const q = qs(ctx.url, "q");
   if (q && q.trim()) {
-    const r = await search(ctx.user.id, q, filtersFrom(ctx.url), limit, { semantic: qs(ctx.url, "semantic") !== "0" });
-    return json({ items: r.results, total: r.results.length, intent: r.intent, semantic: r.semantic });
+    const r = await search(ctx.user.id, q, filtersFrom(ctx.url), limit, { semantic: qs(ctx.url, "semantic") !== "0", offset });
+    const next = offset + r.results.length;
+    return json({ items: r.results, total: r.total, limit, offset, has_more: next < r.total, next_offset: next < r.total ? next : null, next_cursor: null, capped: r.capped, intent: r.intent, semantic: r.semantic });
   }
-  const rows = await listItems(ctx.user.id, filtersFrom(ctx.url), qs(ctx.url, "sort") || "recent", limit, offset);
-  return json({ items: rows.map(({ total, ...r }) => r), total: rows[0]?.total || 0 });
+  const sort = qs(ctx.url, "sort") || "recent";
+  const r = await listItems(ctx.user.id, filtersFrom(ctx.url), sort, limit, offset, qs(ctx.url, "cursor") || null);
+  return json({ items: r.items, total: r.total, limit, offset, has_more: r.hasMore, next_offset: r.nextOffset, next_cursor: r.nextCursor });
 }, { token: true });
 
 on("POST", "items", async (ctx) => {
@@ -868,8 +872,11 @@ on("POST", "jobs/run", async (ctx) => json(await processQueue({ userId: ctx.user
 
 on("GET", "search", async (ctx) => {
   const q = v.req(qs(ctx.url, "q"), 500, "Pesquisa");
-  const r = await search(ctx.user.id, q, filtersFrom(ctx.url), Math.min(60, Number(qs(ctx.url, "limit")) || 30));
-  return json(r);
+  const limit = Math.min(60, Math.max(1, Math.floor(Number(qs(ctx.url, "limit"))) || 30));
+  const offset = Math.max(0, Math.floor(Number(qs(ctx.url, "offset"))) || 0);
+  const r = await search(ctx.user.id, q, filtersFrom(ctx.url), limit, { offset });
+  const next = offset + r.results.length;
+  return json({ ...r, limit, offset, has_more: next < r.total, next_offset: next < r.total ? next : null });
 });
 
 on("POST", "assistant", async (ctx) => {

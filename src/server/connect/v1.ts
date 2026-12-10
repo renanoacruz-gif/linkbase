@@ -147,8 +147,7 @@ export const OPS: Op[] = [
     handler: async (ctx) => {
       const { limit, offset } = pagination((k) => qs(ctx.url, k));
       const sort = v.oneOf<string>(qs(ctx.url, "sort"), ["recent", "oldest", "title", "updated", "priority"], "sort") || "recent";
-      const rows = await listItems(ctx.user.id, filtersOf(ctx.url), sort, limit, offset);
-      const total = (rows[0]?.total as number) || 0;
+      const { items: rows, total } = await listItems(ctx.user.id, filtersOf(ctx.url), sort, limit, offset);
       return data(rows.map((r) => linkView(r)), 200, { page: pageOf(limit, offset, total, rows.length) });
     },
   },

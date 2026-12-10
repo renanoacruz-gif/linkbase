@@ -1,6 +1,7 @@
 // Busca contextual: entende a intenção (filtros e sinônimos), combina texto completo, similaridade de título
 // e — quando configurado — similaridade semântica. Cada resultado explica por que apareceu.
 import { sql } from "./db";
+import { ApiError } from "./http";
 import { LIST_COLS } from "./items";
 import { embed, hasEmbeddings } from "./ai";
 import { getSettings } from "./settings";
@@ -79,10 +80,60 @@ function filterSql(userId: string, f: Filters) {
     ${f.collectionId ? sql`and exists (select 1 from collection_items ci where ci.item_id = i.id and ci.collection_id = ${f.collectionId})` : sql``}`;
 }
 
-export function listItems(userId: string, f: Filters, sort: string, limit: number, offset: number) {
-  const order =
-    sort === "title" ? sql`lower(i.title) asc nulls last` : sort === "updated" ? sql`i.updated_at desc` : sort === "priority" ? sql`i.priority desc, i.added_at desc` : sort === "oldest" ? sql`i.added_at asc` : sql`i.added_at desc, i.seq desc`;
-  return sql`select ${LIST_COLS}, count(*) over()::int as total from items i where ${filterSql(userId, f)} order by ${order} limit ${limit} offset ${offset}`;
+// Ordenações da Biblioteca. Todas terminam em `seq` (único por usuário): sem empates, a ordem é total e estável entre páginas.
+// Cada chave tem a mesma direção, o que permite paginar por cursor ("keyset") com comparação de tupla.
+export const SORTS = ["recent", "oldest", "title", "updated", "priority"] as const;
+type SortKey = { expr: ReturnType<typeof sql>; type: "timestamptz" | "int" | "boolean" | "text" };
+function sortSpec(sort: string): { dir: "asc" | "desc"; keys: SortKey[] } {
+  const AT: SortKey = { expr: sql`i.added_at`, type: "timestamptz" };
+  const SEQ: SortKey = { expr: sql`i.seq`, type: "int" };
+  switch (sort) {
+    case "oldest": return { dir: "asc", keys: [AT, SEQ] };
+    case "updated": return { dir: "desc", keys: [{ expr: sql`i.updated_at`, type: "timestamptz" }, SEQ] };
+    case "priority": return { dir: "desc", keys: [{ expr: sql`i.priority`, type: "int" }, AT, SEQ] };
+    // sem título por último (equivale a `lower(title) asc nulls last`), desempate por seq
+    case "title": return { dir: "asc", keys: [{ expr: sql`(i.title is null)`, type: "boolean" }, { expr: sql`coalesce(lower(i.title), '')`, type: "text" }, SEQ] };
+    default: return { dir: "desc", keys: [AT, SEQ] };
+  }
+}
+const joinSql = (parts: ReturnType<typeof sql>[], sep: ReturnType<typeof sql>) => parts.reduce((a, b, i) => (i ? sql`${a}${sep}${b}` : b));
+export const encodeCursor = (sort: string, k: string[]) => Buffer.from(JSON.stringify({ s: sort, k })).toString("base64url");
+export function decodeCursor(sort: string, c: string): string[] {
+  try {
+    const j = JSON.parse(Buffer.from(c, "base64url").toString("utf8"));
+    if (j?.s === sort && Array.isArray(j.k) && j.k.length === sortSpec(sort).keys.length && j.k.every((x: unknown) => typeof x === "string")) return j.k;
+  } catch { /* cai no erro abaixo */ }
+  throw new ApiError(400, "Cursor inválido para esta ordenação. Recarregue a lista.");
+}
+
+/** Uma página da lista. Com `cursor` (devolvido como next_cursor) a paginação não duplica nem omite itens quando outros entram ou saem; `offset` segue valendo. */
+export async function listItems(userId: string, f: Filters, sort: string, limit: number, offset: number, cursor?: string | null) {
+  const { dir, keys } = sortSpec(sort);
+  const order = joinSql(keys.map((k) => sql`${k.expr} ${dir === "asc" ? sql`asc` : sql`desc`}`), sql`, `);
+  const keyCols = joinSql(keys.map((k, n) => sql`${k.expr}::text as ${sql("_k" + n)}`), sql`, `);
+  const after = cursor
+    ? (() => {
+        const vals = decodeCursor(sort, cursor);
+        const lhs = joinSql(keys.map((k) => k.expr), sql`, `);
+        const rhs = joinSql(keys.map((k, n) => sql`${vals[n]}::text::${sql.unsafe(k.type)}`), sql`, `);
+        return sql`and (${lhs}) ${dir === "asc" ? sql`>` : sql`<`} (${rhs})`;
+      })()
+    : sql``;
+  const where = sql`${filterSql(userId, f)} ${after}`;
+  const [rows, [{ total }]] = await Promise.all([
+    sql`select ${LIST_COLS}, ${keyCols} from items i where ${where} order by ${order} limit ${limit + 1} offset ${cursor ? 0 : offset}`,
+    sql`select count(*)::int as total from items i where ${filterSql(userId, f)}`,
+  ]);
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  const last = page[page.length - 1];
+  const nextCursor = hasMore && last ? encodeCursor(sort, keys.map((_, n) => String(last["_k" + n]))) : null;
+  const items = page.map((r) => {
+    const o: Record<string, unknown> = { ...r };
+    keys.forEach((_, n) => delete o["_k" + n]);
+    return o;
+  });
+  return { items, total: total as number, hasMore, nextCursor, nextOffset: hasMore ? (cursor ? null : offset + limit) : null };
 }
 
 // Cache de vetores por usuário para similaridade semântica (escala pessoal: milhares de itens).
@@ -103,7 +154,10 @@ const cos = (a: number[], b: number[]) => {
 
 export type SearchHit = Record<string, unknown> & { id: string; score: number; reasons: string[]; snippet: string | null };
 
-export async function search(userId: string, q: string, f: Filters = {}, limit = 30, opts: { semantic?: boolean } = {}): Promise<{ results: SearchHit[]; intent: Intent; semantic: boolean }> {
+// Candidatos que a busca ranqueia por consulta; "mais resultados" (offset) percorre esta lista, não a biblioteca inteira.
+export const SEARCH_CAP = 200;
+
+export async function search(userId: string, q: string, f: Filters = {}, limit = 30, opts: { semantic?: boolean; offset?: number } = {}): Promise<{ results: SearchHit[]; intent: Intent; semantic: boolean; total: number; capped: boolean }> {
   const intent = await understand(userId, q);
   const merged: Filters = { ...intent.filters, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v != null && (!Array.isArray(v) || v.length))) };
   const terms = intent.terms.map((t) => t.replace(/[^a-z0-9]/g, "")).filter((t) => t.length > 1);
@@ -120,8 +174,8 @@ export async function search(userId: string, q: string, f: Filters = {}, limit =
       from items i, q
       where ${filterSql(userId, merged)} and (i.search_doc @@ q.tq or similarity(lower(coalesce(i.title,'')), ${qf}) > 0.25
             or lower(coalesce(i.url,'')) like ${"%" + qf.replace(/[%_]/g, "") + "%"})
-      order by rank desc limit 200`
-    : await listItems(userId, merged, "recent", limit, 0);
+      order by rank desc, i.seq desc limit ${SEARCH_CAP}`
+    : (await listItems(userId, merged, "recent", SEARCH_CAP, 0)).items;
 
   const scored = new Map<string, SearchHit>();
   for (const r of rows as unknown as Record<string, unknown>[]) {
@@ -190,8 +244,10 @@ export async function search(userId: string, q: string, f: Filters = {}, limit =
       semantic = false;
     }
   }
-  const results = [...scored.values()].sort((a, b) => b.score - a.score).slice(0, limit);
-  return { results, intent, semantic };
+  // empate de pontuação desfeito por seq: a mesma consulta sempre devolve a mesma ordem, então offset não repete nem pula itens
+  const ranked = [...scored.values()].sort((a, b) => b.score - a.score || Number(b.seq) - Number(a.seq));
+  const offset = Math.max(0, Math.floor(opts.offset || 0));
+  return { results: ranked.slice(offset, offset + limit), intent, semantic, total: ranked.length, capped: (rows as unknown[]).length >= SEARCH_CAP };
 }
 
 export function describeItemForContext(i: Record<string, unknown>) {
