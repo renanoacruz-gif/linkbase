@@ -16,7 +16,8 @@ function Inner() {
   const q0 = sp.get("q") || "";
   const [q, setQ] = useState(q0);
   const [f, setF] = useState<{ cat?: string; type?: string; pricing?: string; platform?: string }>({});
-  const [res, setRes] = useState<{ results: Item[]; intent: { hints: string[]; terms: string[] }; semantic: boolean } | null>(null);
+  const [res, setRes] = useState<{ results: Item[]; intent: { hints: string[]; terms: string[] }; semantic: boolean; total?: number; has_more?: boolean; capped?: boolean } | null>(null);
+  const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
   useEffect(() => setQ(q0), [q0]);
@@ -28,6 +29,15 @@ function Inner() {
       .catch(async (e) => { if (e instanceof OfflineError) { setRes({ results: (await localSearch(q0)) as Item[], intent: { hints: [], terms: [] }, semantic: false }); setOffline(true); } })
       .finally(() => setLoading(false));
   }, [q0, f]);
+  const showMore = async () => {
+    if (!res || more) return;
+    setMore(true);
+    try {
+      const p = new URLSearchParams({ q: q0, limit: "40", offset: String(res.results.length), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) as Record<string, string> });
+      const r = await api<NonNullable<typeof res>>(`search?${p}`);
+      setRes((cur) => (cur ? { ...cur, results: [...cur.results, ...r.results.filter((x) => !cur.results.some((y) => y.id === x.id))], total: r.total, has_more: r.has_more, capped: r.capped } : cur));
+    } catch { /* mantém o que já está na tela */ } finally { setMore(false); }
+  };
   const sel = (k: keyof typeof f, entries: [string, string][], label: string) => (
     <select className="select" style={{ width: "auto", minHeight: 32, fontSize: 13 }} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value || undefined })} aria-label={label}>
       <option value="">{label}</option>{entries.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -53,7 +63,7 @@ function Inner() {
         </section>
       ) : loading && !res ? <SkeletonList /> : res && res.results.length ? (
         <>
-          <p className="label" style={{ marginTop: 0 }}>{res.results.length} resultado(s) por relevância{res.intent.hints.length ? ` · entendi: ${res.intent.hints.join(", ")}` : ""}{res.semantic ? " · com busca semântica" : " · busca textual"}{offline ? " · offline" : ""} · <Link className="link" href={`/assistente?q=${encodeURIComponent(q0)}`}>perguntar ao assistente</Link></p>
+          <p className="label" style={{ marginTop: 0 }}>{res.total && res.total > res.results.length ? `${res.results.length} de ${res.total}` : res.results.length} resultado(s) por relevância{res.intent.hints.length ? ` · entendi: ${res.intent.hints.join(", ")}` : ""}{res.semantic ? " · com busca semântica" : " · busca textual"}{offline ? " · offline" : ""} · <Link className="link" href={`/assistente?q=${encodeURIComponent(q0)}`}>perguntar ao assistente</Link></p>
           <div className="list">
             {res.results.map((i) => (
               <div key={i.id}>
@@ -62,6 +72,7 @@ function Inner() {
               </div>
             ))}
           </div>
+          {res.has_more && <div style={{ padding: 16, textAlign: "center" }}><button className="btn" disabled={more} onClick={showMore}>{more ? "Carregando…" : "Mostrar mais resultados"}</button></div>}
         </>
       ) : (
         <Empty title={`Nada encontrado para “${q0}”.`}>Tente palavras da finalidade (ex.: “segundo monitor”, “gratuito”, “docker”) ou <Link className="link" href={`/assistente?q=${encodeURIComponent(q0)}`}>pergunte ao assistente</Link>.</Empty>
