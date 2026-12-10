@@ -172,11 +172,28 @@ export async function getOwned(userId: string, id: string) {
   return row;
 }
 
+// Regra de negócio (sync offline): reenviar uma edição que o servidor já aplicou não é conflito.
+// Se o estado atual já contém todos os campos do patch, a operação é considerada aplicada (idempotente).
+const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+function jaAplicado(cur: Record<string, unknown>, body: Record<string, unknown>) {
+  const campos = Object.keys(body).filter((k) => ([...EDITABLE_CONTENT, ...EDITABLE_PERSONAL, "url"] as readonly string[]).includes(k));
+  if (!campos.length && body.reviewed !== true) return false;
+  if (!campos.every((k) => igual(cur[k], body[k]))) return false;
+  return body.reviewed !== true || (cur.details as { needs_review?: boolean } | null)?.needs_review === false;
+}
+
+async function registrarConflito(userId: string, id: string, body: Record<string, unknown>, current: Record<string, unknown>): Promise<never> {
+  // A edição do usuário fica guardada em sync_conflicts até ele resolver; reenvio do mesmo pedido não duplica o registro.
+  const [dup] = await sql`select id from sync_conflicts where user_id = ${userId} and entity = 'item' and entity_id = ${id} and resolved_at is null and local = ${sql.json(body as never)}`;
+  if (!dup) await sql`insert into sync_conflicts (user_id, entity, entity_id, local, remote) values (${userId}, 'item', ${id}, ${sql.json(body as never)}, ${sql.json(current as never)})`;
+  throw new ApiError(409, "Este item foi alterado em outro dispositivo. O conflito foi registrado na Caixa de entrada.", { current });
+}
+
 export async function patchItem(userId: string, id: string, body: Record<string, unknown>, baseVersion?: number | null) {
   const current = await getOwned(userId, id);
   if (baseVersion != null && Number(baseVersion) !== current.version) {
-    await sql`insert into sync_conflicts (user_id, entity, entity_id, local, remote) values (${userId}, 'item', ${id}, ${sql.json(body as never)}, ${sql.json(current as never)})`;
-    throw new ApiError(409, "Este item foi alterado em outro dispositivo. O conflito foi registrado na Caixa de entrada.", { current });
+    if (jaAplicado(current, body)) return current;
+    return registrarConflito(userId, id, body, current);
   }
   const set: Record<string, unknown> = {};
   const edited = new Set<string>((current.details?.user_edited as string[]) || []);
@@ -195,9 +212,12 @@ export async function patchItem(userId: string, id: string, body: Record<string,
   const reviewed = body.reviewed === true;
   if (!Object.keys(set).length && !reviewed) return current;
   const extra = sql.json({ user_edited: [...edited], ...(reviewed ? { needs_review: false } : {}) } as never);
+  // Com versão-base, a escrita só vale se ninguém mudou o item entre a leitura e o UPDATE.
+  const guarda = baseVersion != null ? sql`and version = ${Number(baseVersion)}` : sql``;
   const [row] = Object.keys(set).length
-    ? await sql`update items set ${sql(set as never)}, details = details || ${extra}, version = version + 1, updated_at = now() where id = ${id} and user_id = ${userId} returning id`
-    : await sql`update items set details = details || ${extra}, version = version + 1, updated_at = now() where id = ${id} and user_id = ${userId} returning id`;
+    ? await sql`update items set ${sql(set as never)}, details = details || ${extra}, version = version + 1, updated_at = now() where id = ${id} and user_id = ${userId} ${guarda} returning id`
+    : await sql`update items set details = details || ${extra}, version = version + 1, updated_at = now() where id = ${id} and user_id = ${userId} ${guarda} returning id`;
+  if (!row) return registrarConflito(userId, id, body, await getOwned(userId, id));
   await writeSearchDoc(row.id);
   return getOwned(userId, id);
 }
