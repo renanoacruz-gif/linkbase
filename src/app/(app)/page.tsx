@@ -8,7 +8,7 @@ import { ItemRow, SkeletonList, type Item } from "@/components/ItemViews";
 import { Icon } from "@/components/icons";
 import { Empty, callNo } from "@/components/ui";
 import { openAdd, quickSave } from "@/components/Shell";
-import { RescueCard } from "@/components/Rescue";
+import { RescueCard, type Rescue as RescueData } from "@/components/Rescue";
 import { CATEGORY_BY_SLUG, RELATION_TYPES } from "@/lib/taxonomy";
 import { extractUrls } from "@/lib/text";
 
@@ -27,6 +27,10 @@ export default function HomePage() {
       return { counts: { total: all.length, processing: 0, incomplete: 0, favorites: 0, week: 0 }, recent: all.slice(0, 8), favorites: all.filter((i) => i.favorite).slice(0, 6), unanalyzed: [], categories: [], projects: ((await idb.all("projects")) as Home["projects"]).slice(0, 6), suggestions: [] };
     },
   });
+  // A Revisão da semana chega em outra requisição. A lista só aparece quando as duas responderam (ou a da Revisão falhou),
+  // senão o cartão empurraria "Adicionados recentemente" para baixo depois de o usuário já ter começado a ler (CLS).
+  const rescue = useApi<RescueData>("rescue");
+  const rescueSettled = rescue.data !== undefined || rescue.error !== null;
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState(false);
   const hasLink = extractUrls(q).length > 0;
@@ -66,7 +70,7 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {loading && !data ? <SkeletonList /> : total === 0 ? (
+      {(loading && !data) || (data && !rescueSettled) ? <SkeletonList /> : total === 0 ? (
         <section className="panel" style={{ maxWidth: 760 }}>
           <Empty title="Sua biblioteca está vazia." action={
             <div className="row-gap">
@@ -82,7 +86,7 @@ export default function HomePage() {
       ) : data ? (
         <div className="home-grid">
           <div className="stack-l">
-            <RescueCard />
+            <RescueCard data={rescue.data} setData={rescue.setData} />
             <section>
               <div className="section-head"><h2>Adicionados recentemente</h2><Link className="more" href="/biblioteca">Ver biblioteca</Link></div>
               <div className="list">{data.recent.map((i) => <ItemRow key={i.id} item={i} />)}</div>

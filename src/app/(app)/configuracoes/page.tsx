@@ -74,7 +74,7 @@ export default function SettingsPage() {
         <Section id="processamento" title="Processamento automático">
           <Row title="Analisar novos links automaticamente" sub="Lê a página, metadados e APIs oficiais; classifica por regras locais (sem custo)." on={s.processing.autoAnalyze} set={(v) => save({ processing: { autoAnalyze: v } })} />
           <div className="setting"><div className="txt"><b>Verificar links a cada</b><span>Detecta links quebrados, redirecionamentos, repositórios arquivados e novas versões. Escolha "Nunca" para desativar.</span></div>
-            <select className="select" style={{ width: "auto" }} value={s.processing.checkIntervalDays} onChange={(e) => save({ processing: { checkIntervalDays: Number(e.target.value) } })}>
+            <select className="select" aria-label="Verificar links a cada" style={{ width: "auto" }} value={s.processing.checkIntervalDays} onChange={(e) => save({ processing: { checkIntervalDays: Number(e.target.value) } })}>
               {[0, 7, 15, 30, 60, 90].map((d) => <option key={d} value={d}>{d ? `${d} dias` : "Nunca"}</option>)}
             </select></div>
           <Row title="Reanalisar quando o conteúdo mudar" sub="Desligado: apenas sinaliza na Caixa de entrada. Suas anotações e resumos anteriores nunca são substituídos sem histórico." on={s.processing.autoReanalyzeOnChange} set={(v) => save({ processing: { autoReanalyzeOnChange: v } })} />

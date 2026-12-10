@@ -193,6 +193,7 @@ export default function MapPage() {
   const relCount = data.relations.length;
   return (
     <div className="graph-wrap">
+      <h1 className="sr">Mapa de conhecimento</h1>
       <canvas ref={canvas} role="img" aria-label={`Mapa de conhecimento com ${data.items.length} referências e ${relCount} relações. Use a Biblioteca para navegação por teclado.`} />
       <div ref={tip} className="graph-tip" hidden />
       <button type="button" className="btn graph-fit" onClick={() => fitRef.current?.()}><Icon name="refresh" size={14} /> Centralizar</button>

@@ -148,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className={`app${rail ? " rail" : ""}${expanded ? " expanded" : ""}`}>
       <a href="#conteudo" className="sr">Pular para o conteúdo</a>
       <aside className="side" aria-label="Navegação principal">
-        <Link href="/" className="brand" aria-label="LinkBase — Início">
+        <Link href="/" className="brand" aria-label="LinkBase Meu conhecimento, organizado. Início">
           <Logo />
           <span>LinkBase<small>Meu conhecimento, organizado.</small></span>
         </Link>
@@ -199,7 +199,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Link>
           )}
           <Link href="/comece" className="btn ghost icon" aria-label="Como usar o LinkBase" title="Ajuda: como usar"><Icon name="help" /></Link>
-          <button className="searchpill d-only" onClick={() => setPalette("")} aria-label="Pesquisar (Ctrl+K)">
+          <button className="searchpill d-only" onClick={() => setPalette("")} aria-keyshortcuts="Control+K Meta+K">
             <Icon name="search" size={16} /> <span className="txt">Pesquisar na biblioteca</span> <kbd>⌘K</kbd>
           </button>
           <button className="btn ghost icon m-only" onClick={() => setMenu(true)} aria-label="Menu" aria-haspopup="dialog"><Icon name="menu" /></button>

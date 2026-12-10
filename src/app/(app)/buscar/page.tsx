@@ -35,6 +35,7 @@ function Inner() {
   );
   return (
     <div className="content">
+      <h1 className="sr">Buscar</h1>
       <form role="search" className="hero-search" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); router.replace(`/buscar?q=${encodeURIComponent(q)}`); }}>
         <Icon name="search" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquise pelo nome, finalidade ou faça uma pergunta" aria-label="Pesquisar" enterKeyHint="search" />
