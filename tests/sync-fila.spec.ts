@@ -134,7 +134,8 @@ test("600 operações: nenhuma se perde (lotes de até 500) e o servidor cria as
   const antes = (await counts(api)).total;
   const lotes: number[] = [];
   await page.route("**/api/sync/push", (r) => { lotes.push((r.request().postDataJSON().ops as unknown[]).length); return r.continue(); });
-  const ops = Array.from({ length: 600 }, (_, i) => opNota(`nota em massa ${i}`, { account: dono, at: Date.now() + i }));
+  const rodada = Date.now().toString(36); // textos e client_id únicos por rodada (client_id repetido é, corretamente, duplicata)
+  const ops = Array.from({ length: 600 }, (_, i) => opNota(`nota em massa ${rodada} ${i}`, { account: dono, at: Date.now() + i }));
   await idbAdd(page, "outbox", ops);
   await online(page);
   await expect.poll(async () => (await counts(api)).total - antes, { timeout: 200000, intervals: [2000] }).toBe(600);

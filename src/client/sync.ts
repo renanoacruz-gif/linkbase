@@ -63,10 +63,11 @@ export async function syncDown() {
     }
     const links: { collection_id: string; item_id: string }[] = [];
     let linksNext: string | null = null;
+    let linksFeitos = false;
     let fim = false;
     let baixados = 0;
     for (let n = 0; n < MAX_PAGINAS && !fim; n++) {
-      const q: string = `sync?since=${encodeURIComponent(since)}&limit=${POR_PAGINA}${next ? `&cursor=${next}` : ""}${linksNext ? `&links_after=${encodeURIComponent(linksNext)}` : ""}`;
+      const q: string = `sync?since=${encodeURIComponent(since)}&limit=${POR_PAGINA}${next ? `&cursor=${next}` : ""}${linksFeitos ? "&links=none" : linksNext ? `&links_after=${encodeURIComponent(linksNext)}` : ""}`;
       const d: Pagina = await api<Pagina>(q);
       // Conta diferente da que o espelho guarda: o aparelho trocou de usuário. Apaga o espelho legível antes de escrever qualquer
       // coisa da nova conta. A fila de quem saiu fica guardada (nunca é enviada pela conta nova; ver regras no topo).
@@ -77,9 +78,11 @@ export async function syncDown() {
         agora = null;
         next = null;
         linksNext = null;
+        linksFeitos = false;
         links.length = 0;
         n = -1;
         await idb.meta.set("account", d.account);
+        bus.emit("outbox"); // a contagem de pendências passa a ser só a da conta nova
         continue;
       }
       if (d.account) await idb.meta.set("account", d.account);
@@ -96,6 +99,7 @@ export async function syncDown() {
       if (d.has_more && d.next === next && d.links_next === linksNext) throw new Error("sync sem progresso");
       next = d.next ?? next;
       linksNext = d.links_next ?? null;
+      if (!linksNext) linksFeitos = true;
       fim = !d.has_more;
       if (!fim && next && d.account) await idb.meta.set("cursor", { account: d.account, since, now: agora ?? d.now, next } satisfies Retomada);
     }

@@ -1185,10 +1185,11 @@ on("GET", "sync", async (ctx) => {
   const la = linksAfter.length === 2 && UUID_RE.test(linksAfter[0]) && UUID_RE.test(linksAfter[1]) ? linksAfter : null;
   // (updated_at, id) > cursor, escrito de forma que o índice (user_id, updated_at) limite a varredura.
   const apos = (col: ReturnType<typeof sql>, idc: ReturnType<typeof sql>, c?: Cur) => (c ? sql`and ${col} >= ${c[0]}::timestamptz and (${col}, ${idc}) > (${c[0]}::timestamptz, ${c[1]}::uuid)` : sql``);
+  const semLinks = qs(ctx.url, "links") === "none"; // o cliente já recebeu todos os vínculos nas páginas anteriores
   const [items, collections, links, projects, prompts] = await Promise.all([
     sql`select ${LIST_COLS}, i.updated_at::text as _u from items i where i.user_id = ${uid} and i.updated_at > ${since} ${apos(sql`i.updated_at`, sql`i.id`, cur.i)} order by i.updated_at, i.id limit ${limit + 1}`,
     sql`select c.*, c.updated_at::text as _u from collections c where c.user_id = ${uid} and c.updated_at > ${since} ${apos(sql`c.updated_at`, sql`c.id`, cur.c)} order by c.updated_at, c.id limit ${limit + 1}`,
-    sql`select ci.collection_id, ci.item_id from collection_items ci join collections c on c.id = ci.collection_id where c.user_id = ${uid} and c.deleted_at is null
+    semLinks ? Promise.resolve([] as { collection_id: string; item_id: string }[]) : sql`select ci.collection_id, ci.item_id from collection_items ci join collections c on c.id = ci.collection_id where c.user_id = ${uid} and c.deleted_at is null
         ${la ? sql`and (ci.collection_id, ci.item_id) > (${la[0]}::uuid, ${la[1]}::uuid)` : sql``} order by ci.collection_id, ci.item_id limit ${limit * 5 + 1}`,
     sql`select pr.*, pr.updated_at::text as _u from projects pr where pr.user_id = ${uid} and pr.updated_at > ${since} ${apos(sql`pr.updated_at`, sql`pr.id`, cur.p)} order by pr.updated_at, pr.id limit ${limit + 1}`,
     sql`select p.*, p.updated_at::text as _u, (select body from prompt_versions v where v.prompt_id = p.id order by n desc limit 1) as body from prompts p where p.user_id = ${uid} and p.updated_at > ${since} ${apos(sql`p.updated_at`, sql`p.id`, cur.r)} order by p.updated_at, p.id limit ${limit + 1}`,
