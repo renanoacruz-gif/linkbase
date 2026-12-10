@@ -148,9 +148,10 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className={`app${rail ? " rail" : ""}${expanded ? " expanded" : ""}`}>
       <a href="#conteudo" className="sr">Pular para o conteúdo</a>
       <aside className="side" aria-label="Navegação principal">
-        <Link href="/" className="brand" aria-label="LinkBase Meu conhecimento, organizado. Início">
+        <Link href="/" className="brand">
           <Logo />
           <span>LinkBase<small>Meu conhecimento, organizado.</small></span>
+          <span className="sr"> Início</span>
         </Link>
         <nav className="nav" aria-label="Seções">
           {NAV.map((n) => (

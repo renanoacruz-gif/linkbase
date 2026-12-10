@@ -59,7 +59,7 @@ export default function HomePage() {
           </form>
           <div className="hero-hint">{hasLink ? "Link detectado: Enter salva na biblioteca." : "Digite o que procura, ou cole um link para guardá-lo. Ex.: como transformar meu tablet em segundo monitor?"}</div>
         </div>
-        <Link href="/biblioteca" className="drawer island" aria-label={data ? `${total} referências na biblioteca` : "Biblioteca"} aria-busy={!data}>
+        <Link href="/biblioteca" className="drawer island" aria-busy={!data}>
           {(data?.recent || []).slice(0, 3).reverse().concat(Array(3).fill(null)).slice(0, 3).map((it, i) => (
             <div key={i} className="card3">
               {data ? <span className="callno" title="Código desta ficha na sua biblioteca">{it ? callNo(it) : "LB·0000"}</span> : <span className="skeleton" style={{ display: "block", width: 56, height: 10 }} />}
@@ -67,6 +67,7 @@ export default function HomePage() {
             </div>
           ))}
           <div className="count num">{data ? <>{total.toLocaleString("pt-BR")}<small>referências</small></> : <span className="skeleton" style={{ display: "block", width: 64, height: 30 }} />}</div>
+          <span className="sr"> Abrir a Biblioteca</span>
         </Link>
       </section>
 

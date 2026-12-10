@@ -53,9 +53,8 @@ test("UX-05 nome acessível da marca e da busca contém o texto visível (WCAG 2
   const p = await ctx.newPage();
   await p.goto("/biblioteca");
   const marca = p.locator("a.brand").first();
-  const visivel = (await marca.innerText()).replace(/\s+/g, " ").trim();
-  const nome = (await marca.getAttribute("aria-label")) || "";
-  expect(nome.toLowerCase().replace(/\s+/g, " ")).toContain(visivel.toLowerCase());
+  expect(await marca.getAttribute("aria-label")).toBeNull(); // nome vem do texto visível + "Início"
+  await expect(p.getByRole("link", { name: /LinkBase.*Meu conhecimento, organizado\..*Início/ })).toBeVisible();
   const pill = p.locator("button.searchpill");
   expect(await pill.getAttribute("aria-label")).toBeNull(); // nome vem do texto visível
   await expect(p.getByRole("button", { name: /Pesquisar na biblioteca/ })).toBeVisible();
