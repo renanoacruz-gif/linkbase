@@ -1,5 +1,9 @@
 # STATUS REPORT — 2026-12-10
 
+> **Etapa 2 concluída em branch própria (`etapa2/estabilidade-integridade`), aguardando revisão. Relatório completo e status dos achados: `ETAPA2_RELATORIO.md`.** BE-03 reclassificado **P0** (perda irrecuperável confirmada e corrigida). Sem deploy, sem migração, identidade visual intacta.
+
+(O quadro abaixo é o da Etapa 1.)
+
 **Etapa 1 (auditoria e baseline): concluída, aguardando seu aval para a Etapa 2.**
 
 | Item | Estado |
