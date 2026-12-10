@@ -1,0 +1,14 @@
+{"arquivo": "desktop_biblioteca", "url": "http://127.0.0.1:3000/biblioteca", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 589, "cls": 0.0, "tbt_ms": 0, "fcp_ms": 212}
+{"arquivo": "desktop_conheca", "url": "http://127.0.0.1:3000/conheca", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 248, "cls": 0, "tbt_ms": 0, "fcp_ms": 248}
+{"arquivo": "desktop_ficha-id-2ba776e7-6056-4ffd-b2", "url": "http://127.0.0.1:3000/ficha", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 620, "cls": 0, "tbt_ms": 0, "fcp_ms": 220}
+{"arquivo": "desktop_inicio", "url": "http://127.0.0.1:3000/", "perf": 94, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 663, "cls": 0.145, "tbt_ms": 10, "fcp_ms": 218}
+{"arquivo": "desktop_login", "url": "http://127.0.0.1:3000/login", "perf": 100, "a11y": 98, "bp": 100, "seo": 100, "lcp_ms": 214, "cls": 0.007, "tbt_ms": 0, "fcp_ms": 214}
+{"arquivo": "desktop_lp-estudos", "url": "http://127.0.0.1:3000/lp/estudos", "perf": 100, "a11y": 98, "bp": 100, "seo": 100, "lcp_ms": 247, "cls": 0, "tbt_ms": 0, "fcp_ms": 247}
+{"arquivo": "desktop_mapa", "url": "http://127.0.0.1:3000/mapa", "perf": 88, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 687, "cls": 0, "tbt_ms": 290, "fcp_ms": 221}
+{"arquivo": "mobile_biblioteca", "url": "http://127.0.0.1:3000/biblioteca", "perf": 83, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 3028, "cls": 0, "tbt_ms": 436, "fcp_ms": 758}
+{"arquivo": "mobile_conheca", "url": "http://127.0.0.1:3000/conheca", "perf": 96, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 908, "cls": 0, "tbt_ms": 219, "fcp_ms": 908}
+{"arquivo": "mobile_ficha-id-2ba776e7-6056-4ffd-b2", "url": "http://127.0.0.1:3000/ficha", "perf": 93, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 2866, "cls": 0, "tbt_ms": 177, "fcp_ms": 755}
+{"arquivo": "mobile_inicio", "url": "http://127.0.0.1:3000/", "perf": 53, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 3110, "cls": 0.375, "tbt_ms": 1123, "fcp_ms": 770}
+{"arquivo": "mobile_login", "url": "http://127.0.0.1:3000/login", "perf": 89, "a11y": 98, "bp": 100, "seo": 100, "lcp_ms": 2406, "cls": 0.077, "tbt_ms": 326, "fcp_ms": 767}
+{"arquivo": "mobile_lp-estudos", "url": "http://127.0.0.1:3000/lp/estudos", "perf": 100, "a11y": 98, "bp": 100, "seo": 100, "lcp_ms": 917, "cls": 0, "tbt_ms": 48, "fcp_ms": 917}
+{"arquivo": "mobile_mapa", "url": "http://127.0.0.1:3000/mapa", "perf": 75, "a11y": 100, "bp": 100, "seo": 100, "lcp_ms": 775, "cls": 0, "tbt_ms": 1297, "fcp_ms": 775}

@@ -1,0 +1,645 @@
+[
+ {
+  "vp": 390,
+  "route": "/login",
+  "id": "landmark-one-main",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Document should have one main landmark",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Document does not have a main landmark"
+ },
+ {
+  "vp": 390,
+  "route": "/login",
+  "id": "region",
+  "impact": "moderate",
+  "n": 2,
+  "help": "All page content should be contained by landmarks",
+  "sel": [
+   "h1",
+   ".art > p"
+  ],
+  "sample": "  Some page content is not contained by landmarks"
+ },
+ {
+  "vp": 390,
+  "route": "/lp/estudos",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 390,
+  "route": "/lp/prompts",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 390,
+  "route": "/lp/ferramentas",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 390,
+  "route": "/lp/abas",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 390,
+  "route": "/lp/whatsapp",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 390,
+  "route": "/privacidade",
+  "id": "landmark-one-main",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Document should have one main landmark",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Document does not have a main landmark"
+ },
+ {
+  "vp": 390,
+  "route": "/privacidade",
+  "id": "region",
+  "impact": "moderate",
+  "n": 35,
+  "help": "All page content should be contained by landmarks",
+  "sel": [
+   ".brand",
+   "h1",
+   ".muted"
+  ],
+  "sample": "  Some page content is not contained by landmarks"
+ },
+ {
+  "vp": 390,
+  "route": "/",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 1,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".drawer"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 390,
+  "route": "/buscar",
+  "id": "page-has-heading-one",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Page should contain a level-one heading",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Page must have a level-one heading"
+ },
+ {
+  "vp": 390,
+  "route": "/mapa",
+  "id": "page-has-heading-one",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Page should contain a level-one heading",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Page must have a level-one heading"
+ },
+ {
+  "vp": 390,
+  "route": "/colecoes",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 390,
+  "route": "/entrada",
+  "id": "target-size",
+  "impact": "serious",
+  "n": 24,
+  "help": "All touch targets must be 24px large, or leave sufficient space",
+  "sel": [
+   "section:nth-child(3) > .rel:nth-child(2) > span:nth-child(1) > .ellipsis:nth-child(1)",
+   ".rel:nth-child(2) > span:nth-child(1) > .muted.ellipsis",
+   "section:nth-child(3) > .rel:nth-child(3) > span:nth-child(1) > .ellipsis:nth-child(1)"
+  ],
+  "sample": "  Target has insufficient size (4.8px by 21px, should be at least 24px by 24px) |   Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 18px instead of at le"
+ },
+ {
+  "vp": 390,
+  "route": "/compartilhar",
+  "id": "page-has-heading-one",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Page should contain a level-one heading",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Page must have a level-one heading"
+ },
+ {
+  "vp": 1366,
+  "route": "/login",
+  "id": "landmark-one-main",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Document should have one main landmark",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Document does not have a main landmark"
+ },
+ {
+  "vp": 1366,
+  "route": "/login",
+  "id": "region",
+  "impact": "moderate",
+  "n": 3,
+  "help": "All page content should be contained by landmarks",
+  "sel": [
+   "h1",
+   ".art > p",
+   "ul"
+  ],
+  "sample": "  Some page content is not contained by landmarks"
+ },
+ {
+  "vp": 1366,
+  "route": "/lp/estudos",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 1366,
+  "route": "/lp/prompts",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 1366,
+  "route": "/lp/ferramentas",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 1366,
+  "route": "/lp/abas",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 1366,
+  "route": "/lp/whatsapp",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "li:nth-child(1) > h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 1366,
+  "route": "/privacidade",
+  "id": "landmark-one-main",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Document should have one main landmark",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Document does not have a main landmark"
+ },
+ {
+  "vp": 1366,
+  "route": "/privacidade",
+  "id": "region",
+  "impact": "moderate",
+  "n": 35,
+  "help": "All page content should be contained by landmarks",
+  "sel": [
+   ".brand",
+   "h1",
+   ".muted"
+  ],
+  "sample": "  Some page content is not contained by landmarks"
+ },
+ {
+  "vp": 1366,
+  "route": "/",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 3,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill",
+   ".drawer"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/biblioteca",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/buscar",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/buscar",
+  "id": "page-has-heading-one",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Page should contain a level-one heading",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Page must have a level-one heading"
+ },
+ {
+  "vp": 1366,
+  "route": "/mapa",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/mapa",
+  "id": "page-has-heading-one",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Page should contain a level-one heading",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Page must have a level-one heading"
+ },
+ {
+  "vp": 1366,
+  "route": "/projetos",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/colecoes",
+  "id": "heading-order",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Heading levels should only increase by one",
+  "sel": [
+   "h3"
+  ],
+  "sample": "  Heading order invalid"
+ },
+ {
+  "vp": 1366,
+  "route": "/colecoes",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/entrada",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/entrada",
+  "id": "target-size",
+  "impact": "serious",
+  "n": 4,
+  "help": "All touch targets must be 24px large, or leave sufficient space",
+  "sel": [
+   "section:nth-child(3) > .rel:nth-child(2) > span:nth-child(1) > .ellipsis:nth-child(1)",
+   ".rel:nth-child(2) > span:nth-child(1) > .muted.ellipsis",
+   "section:nth-child(3) > .rel:nth-child(3) > span:nth-child(1) > .ellipsis:nth-child(1)"
+  ],
+  "sample": "  Target has insufficient size (703.2px by 21px, should be at least 24px by 24px) |   Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 18px instead of at "
+ },
+ {
+  "vp": 1366,
+  "route": "/comece",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/importar",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/lixeira",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/compartilhar",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/compartilhar",
+  "id": "page-has-heading-one",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Page should contain a level-one heading",
+  "sel": [
+   "html"
+  ],
+  "sample": "  Page must have a level-one heading"
+ },
+ {
+  "vp": 1366,
+  "route": "/extensao",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/atalho",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/uso",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/prompts",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/assistente",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/configuracoes",
+  "id": "color-contrast",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must meet minimum color contrast ratio thresholds",
+  "sel": [
+   "#ia > .setting:nth-child(4) > .txt > span",
+   "#ia > .setting:nth-child(6) > .txt > span"
+  ],
+  "sample": "  Element has insufficient color contrast of 2.35 (foreground color: #4f5453, background color: #141617, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+ },
+ {
+  "vp": 1366,
+  "route": "/configuracoes",
+  "id": "empty-table-header",
+  "impact": "minor",
+  "n": 1,
+  "help": "Table header text should not be empty",
+  "sel": [
+   "th:nth-child(1)"
+  ],
+  "sample": "  Element does not have text that is visible to screen readers |   Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+ },
+ {
+  "vp": 1366,
+  "route": "/configuracoes",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ },
+ {
+  "vp": 1366,
+  "route": "/configuracoes",
+  "id": "landmark-unique",
+  "impact": "moderate",
+  "n": 1,
+  "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+  "sel": [
+   ".nav[aria-label=\"Seções\"]"
+  ],
+  "sample": "  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable"
+ },
+ {
+  "vp": 1366,
+  "route": "/configuracoes",
+  "id": "select-name",
+  "impact": "critical",
+  "n": 1,
+  "help": "Select element must have an accessible name",
+  "sel": [
+   ".setting:nth-child(3) > select"
+  ],
+  "sample": "  Element does not have an implicit (wrapped) <label> |   Element does not have an explicit <label>"
+ },
+ {
+  "vp": 1366,
+  "route": "/ficha",
+  "id": "label-content-name-mismatch",
+  "impact": "serious",
+  "n": 2,
+  "help": "Elements must have their visible text as part of their accessible name",
+  "sel": [
+   ".brand",
+   ".searchpill"
+  ],
+  "sample": "  Text inside the element is not included in the accessible name"
+ }
+]
