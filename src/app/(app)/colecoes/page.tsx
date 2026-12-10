@@ -3,6 +3,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, changed, toast, useApi } from "@/client/api";
+import { usePagedList } from "@/client/paged";
 import { idb } from "@/client/idb";
 import { ItemRow, SkeletonList, type Item } from "@/components/ItemViews";
 import { Icon } from "@/components/icons";
@@ -77,13 +78,15 @@ function Detail({ id }: { id: string }) {
   const router = useRouter();
   const { data: cols } = useApi<{ collections: Col[] }>("collections");
   const col = cols?.collections.find((c) => c.id === id);
-  const { data, loading, reload } = useApi<{ items: Item[]; total: number }>(`items?collection=${id}&limit=500`, { scope: "items" });
+  // Coleção inteira, 80 por vez (o servidor entrega no máximo 200 por pedido; antes pedia 500 e recebia 200 sem aviso).
+  const { items, total, ready, loading, loadingMore, hasMore, loadMore, reload } = usePagedList<Item>(`items?collection=${id}&sort=recent`, { scope: "items", pageSize: 80 });
+  const data = ready ? { items, total } : undefined;
   const [edit, setEdit] = useState(false);
   return (
     <div className="content">
       <Link href="/colecoes" className="btn ghost sm" style={{ marginBottom: 14 }}><Icon name="chevronLeft" /> Coleções</Link>
       <div className="page-head">
-        <div><h1>{col?.name || "Coleção"}</h1><p className="sub">{col?.description || ""}{data ? ` ${data.total} referência(s).` : ""}</p></div>
+        <div><h1>{col?.name || "Coleção"}</h1><p className="sub">{col?.description || ""}{data ? ` ${data.items.length < data.total ? `${data.items.length} de ${data.total}` : data.total} referência(s).` : ""}</p></div>
         <div className="actions">
           <button className="btn" onClick={() => setEdit(true)}><Icon name="edit" /> Editar</button>
           <button className="btn danger" onClick={async () => { if (await confirmDialog("Excluir esta coleção?", { detail: "As referências continuam na biblioteca.", danger: true, confirm: "Excluir" })) { await api(`collections/${id}`, { method: "DELETE" }); changed(); router.push("/colecoes"); } }}><Icon name="trash" /></button>
@@ -97,6 +100,7 @@ function Detail({ id }: { id: string }) {
               <button className="btn ghost icon sm" aria-label="Remover da coleção" title="Remover da coleção" onClick={async () => { await api(`collections/${id}/items/${i.id}`, { method: "DELETE" }); reload(); }}><Icon name="x" /></button>
             </div>
           ))}
+          {hasMore && <div style={{ padding: 16, textAlign: "center" }}><button className="btn" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Carregando…" : `Carregar mais (${total - items.length})`}</button></div>}
         </div>
       )}
       {edit && col && <ColDialog col={col} onClose={() => setEdit(false)} onSaved={() => setEdit(false)} />}
