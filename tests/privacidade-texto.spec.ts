@@ -27,3 +27,23 @@ test("/privacidade: cita a hospedagem atual e os dois lembretes do convite, sem 
   expect(html).toMatch(/no máximo dois lembretes/);
   expect(html).toMatch(/Não enviamos mensagens de marketing/);
 });
+
+// Blindagem LGPD (11/12/2026): controlador, bases legais, idade mínima, transferência, incidentes e fila offline no aparelho.
+test("/privacidade: controlador, bases legais, idade mínima, transferência internacional, incidentes e ANPD", async ({ request }) => {
+  const r = await request.get(`${APP}/privacidade`);
+  expect(r.status()).toBe(200);
+  const html = (await r.text()).replace(/<[^>]+>/g, " ").replace(/&[a-z]+;|&#\d+;/g, " ").replace(/\s+/g, " ");
+  expect(html).toMatch(/Quem é o responsável pelos dados/);
+  expect(html).toMatch(/O controlador[^.]*é [^.]+\./);
+  expect(html).toMatch(/Bases legais/);
+  expect(html).toMatch(/execução do contrato/);
+  expect(html).toMatch(/consentimento/);
+  expect(html).toMatch(/legítimo interesse/);
+  expect(html).toMatch(/maiores de 18 anos/);
+  expect(html).toMatch(/Transferência internacional/);
+  expect(html).toMatch(/Incidentes de segurança/);
+  expect(html).toMatch(/Autoridade Nacional de Proteção de Dados/);
+  expect(html).toMatch(/Reclamar à ANPD/);
+  expect(html).toMatch(/por até 14 dias/);
+  expect(html).toMatch(/Versão de 11\/12\/2026/);
+});
