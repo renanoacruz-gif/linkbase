@@ -2,6 +2,7 @@
 "use client";
 import { api, bus, changed, toast, OfflineError } from "./api";
 import { idb } from "./idb";
+import { clearNav } from "./navmem";
 
 type Rejeicao = { at: number; status?: number; error: string };
 type Op = { qid?: number; op: "create" | "patch" | "delete"; text?: string; kind?: string; client_id?: string; id?: string; fields?: Record<string, unknown>; base_version?: number; at: number; account?: string; tries?: number; next?: number; rejected?: Rejeicao };
@@ -153,6 +154,7 @@ export async function prepararSaida(confirmar: (titulo: string, o: { detail: str
 
 /** Depois do logout no servidor: apaga o espelho e a fila da conta que está saindo. A fila de outra conta (regra 5) não é tocada. */
 export async function sairDoAparelho() {
+  clearNav();
   const conta = await contaLocal();
   for (const o of await idb.all<Op>("outbox")) if (dona(o, conta)) await idb.del("outbox", o.qid!);
   await limparLocal({ soEspelho: true });
