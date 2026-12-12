@@ -1,12 +1,13 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon, Logo, TYPE_ICON } from "./icons";
 import { Dialog, Toasts } from "./ui";
 import { api, bus, changed, toast, useApi, useJobs, useOnline, useConn, localSearch, OfflineError } from "@/client/api";
 import { saveText, startSync, outboxCount, flushOutbox } from "@/client/sync";
 import { extractUrls } from "@/lib/text";
+import { rememberNav, voltarDaFicha, type NavMem } from "@/client/navmem";
 
 const NAV = [
   { href: "/", label: "Início", icon: "home" },
@@ -26,6 +27,15 @@ const TABS = [
   { href: "/assistente", label: "Assistente", icon: "assistant" },
 ];
 const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/lixeira": "Lixeira", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/atalho": "Atalho do iPhone", "/uso": "Meu uso", "/comece": "Como usar" };
+
+// Registra a tela atual para a barra lembrar filtros da Biblioteca e a origem da Ficha.
+// Fica em Suspense próprio: useSearchParams não pode suspender o Shell inteiro.
+function NavMemory({ onChange }: { onChange: (m: NavMem) => void }) {
+  const path = usePathname();
+  const qs = useSearchParams()?.toString() || "";
+  useEffect(() => onChange(rememberNav(path, qs)), [path, qs, onChange]);
+  return null;
+}
 
 // ---------- Confirmação acessível ----------
 type ConfirmReq = { msg: string; detail?: string; confirm?: string; danger?: boolean; resolve: (v: boolean) => void };
@@ -53,6 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [drag, setDrag] = useState(false);
   const [outbox, setOutbox] = useState(0);
   const [update, setUpdate] = useState<ServiceWorker | null>(null);
+  const [nav, setNav] = useState<NavMem>({});
 
   useEffect(() => {
     setRail(localStorage.getItem("lb.rail") === "1");
@@ -141,11 +152,24 @@ export function Shell({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  // Na Ficha, a seção de origem continua acesa (sem origem conhecida, a Biblioteca).
+  const onFicha = path.startsWith("/ficha");
+  const section = onFicha ? (nav.last?.split("?")[0] || "/biblioteca") : path;
+  const active = (href: string) => (href === "/" ? section === "/" : section.startsWith(href));
+  const current = (href: string) => (active(href) ? (onFicha ? "true" : "page") : undefined);
+  const originName = TITLES[section] || "Biblioteca";
+  const tabHref = (href: string) => (href === "/biblioteca" && nav.bib ? nav.bib : href);
+  const onTab = (e: RMouseEvent, href: string) => {
+    // Tocar na aba já ativa leva ao topo (na Ficha, a aba leva de volta à seção).
+    if (onFicha || !active(href)) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   const busy = jobs ? jobs.queued + jobs.running : 0;
 
   return (
     <div className={`app${rail ? " rail" : ""}${expanded ? " expanded" : ""}`}>
+      <Suspense fallback={null}><NavMemory onChange={setNav} /></Suspense>
       <a href="#conteudo" className="sr">Pular para o conteúdo</a>
       <aside className="side" aria-label="Navegação principal">
         <Link href="/" className="brand">
@@ -155,7 +179,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="nav" aria-label="Seções">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} title={n.label}>
+            <Link key={n.href} href={n.href} aria-current={current(n.href)} title={n.label}>
               <Icon name={n.icon} />
               <span className="txt">{n.label}</span>
               {n.count && counts?.[n.count as "inbox"] ? <span className={`count${n.count === "inbox" ? " alert" : ""}`}>{counts[n.count as "inbox"]}</span> : null}
@@ -163,9 +187,9 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="side-foot nav">
-          <Link href="/uso" aria-current={active("/uso") ? "page" : undefined} title="Meu uso"><Icon name="clock" /><span className="txt">Meu uso</span></Link>
-          <Link href="/lixeira" aria-current={active("/lixeira") ? "page" : undefined} title="Lixeira"><Icon name="trash" /><span className="txt">Lixeira</span></Link>
-          <Link href="/configuracoes" aria-current={active("/configuracoes") ? "page" : undefined} title="Configurações"><Icon name="settings" /><span className="txt">Configurações</span></Link>
+          <Link href="/uso" aria-current={current("/uso")} title="Meu uso"><Icon name="clock" /><span className="txt">Meu uso</span></Link>
+          <Link href="/lixeira" aria-current={current("/lixeira")} title="Lixeira"><Icon name="trash" /><span className="txt">Lixeira</span></Link>
+          <Link href="/configuracoes" aria-current={current("/configuracoes")} title="Configurações"><Icon name="settings" /><span className="txt">Configurações</span></Link>
         </div>
       </aside>
 
@@ -191,7 +215,9 @@ export function Shell({ children }: { children: ReactNode }) {
         {online && outbox > 0 && <div className="offline-bar" role="status">{outbox} alteração(ões) aguardando envio… <button className="btn sm ghost" onClick={() => flushOutbox()}>Enviar agora</button></div>}
         <header className="toolbar">
           <button className="btn ghost icon d-only" onClick={toggleRail} aria-label="Mostrar ou ocultar menu lateral" title="Menu lateral (⌘/Ctrl+\)"><Icon name="sidebar" /></button>
-          <span className="m-only"><Logo size={24} /></span>
+          {onFicha
+            ? <button className="btn ghost sm m-only back" onClick={() => voltarDaFicha(router)} aria-label={`Voltar para ${originName}`}><Icon name="chevronLeft" /><span className="ellipsis">{originName}</span></button>
+            : <span className="m-only"><Logo size={24} /></span>}
           <span className="title">{TITLES["/" + (path.split("/")[1] || "")] || "LinkBase"}</span>
           <span className="spacer" />
           {busy > 0 && (
@@ -203,7 +229,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="searchpill d-only" onClick={() => setPalette("")} aria-keyshortcuts="Control+K Meta+K">
             <Icon name="search" size={16} /> <span className="txt">Pesquisar na biblioteca</span> <kbd>⌘K</kbd>
           </button>
-          <button className="btn ghost icon m-only" onClick={() => setMenu(true)} aria-label="Menu" aria-haspopup="dialog"><Icon name="menu" /></button>
+          <button className="btn ghost icon m-only menubtn" onClick={() => setMenu(true)} aria-label={counts?.inbox ? `Menu, ${counts.inbox} na caixa de entrada` : "Menu"} aria-haspopup="dialog">
+            <Icon name="menu" />
+            {counts?.inbox ? <span className="count alert" aria-hidden="true">{counts.inbox > 99 ? "99+" : counts.inbox}</span> : null}
+          </button>
           <button className="btn primary d-only" onClick={() => setAdd("")}><Icon name="plus" /> Adicionar</button>
         </header>
         <main id="conteudo" tabIndex={-1}>{children}</main>
@@ -211,7 +240,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <nav className="tabbar" aria-label="Navegação">
         {TABS.map((t) => (
-          <Link key={t.href} href={t.href} aria-current={active(t.href) ? "page" : undefined}>
+          <Link key={t.href} href={tabHref(t.href)} aria-current={current(t.href)} onClick={(e) => onTab(e, t.href)}>
             <Icon name={t.icon} />
             <span>{t.label}</span>
           </Link>

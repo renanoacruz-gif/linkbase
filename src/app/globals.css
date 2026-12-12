@@ -83,9 +83,9 @@ img { max-width: 100% }
 .nav-group { font: 600 11.5px/1.3 var(--f-label); color: var(--muted); padding: 14px 10px 4px; white-space: nowrap }
 .nav a, .nav button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 9px; border: 0; background: none; color: var(--ink-2); font: 13.5px var(--f-label); text-align: left; cursor: pointer; transition: background .15s; white-space: nowrap }
 .nav a:hover, .nav button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent) }
-.nav a[aria-current=page] { background: var(--surface); color: var(--ink); box-shadow: inset 2px 0 0 var(--hl) }
+.nav a[aria-current] { background: var(--surface); color: var(--ink); box-shadow: inset 2px 0 0 var(--hl) }
 .nav svg { width: 18px; height: 18px; color: var(--muted); flex: none }
-.nav a[aria-current=page] svg { color: var(--hl) }
+.nav a[aria-current] svg { color: var(--hl) }
 .nav .count { margin-left: auto; font: 11px/1 var(--f-ui); color: var(--muted); font-variant-numeric: tabular-nums }
 .nav .count.alert { background: var(--warn); color: var(--bg); border-radius: 10px; padding: 3px 6px; font-weight: 600 }
 .app.rail .side { padding-inline: 8px; align-items: center }
@@ -366,7 +366,7 @@ table.t tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent)
   .tabbar { background: color-mix(in srgb, var(--surface) 94%, transparent) }
   .ficha .tab { right: 16px }
   .tabbar a svg { width: 24px; height: 24px }
-  .tabbar a[aria-current=page] { color: var(--hl) }
+  .tabbar a[aria-current] { color: var(--hl) }
   .fab { display: grid; position: fixed; right: 16px; bottom: calc(var(--tab-h) + 16px + env(safe-area-inset-bottom)); z-index: 41; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--lime); color: var(--on-accent); place-items: center; box-shadow: 0 12px 28px rgba(0, 0, 0, .55); cursor: pointer; transition: transform .15s var(--ease) }
   :root[data-theme=light] .fab { background: var(--forest); color: #fff }
   .fab:active { transform: scale(.92) } .fab svg { width: 26px; height: 26px }
@@ -554,13 +554,13 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 @supports (corner-shape: squircle) { .panel, .tile, .filters { corner-shape: squircle; border-radius: 20px } }
 
 /* Navegação: luz que acompanha o item ativo (sidebar e barra inferior) */
-.nav a[aria-current=page] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 10%, transparent), transparent 85%), var(--surface) }
+.nav a[aria-current] { background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 10%, transparent), transparent 85%), var(--surface) }
 .tabbar a { position: relative }
 .tabbar a > * { position: relative; z-index: 1 }
-.tabbar a[aria-current=page]::before { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 3px; margin-left: -17px; border-radius: 0 0 4px 4px; background: var(--hl); box-shadow: 0 4px 16px 1px var(--glow); animation: limelight .38s var(--ease) }
-.tabbar a[aria-current=page] span { font-weight: 600 }
+.tabbar a[aria-current]::before { content: ""; position: absolute; top: 0; left: 50%; width: 34px; height: 3px; margin-left: -17px; border-radius: 0 0 4px 4px; background: var(--hl); box-shadow: 0 4px 16px 1px var(--glow); animation: limelight .38s var(--ease) }
+.tabbar a[aria-current] span { font-weight: 600 }
 @keyframes limelight { from { opacity: 0; transform: translateY(-4px) scaleX(.5) } }
-@media (prefers-reduced-motion: reduce) { .tabbar a[aria-current=page]::before { animation: none } .check { transition: none } }
+@media (prefers-reduced-motion: reduce) { .tabbar a[aria-current]::before { animation: none } .check { transition: none } }
 
 /* Início: categorias com barra visível; gaveta com a ficha da frente em destaque */
 .catlist .bar { height: 5px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--hl) 55%, transparent), var(--hl)); box-shadow: 0 0 12px -2px var(--glow) }
@@ -617,3 +617,9 @@ a.tag { display: inline-block; font-size: 13px; padding: 8px 2px; min-height: 36
 .idea { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 12px 16px; text-align: left; font: 14px var(--f-ui); color: var(--ink); background: var(--surface); border: 1px solid var(--hair-3); border-radius: var(--r-m); cursor: pointer; transition: border-color .15s, background .15s, transform .12s var(--ease) }
 .idea svg { color: var(--hl); flex: none }
 .idea:hover { border-color: var(--hl); background: var(--accent-soft) } .idea:active { transform: scale(.98) }
+
+/* Navegação com contexto: selo da Caixa de entrada no ≡ e Voltar no cabeçalho da Ficha (celular) */
+.menubtn { position: relative }
+.menubtn .count { position: absolute; top: 0; right: -2px; min-width: 16px; padding: 2px 4px; font: 600 10px/1 var(--f-ui); background: var(--warn); color: var(--bg); border-radius: 9px; text-align: center; font-variant-numeric: tabular-nums }
+.toolbar .back { max-width: 46vw; padding-inline: 4px 10px; gap: 2px; min-height: 44px }
+.toolbar .back svg { flex: none }

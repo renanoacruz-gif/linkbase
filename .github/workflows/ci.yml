@@ -32,6 +32,7 @@ jobs:
       matrix:
         include:
           - suite: access
+          - suite: navegacao-contexto
           - suite: office-closed
           - suite: office
             owner_email: renan@exemplo.com,convidada-office@exemplo.com
