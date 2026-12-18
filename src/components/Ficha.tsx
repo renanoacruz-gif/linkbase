@@ -10,6 +10,7 @@ import { patchOffline } from "@/client/sync";
 import { idb } from "@/client/idb";
 import { CATEGORIES, CATEGORY_BY_SLUG, CONTENT_TYPES, PRICING, OPEN_SOURCE, PLATFORMS, INSTALL_METHODS, PERSONAL_STATUS, LINK_STATUS, RELATION_TYPES, PURPOSES, ANALYSIS_STATUS, label } from "@/lib/taxonomy";
 import { hostLabel } from "@/lib/text";
+import { compartilhar } from "@/client/share";
 
 const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página", navegador: "lido no seu navegador pela extensão", assistente: "análise do assistente externo" };
 const NEEDS_BROWSER = ["privado", "bloqueado", "indisponivel_temporario"];
@@ -76,8 +77,8 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
       toast((e as Error).message, { error: true });
     }
   };
+  // Sem pergunta: vai para a Lixeira e o aviso oferece Desfazer (HIG › Alerts: não alertar ações que se desfazem).
   const remove = async () => {
-    if (!(await confirmDialog("Excluir esta referência?", { detail: "Ela sai da biblioteca, das coleções e dos projetos. Você pode restaurá-la logo em seguida.", confirm: "Excluir", danger: true }))) return;
     await api(`items/${it.id}`, { method: "DELETE" });
     changed();
     toast("Referência excluída.", { action: { label: "Desfazer", run: () => api(`items/${it.id}/restore`, { method: "POST" }).then(() => changed()) } });
@@ -125,6 +126,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
           ...((it.url || it.kind !== "link") ? [{ label: "Reanalisar", icon: "refresh", title: "Analisar novamente com regras locais", onClick: () => run(`items/${it.id}/analyze`, {}, "Nova análise na fila.") }] : []),
           ...((it.url || it.kind !== "link") ? [{ label: "Analisar com IA", icon: "sparkles", onClick: () => run(`items/${it.id}/analyze`, { ai: true }, "Análise com IA na fila (respeita seus limites).") }] : []),
           ...(it.url ? [{ label: "Verificar", icon: "eye", onClick: () => run(`items/${it.id}/check`, {}, "Verificação de disponibilidade na fila.") }] : []),
+          { label: "Compartilhar", icon: "share", onClick: () => compartilhar({ title: (it.title as string) || undefined, url: (it.url as string) || undefined, text: it.url ? undefined : (it.summary as string) || (it.title as string) || "" }) },
           { label: "Excluir", icon: "trash", danger: true, onClick: remove },
         ]} />
       </div>

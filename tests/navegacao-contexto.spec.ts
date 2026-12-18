@@ -107,6 +107,37 @@ test("celular: Caixa de entrada é aba com selo, Buscar fica no fim da barra e t
   await ctx.close();
 });
 
+test("celular: Buscar lembra as buscas recentes só neste aparelho e Limpar apaga", async ({ browser }) => {
+  const ctx = await abrir(browser, true);
+  const p = await ctx.newPage();
+  await p.goto("/buscar?q=busca-recente-xyz");
+  await p.goto("/buscar");
+  const recente = p.locator(".mini", { hasText: "busca-recente-xyz" });
+  await expect(recente).toBeVisible();
+  await p.getByRole("button", { name: "Limpar", exact: true }).click();
+  await expect(recente).toHaveCount(0);
+  expect(await p.evaluate(() => localStorage.getItem("lb.recent-searches"))).toBeNull();
+  await ctx.close();
+});
+
+test("celular: excluir na Ficha não pergunta, vai para a Lixeira e oferece Desfazer", async ({ browser }) => {
+  const ctx = await abrir(browser, true);
+  const p = await ctx.newPage();
+  const url = await fichaUrl(ctx);
+  const id = new URL(url, APP).searchParams.get("id")!;
+  await p.goto("/biblioteca");
+  await p.goto(url);
+  await p.getByRole("button", { name: "Mais ações" }).click();
+  await expect(p.getByRole("menuitem", { name: "Compartilhar" })).toBeVisible();
+  await p.getByRole("menuitem", { name: "Excluir" }).click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  const item = async () => (await (await ctx.request.get(`${APP}/api/items/${id}`)).json()).item;
+  await expect.poll(async () => (await item()).deleted_at).not.toBeNull();
+  await p.getByRole("button", { name: "Desfazer" }).click();
+  await expect.poll(async () => (await item()).deleted_at).toBeNull();
+  await ctx.close();
+});
+
 test("desktop: Voltar fica no corpo da Ficha e a barra lateral acende a origem", async ({ browser }) => {
   const ctx = await abrir(browser, false);
   const p = await ctx.newPage();

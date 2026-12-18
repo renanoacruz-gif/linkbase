@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent as 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon, Logo, TYPE_ICON } from "./icons";
-import { Dialog, Toasts } from "./ui";
+import { Dialog, Grabber, Toasts } from "./ui";
 import { api, bus, changed, toast, useApi, useJobs, useOnline, useConn, localSearch, OfflineError } from "@/client/api";
 import { saveText, startSync, outboxCount, flushOutbox } from "@/client/sync";
 import { extractUrls } from "@/lib/text";
@@ -327,6 +327,7 @@ export async function handleFiles(files: File[]) {
 type Hit = { id: string; seq: number; title: string; url?: string; domain?: string; content_type?: string; reasons?: string[] };
 
 function Palette({ initial, onClose }: { initial: string; onClose: () => void }) {
+  const sheetRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<Hit[]>([]);
@@ -374,8 +375,8 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
   };
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Pesquisar">
-        <div className="grabber" />
+      <div className="palette" ref={sheetRef} role="dialog" aria-modal="true" aria-label="Pesquisar">
+        <Grabber sheet={sheetRef} onClose={onClose} />
         <div className="pin">
           <Icon name="search" />
           <input ref={ref} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquisar pelo nome, finalidade ou pergunta…" aria-label="Pesquisar" role="combobox" aria-expanded="true" aria-controls="palette-list"
@@ -485,6 +486,7 @@ function AddSheet({ preset, onClose }: { preset: string; onClose: () => void }) 
         </div>
         {mode !== "arquivo" ? (<>
           <textarea className="textarea" autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={7} aria-label={mode === "links" ? "Links ou mensagens" : "Nota"}
+            {...(mode === "links" ? { autoCapitalize: "off", autoCorrect: "off", spellCheck: false } : {})}
             placeholder={mode === "links" ? "Cole um link, dezenas de links ou mensagens inteiras do WhatsApp…" : "Escreva uma nota, ideia ou referência sem link…"}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }} />
           <div className="row-gap" role="group" aria-label="Para quê você está guardando (opcional)">

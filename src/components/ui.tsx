@@ -5,6 +5,32 @@ import { Icon, TYPE_ICON } from "./icons";
 import { bus } from "@/client/api";
 import { CATEGORY_BY_SLUG, LINK_STATUS, ANALYSIS_STATUS } from "@/lib/taxonomy";
 
+/** Alça da folha no celular: arrastar para baixo fecha (HIG › Sheets › grabber). Decorativa para leitores de tela,
+ *  que fecham pelo botão Fechar ou Esc. Sem movimento quando a pessoa pediu menos movimento. */
+export function Grabber({ sheet, onClose }: { sheet: React.RefObject<HTMLElement | null>; onClose: () => void }) {
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = sheet.current;
+    if (!el) return;
+    const y0 = e.clientY;
+    let dy = 0;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    el.style.transition = "none";
+    const move = (ev: PointerEvent) => { dy = Math.max(0, ev.clientY - y0); el.style.transform = `translateY(${dy}px)`; };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (dy > Math.min(120, el.offsetHeight * 0.25)) { onClose(); return; }
+      el.style.transition = matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : "transform .2s var(--ease)";
+      el.style.transform = "";
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+  return <div className="grabber-hit" aria-hidden="true" onPointerDown={down}><div className="grabber" /></div>;
+}
+
 export function Dialog({ title, onClose, children, footer, wide, label }: { title?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   // onClose costuma chegar como função inline (muda a cada render do pai): fica em ref para o efeito rodar só na montagem.
@@ -35,7 +61,7 @@ export function Dialog({ title, onClose, children, footer, wide, label }: { titl
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={`dialog${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={label || (typeof title === "string" ? title : undefined)}>
-        <div className="grabber" />
+        <Grabber sheet={ref} onClose={() => closeRef.current()} />
         {title && (
           <header>
             <h2>{title}</h2>

@@ -10,6 +10,10 @@ import { CATEGORIES, CONTENT_TYPES, PRICING, PLATFORMS } from "@/lib/taxonomy";
 
 const EXAMPLES = ["Quais ferramentas gratuitas substituem aplicativos pagos?", "Quais skills ajudam a melhorar o design de sites?", "Como integrar WhatsApp a um SaaS?", "Quais projetos posso instalar com Docker?", "Quais ferramentas posso utilizar no meu projeto?", "O que já salvei sobre APIs gratuitas?"];
 
+// Buscas recentes: só neste aparelho (HIG › Searching › privacidade), apagadas ao sair da conta.
+const RECENT = "lb.recent-searches";
+const lerRecentes = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT) || "[]"); } catch { return []; } };
+
 function Inner() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -21,6 +25,15 @@ function Inner() {
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState(false);
   useEffect(() => setQ(q0), [q0]);
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    const atual = lerRecentes();
+    const t = q0.trim();
+    const novo = t ? [t, ...atual.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 8) : atual;
+    try { if (t) localStorage.setItem(RECENT, JSON.stringify(novo)); } catch { /* sem armazenamento: segue sem recentes */ }
+    setRecent(novo);
+  }, [q0]);
+  const limparRecentes = () => { try { localStorage.removeItem(RECENT); } catch { /* nada a limpar */ } setRecent([]); };
   useEffect(() => {
     if (!q0.trim()) { setRes(null); return; }
     setLoading(true);
@@ -59,6 +72,10 @@ function Inner() {
       </div>
       {!q0 ? (
         <section>
+          {recent.length > 0 && <>
+            <div className="section-head"><h3 style={{ margin: 0 }}>Recentes</h3><button type="button" className="btn ghost sm more" onClick={limparRecentes}>Limpar</button></div>
+            <div className="list" style={{ marginBottom: 22 }}>{recent.map((r) => <Link key={r} href={`/buscar?q=${encodeURIComponent(r)}`} className="mini"><Icon name="clock" size={15} /> <span className="t">{r}</span></Link>)}</div>
+          </>}
           <h3>Experimente perguntar</h3>
           <div className="list">{EXAMPLES.map((e) => <Link key={e} href={`/buscar?q=${encodeURIComponent(e)}`} className="mini"><Icon name="search" size={15} /> <span className="t">{e}</span></Link>)}</div>
         </section>

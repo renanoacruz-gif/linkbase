@@ -7,7 +7,7 @@ import { ItemRow, ItemTile, ItemTable, SkeletonList, type Item } from "@/compone
 import { Ficha, Picker } from "@/components/Ficha";
 import { Icon } from "@/components/icons";
 import { Empty, Seg, Dialog, TagEditor } from "@/components/ui";
-import { confirmDialog, openAdd } from "@/components/Shell";
+import { openAdd } from "@/components/Shell";
 import { CATEGORIES, CONTENT_TYPES, PRICING, PLATFORMS, INSTALL_METHODS, PERSONAL_STATUS, LINK_STATUS, COMPLETENESS } from "@/lib/taxonomy";
 
 const FILTER_KEYS = ["cat", "type", "pricing", "platform", "install", "personal", "link", "complete", "fav", "from", "to", "project", "collection", "q"] as const;
@@ -67,8 +67,10 @@ function Library() {
 
   const bulkRun = async (action: string, data: Record<string, unknown> = {}) => {
     try {
-      const r = await api<{ affected: number }>("items/bulk", { body: { ids: [...checked], action, data } });
-      toast(`${r.affected} referência(s) atualizada(s).`);
+      const ids = [...checked];
+      const r = await api<{ affected: number }>("items/bulk", { body: { ids, action, data } });
+      if (action === "delete") toast(`${r.affected} referência(s) na Lixeira.`, { action: { label: "Desfazer", run: () => Promise.all(ids.map((id) => api(`items/${id}/restore`, { method: "POST" }))).then(() => changed()) } });
+      else toast(`${r.affected} referência(s) atualizada(s).`);
       if (action === "analyze" || action === "check") bus.emit("jobs");
       setChecked(new Set());
       changed();
@@ -126,7 +128,7 @@ function Library() {
           <button className="btn sm" onClick={() => bulkRun("update", { favorite: true })}><Icon name="star" /> Favoritar</button>
           <button className="btn sm" onClick={() => bulkRun("analyze")}><Icon name="refresh" /> Reanalisar</button>
           <button className="btn sm" onClick={() => bulkRun("check")}><Icon name="eye" /> Verificar links</button>
-          <button className="btn sm danger" onClick={async () => (await confirmDialog(`Excluir ${checked.size} referência(s)?`, { danger: true, confirm: "Excluir" })) && bulkRun("delete")}><Icon name="trash" /> Excluir</button>
+          <button className="btn sm danger" onClick={() => bulkRun("delete")}><Icon name="trash" /> Excluir</button>
           <span className="spacer" />
           <button className="btn sm ghost" onClick={() => setChecked(new Set(items.map((i) => i.id)))}>Selecionar todos</button>
           <button className="btn sm ghost" onClick={() => setChecked(new Set())}>Limpar</button>
