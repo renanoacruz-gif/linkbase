@@ -11,6 +11,7 @@ import { idb } from "@/client/idb";
 import { CATEGORIES, CATEGORY_BY_SLUG, CONTENT_TYPES, PRICING, OPEN_SOURCE, PLATFORMS, INSTALL_METHODS, PERSONAL_STATUS, LINK_STATUS, RELATION_TYPES, PURPOSES, ANALYSIS_STATUS, label } from "@/lib/taxonomy";
 import { hostLabel } from "@/lib/text";
 import { compartilhar } from "@/client/share";
+import { readNav } from "@/client/navmem";
 
 const ANALYSIS_SOURCE: Record<string, string> = { sessao_usuario: "lido no seu navegador, com a sua sessão", claude: "descrito pelo Claude a partir da página", navegador: "lido no seu navegador pela extensão", assistente: "análise do assistente externo" };
 const NEEDS_BROWSER = ["privado", "bloqueado", "indisponivel_temporario"];
@@ -82,7 +83,9 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
     await api(`items/${it.id}`, { method: "DELETE" });
     changed();
     toast("Referência excluída.", { action: { label: "Desfazer", run: () => api(`items/${it.id}/restore`, { method: "POST" }).then(() => changed()) } });
-    if (!compact) router.back();
+    // Navegação dentro do app (não history.back): se a Ficha foi aberta por link direto ou recarregada, voltar recarregaria
+    // a página e o aviso com Desfazer sumiria junto.
+    if (!compact) router.replace(readNav().last || "/biblioteca");
   };
 
   const gh = d.github as Rec | undefined;

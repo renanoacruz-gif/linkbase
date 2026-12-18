@@ -111,6 +111,7 @@ test("celular: Buscar lembra as buscas recentes só neste aparelho e Limpar apag
   const ctx = await abrir(browser, true);
   const p = await ctx.newPage();
   await p.goto("/buscar?q=busca-recente-xyz");
+  await expect.poll(() => p.evaluate(() => localStorage.getItem("lb.recent-searches"))).toContain("busca-recente-xyz");
   await p.goto("/buscar");
   const recente = p.locator(".mini", { hasText: "busca-recente-xyz" });
   await expect(recente).toBeVisible();
@@ -133,6 +134,7 @@ test("celular: excluir na Ficha não pergunta, vai para a Lixeira e oferece Desf
   await expect(p.getByRole("dialog")).toHaveCount(0);
   const item = async () => (await (await ctx.request.get(`${APP}/api/items/${id}`)).json()).item;
   await expect.poll(async () => (await item()).deleted_at).not.toBeNull();
+  await expect(p).toHaveURL(/\/biblioteca/); // volta à origem sem recarregar: o aviso continua na tela
   await p.getByRole("button", { name: "Desfazer" }).click();
   await expect.poll(async () => (await item()).deleted_at).toBeNull();
   await ctx.close();
