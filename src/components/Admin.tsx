@@ -47,7 +47,7 @@ function PlanStats() {
   return (
     <div className="setting" style={{ display: "block" }}>
       <b>Uso dos planos</b>
-      <div className="muted" style={{ fontSize: 13, marginTop: 6, lineHeight: 1.7 }}>
+      <div className="muted" style={{ fontSize: "calc(13 * var(--u))", marginTop: 6, lineHeight: 1.7 }}>
         {s.contas} conta(s) fora a sua; {g.n} no Grátis. Itens no Grátis: mediana {g.itens_p50 ?? "—"}, 90% abaixo de {g.itens_p90 ?? "—"}, máximo {g.itens_max ?? "—"} (teto {g.teto_itens ?? "—"}).<br />
         A partir de 80% do teto de itens: {g.pct80}{pct(g.pct80)}; no teto: {g.pct100}{pct(g.pct100)}. A partir de 80% do armazenamento ({mbs(g.teto_bytes)}): {g.bytes80}. Arquivos, 90% abaixo de {mbs(g.bytes_p90)}.<br />
         Captura completa neste mês: {g.captura_usaram} usaram; {g.captura_na_cota} esgotaram a cota de {g.captura_cota}.<br />
@@ -126,14 +126,14 @@ export function Admin() {
       {made && <LinkBox {...made} />}
       <div className="setting" style={{ display: "block", marginTop: 14 }}>
         <div className="txt"><b>Lista de espera{waiting ? ` · ${waiting} aguardando` : ""}</b><span>Quem pediu acesso pelas páginas públicas. “Convidar” gera um link de uso único preso ao e-mail da pessoa{data.emailReset ? " e já envia o convite por e-mail" : ""}. Quem informou WhatsApp tem o botão “Enviar no WhatsApp” com a mensagem pronta.</span></div>
-        {data.waitlist.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Ninguém na lista ainda.</span>}
+        {data.waitlist.length === 0 && <span className="muted" style={{ fontSize: "calc(13 * var(--u))" }}>Ninguém na lista ainda.</span>}
         {data.waitlist.map((w) => (
           <div key={w.id} className="mini">
             <Icon name="user" size={15} />
-            <span className="ellipsis" style={{ flex: 1 }}>{w.email}{w.whatsapp ? <span className="muted num" style={{ fontSize: 12.5 }}> · WhatsApp {w.whatsapp}</span> : null}</span>
-            <span className="muted" style={{ fontSize: 12.5 }}>{[SOURCE[w.source || ""] || w.source, w.utm?.utm_source, w.utm?.utm_campaign].filter(Boolean).join(" · ")}</span>
+            <span className="ellipsis" style={{ flex: 1 }}>{w.email}{w.whatsapp ? <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}> · WhatsApp {w.whatsapp}</span> : null}</span>
+            <span className="muted" style={{ fontSize: "calc(12.5 * var(--u))" }}>{[SOURCE[w.source || ""] || w.source, w.utm?.utm_source, w.utm?.utm_campaign].filter(Boolean).join(" · ")}</span>
             <span className="seal">{w.joined ? "com conta" : w.invited_at ? "convidado" : "aguardando"}</span>
-            <span className="muted num" style={{ fontSize: 12.5 }}>{fmtDate(w.created_at)}</span>
+            <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}>{fmtDate(w.created_at)}</span>
             {!w.joined && <button className="btn sm" onClick={() => inviteWaiting(w)}>{w.invited_at ? "Novo convite" : "Convidar"}</button>}
             <button className="btn sm ghost" onClick={() => removeWaiting(w)}>Remover</button>
           </div>
@@ -141,13 +141,13 @@ export function Admin() {
       </div>
       <div className="setting" style={{ display: "block", marginTop: 14 }}>
         <div className="txt"><b>Convites</b></div>
-        {data.invites.length === 0 && <span className="muted" style={{ fontSize: 13 }}>Nenhum convite gerado.</span>}
+        {data.invites.length === 0 && <span className="muted" style={{ fontSize: "calc(13 * var(--u))" }}>Nenhum convite gerado.</span>}
         {data.invites.map((i) => (
           <div key={i.id} className="mini">
             <Icon name="link" size={15} />
             <span className="ellipsis" style={{ flex: 1 }}>{i.used_by_email || i.email || "Qualquer e-mail"}</span>
             <span className="seal">{state(i)}</span>
-            <span className="muted num" style={{ fontSize: 12.5 }}>{fmtDate(i.expires_at)}</span>
+            <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}>{fmtDate(i.expires_at)}</span>
             {state(i) === "pendente" && <button className="btn sm ghost" onClick={async () => { await api(`admin/invites/${i.id}/revoke`, { method: "POST" }); reload(); }}>Revogar</button>}
           </div>
         ))}
@@ -159,7 +159,7 @@ export function Admin() {
             <Icon name="user" size={15} />
             <span className="ellipsis" style={{ flex: 1 }}>{u.name ? `${u.name} · ` : ""}{u.email}</span>
             {!u.email_verified_at && <span className="tag" title="Ainda não confirmou o e-mail; é removida após 7 dias">não verificado</span>}
-            <span className="muted num" style={{ fontSize: 12.5 }}>{u.items} item(ns)</span>
+            <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}>{u.items} item(ns)</span>
             <select className="select" aria-label={`Plano de ${u.email}`} style={{ width: "auto" }} value={u.plan} onChange={(e) => setPlan(u, e.target.value)}><option value="gratis">Grátis</option><option value="pro">Pro</option><option value="fundador">Fundador</option></select>
             <button className="btn sm ghost" onClick={() => reset(u)}>Nova senha</button>
           </div>

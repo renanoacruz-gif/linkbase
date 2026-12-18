@@ -140,7 +140,7 @@ function LoginInner() {
       <div className="auth">
         <div className="art island"><Logo size={44} /><h1 style={{ marginTop: 28 }}>LinkBase</h1><p>Meu conhecimento, organizado.</p></div>
         <form onSubmit={needPw ? confirmWithPassword : (e) => e.preventDefault()} aria-labelledby="auth-title">
-          <h2 id="auth-title" style={{ fontSize: 26 }}>{verifyToken ? (needPw ? "Confirme sua senha" : "Confirmando e-mail") : "Confirme seu e-mail"}</h2>
+          <h2 id="auth-title" style={{ fontSize: "calc(26 * var(--u))" }}>{verifyToken ? (needPw ? "Confirme sua senha" : "Confirmando e-mail") : "Confirme seu e-mail"}</h2>
           {verifyToken ? (needPw ? <>
             <p className="muted" style={{ margin: 0 }}>Para ativar a conta, digite a senha que você criou ao se cadastrar. Assim garantimos que este link é do seu cadastro.</p>
             <PasswordField label="Senha do cadastro" value={vpw} onChange={setVpw} autoComplete="current-password" autoFocus />
@@ -169,7 +169,7 @@ function LoginInner() {
         </ul>
       </div>
       <form onSubmit={submit} aria-labelledby="auth-title">
-        <h2 id="auth-title" style={{ fontSize: 26 }}>{title}</h2>
+        <h2 id="auth-title" style={{ fontSize: "calc(26 * var(--u))" }}>{title}</h2>
         {mode === "register" && !status?.hasUsers && <p className="muted" style={{ margin: 0 }}>Crie a conta principal. Depois disso, novos cadastros só entram por convite, a menos que o cadastro aberto seja ativado.</p>}
         {mode === "register" && status?.hasUsers && inviteOk && <p className="muted" style={{ margin: 0 }}>Você foi convidado. Sua biblioteca será só sua e começa vazia.</p>}
         {mode === "forgot" && <p className="muted" style={{ margin: 0 }}>Informe o e-mail da conta.</p>}
@@ -183,11 +183,11 @@ function LoginInner() {
         {info && <div className="notice" role="status">{info}</div>}
         <button className="btn primary block" style={{ minHeight: 44 }} disabled={busy || (mode === "register" && status?.hasUsers && !canRegister && !inviteOk)}>{busy ? <span className="spinner" /> : null}{mode === "login" ? "Entrar" : mode === "forgot" ? "Enviar link" : mode === "reset" ? "Salvar nova senha" : "Criar conta"}</button>
         {(mode === "forgot" || (mode === "reset" && !resetToken)) && <button type="button" className="btn ghost" onClick={() => go("login")}>Voltar para entrar</button>}
-        {mode === "register" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Ao criar a conta, você concorda com os <a href="/privacidade#termos">Termos de Uso</a> e a <a href="/privacidade#privacidade">Política de Privacidade</a>.</p>}
+        {mode === "register" && <p className="muted" style={{ margin: 0, fontSize: "calc(13 * var(--u))" }}>Ao criar a conta, você concorda com os <a href="/privacidade#termos">Termos de Uso</a> e a <a href="/privacidade#privacidade">Política de Privacidade</a>.</p>}
         {canRegister && (mode === "login" || mode === "register") && (
           <p className="muted" style={{ margin: 0, textAlign: "center" }}>{mode === "login" ? "Não tem conta? " : "Já tem conta? "}<button type="button" className="linklike strong" onClick={() => go(mode === "login" ? "register" : "login")}>{mode === "login" ? "Criar conta" : "Entrar"}</button></p>
         )}
-        {mode === "register" && status?.hasUsers && status.emailVerification && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Você receberá um link para confirmar o e-mail antes de entrar.</p>}
+        {mode === "register" && status?.hasUsers && status.emailVerification && <p className="muted" style={{ margin: 0, fontSize: "calc(13 * var(--u))" }}>Você receberá um link para confirmar o e-mail antes de entrar.</p>}
         {mode === "login" && status?.hasUsers && !canRegister && (
           <div className="notice" role="note">
             <Icon name="info" />
@@ -195,7 +195,7 @@ function LoginInner() {
           </div>
         )}
         {mode === "register" && inviteOk && !canRegister && <button type="button" className="btn ghost" onClick={() => go("login")}>Já tenho conta</button>}
-        <p className="muted" style={{ margin: 0, fontSize: 12.5 }}><a href="/privacidade">Termos e Privacidade</a></p>
+        <p className="muted" style={{ margin: 0, fontSize: "calc(12.5 * var(--u))" }}><a href="/privacidade">Termos e Privacidade</a></p>
       </form>
     </div>
   );

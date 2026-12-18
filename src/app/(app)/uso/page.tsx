@@ -150,7 +150,7 @@ export default function UsagePage() {
       )}
 
       <section className="panel" style={{ marginTop: 18 }}>
-        <header><h2>Plano {PLAN_NAME[plan.plan]}</h2><span className="label">{e.unlimited ? "administrador, sem limites" : "quanto do plano você usa"}</span><Link className="link" style={{ marginLeft: "auto", fontSize: 13.5 }} href="/configuracoes#plano">Detalhes do plano</Link></header>
+        <header><h2>Plano {PLAN_NAME[plan.plan]}</h2><span className="label">{e.unlimited ? "administrador, sem limites" : "quanto do plano você usa"}</span><Link className="link" style={{ marginLeft: "auto", fontSize: "calc(13.5 * var(--u))" }} href="/configuracoes#plano">Detalhes do plano</Link></header>
         <div className="uso-meters">
           <Meter label="Itens" used={plan.usage.items} max={e.max_items} />
           <Meter label="Arquivos e prints" used={plan.usage.bytes} max={e.storage_bytes} fmt={mb} />

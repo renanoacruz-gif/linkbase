@@ -5,8 +5,8 @@ import { Logo } from "@/components/icons";
 export const metadata: Metadata = { title: "Termos e Privacidade" }; // o layout acrescenta " · LinkBase"
 export const dynamic = "force-dynamic"; // lê SUPPORT_EMAIL, CONTROLLER_NAME e CONTROLLER_DOC em tempo de execução
 
-const H = ({ id, children }: { id?: string; children: React.ReactNode }) => <h2 id={id} style={{ font: "600 22px/1.2 var(--f-head)", margin: "36px 0 10px", scrollMarginTop: 24 }}>{children}</h2>;
-const H3 = ({ children }: { children: React.ReactNode }) => <h3 style={{ font: "600 16px/1.3 var(--f-head)", margin: "22px 0 6px" }}>{children}</h3>;
+const H = ({ id, children }: { id?: string; children: React.ReactNode }) => <h2 id={id} style={{ font: "600 calc(22 * var(--u))/1.2 var(--f-head)", margin: "36px 0 10px", scrollMarginTop: 24 }}>{children}</h2>;
+const H3 = ({ children }: { children: React.ReactNode }) => <h3 style={{ font: "600 calc(16 * var(--u))/1.3 var(--f-head)", margin: "22px 0 6px" }}>{children}</h3>;
 const P = ({ children }: { children: React.ReactNode }) => <p style={{ margin: "0 0 10px", color: "var(--ink-2)", maxWidth: "72ch" }}>{children}</p>;
 const UL = ({ children }: { children: React.ReactNode }) => <ul style={{ margin: "0 0 10px", paddingLeft: 20, color: "var(--ink-2)", maxWidth: "72ch", display: "grid", gap: 4 }}>{children}</ul>;
 
@@ -18,9 +18,9 @@ export default function PrivacyPage() {
   return (
     <div className="content" style={{ maxWidth: 860, paddingTop: 36 }}>
       <Link href="/" className="brand" aria-label="LinkBase — voltar" style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 24 }}>
-        <Logo size={28} /> <b style={{ font: "600 18px var(--f-head)" }}>LinkBase</b>
+        <Logo size={28} /> <b style={{ font: "600 calc(18 * var(--u)) var(--f-head)" }}>LinkBase</b>
       </Link>
-      <h1 style={{ font: "600 clamp(28px,3.4vw,40px)/1.05 var(--f-head)", margin: 0 }}>Termos de Uso e Política de Privacidade</h1>
+      <h1 style={{ font: "600 clamp(calc(28 * var(--u)),3.4vw,calc(40 * var(--u)))/1.05 var(--f-head)", margin: 0 }}>Termos de Uso e Política de Privacidade</h1>
       <p className="muted" style={{ margin: "8px 0 0" }}>Versão de 11/12/2026 (inclui a extensão do navegador). Este texto descreve como o LinkBase funciona tecnicamente e não substitui orientação jurídica.</p>
       <nav className="chips" style={{ margin: "18px 0 0" }} aria-label="Seções"><a className="chip" href="#termos">Termos de Uso</a><a className="chip" href="#privacidade">Política de Privacidade</a><a className="chip" href="#bases">Bases legais</a><a className="chip" href="#extensao">Extensão do navegador</a><a className="chip" href="#direitos">Seus direitos</a></nav>
 

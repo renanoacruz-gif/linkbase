@@ -38,7 +38,7 @@ export function RescueCard({ data, setData }: { data?: Rescue; setData: (d: Resc
         <p className="rescue-done"><Icon name="check" /> Revisão desta semana concluída. Semana que vem tem mais.</p>
       ) : (
         <>
-          <p className="muted" style={{ margin: "0 0 10px", fontSize: 13.5 }}>Você guardou há mais de um mês e não voltou. O que fazer com cada um?</p>
+          <p className="muted" style={{ margin: "0 0 10px", fontSize: "calc(13.5 * var(--u))" }}>Você guardou há mais de um mês e não voltou. O que fazer com cada um?</p>
           <div className="rescue-list">
             {data.items.map((it) => (
               <article key={it.id} className="rescue-i" aria-busy={busy === it.id}>

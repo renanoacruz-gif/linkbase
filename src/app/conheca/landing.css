@@ -20,103 +20,105 @@
 /* Opaco: translúcido + blur deixava título e botões legíveis por trás do cabeçalho durante a rolagem. */
 .lp-top { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--glass-b) }
 .lp-top-in { display: flex; align-items: center; gap: 20px; height: 60px }
-.lp-brand { display: inline-flex; align-items: center; gap: 10px; font: 15px/1 var(--f-brand); letter-spacing: .02em; color: var(--ink); text-decoration: none }
+.lp-brand { display: inline-flex; align-items: center; gap: 10px; font: calc(15 * var(--u))/1 var(--f-brand); letter-spacing: .02em; color: var(--ink); text-decoration: none }
 .lp-nav { display: flex; gap: 4px; margin-left: auto }
-.lp-nav a { padding: 8px 12px; border-radius: 999px; color: var(--muted); text-decoration: none; font-size: 14px; transition: color .15s, background .15s }
+.lp-nav a { padding: 8px 12px; border-radius: 999px; color: var(--muted); text-decoration: none; font-size: calc(14 * var(--u)); transition: color .15s, background .15s }
 .lp-nav a:hover { color: var(--ink); background: var(--hover) }
 @media (max-width: 760px) { .lp-nav { display: none } .lp-top-in .btn { margin-left: auto } }
 
 .lp-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 56px; align-items: center; padding-block: clamp(48px, 9vw, 112px) clamp(40px, 7vw, 88px) }
-.lp-hero h1 { font: 600 clamp(36px, 5.6vw, 64px)/1.04 var(--f-head); letter-spacing: -.02em; margin: 18px 0 0; text-wrap: balance }
+.lp-hero h1 { font: 600 clamp(calc(36 * var(--u)), 5.6vw, calc(64 * var(--u)))/1.04 var(--f-head); letter-spacing: -.02em; margin: 18px 0 0; text-wrap: balance }
 .lp h1 em, .lp-sec h2 em, .lp-final h2 em { font: italic 400 1.04em/1 var(--f-emo); letter-spacing: -.01em; color: var(--hl) }
 
-.lp-lead { font-size: clamp(16px, 1.5vw, 19px); line-height: 1.55; color: var(--ink-2); max-width: 54ch; margin: 20px 0 0 }
+.lp-lead { font-size: clamp(calc(16 * var(--u)), 1.5vw, calc(19 * var(--u))); line-height: 1.55; color: var(--ink-2); max-width: 54ch; margin: 20px 0 0 }
 .lp-cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 28px }
-.lp-big { min-height: 48px; padding: 10px 24px; font-size: 15.5px }
-.lp-note { flex-basis: 100%; font-size: 13.5px; color: var(--muted); max-width: 46ch }
+.lp-big { min-height: 48px; padding: 10px 24px; font-size: calc(15.5 * var(--u)) }
+.lp-note { flex-basis: 100%; font-size: calc(13.5 * var(--u)); color: var(--muted); max-width: 46ch }
 @media (max-width: 900px) { .lp-hero { grid-template-columns: 1fr; gap: 44px } }
 
 .lp-card-stack { position: relative; margin: 0; padding: 22px 0 0 22px }
-.lp-card-stack figcaption { font: 10px/1 var(--f-brand); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 14px; text-align: right }
+.lp-card-stack figcaption { font: calc(11 * var(--u))/1 var(--f-brand); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 14px; text-align: right }
 .lp-ghost { position: absolute; inset: 22px 0 28px 22px; border-radius: var(--r-l); border: 1px solid var(--hair); background: var(--surface) }
 .lp-ghost.g1 { transform: translate(-11px, -11px); opacity: .7 } .lp-ghost.g2 { transform: translate(-22px, -22px); opacity: .4 }
 .lp-ficha { position: relative; border-radius: var(--r-l); border: 1px solid var(--hair-3, var(--hair)); background: var(--surface); box-shadow: var(--lift); padding: 22px 24px 20px; transition: transform .35s var(--ease) }
 .lp-card-stack:hover .lp-ficha { transform: translate(3px, 3px) }
 .lp-ficha-h { display: flex; gap: 8px; align-items: center } .lp-ficha-h .callno { margin-right: auto }
-.lp-ficha-t { display: flex; gap: 10px; align-items: center; margin: 18px 0 14px; font: 600 20px/1.2 var(--f-head) }
+.lp-ficha-t { display: flex; gap: 10px; align-items: center; margin: 18px 0 14px; font: 600 calc(20 * var(--u))/1.2 var(--f-head) }
 .lp-ficha-t svg { width: 20px; height: 20px; color: var(--muted); flex: none }
-.lp-ficha dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px 14px; margin: 0; padding: 14px 0; border-block: 1px solid var(--hair-2, var(--hair)); font-size: 14px }
-.lp-ficha dt { font: 11px/1.5 var(--f-label, inherit); color: var(--muted); padding-top: 2px } .lp-ficha dd { margin: 0; color: var(--ink-2) }
+.lp-ficha dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px 14px; margin: 0; padding: 14px 0; border-block: 1px solid var(--hair-2, var(--hair)); font-size: calc(14 * var(--u)) }
+.lp-ficha dt { font: calc(11 * var(--u))/1.5 var(--f-label, inherit); color: var(--muted); padding-top: 2px } .lp-ficha dd { margin: 0; color: var(--ink-2) }
 .lp-ficha-f { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px }
 @media (max-width: 480px) { .lp-ficha dl { grid-template-columns: 1fr; gap: 2px 0 } .lp-ficha dd { margin-bottom: 8px } }
 
 .lp-sec { padding-block: clamp(44px, 7vw, 84px); border-top: 1px solid var(--hair-2, var(--hair)) }
-.lp-sec h2 { font: 600 clamp(26px, 3.2vw, 38px)/1.1 var(--f-head); letter-spacing: -.015em; margin: 0 0 32px; text-wrap: balance; max-width: 22ch }
-.lp-sec h3 { font: 600 17px/1.25 var(--f-head); margin: 0 0 6px } .lp-sec p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.55 }
+.lp-sec h2 { font: 600 clamp(calc(26 * var(--u)), 3.2vw, calc(38 * var(--u)))/1.1 var(--f-head); letter-spacing: -.015em; margin: 0 0 32px; text-wrap: balance; max-width: 22ch }
+.lp-sec h3 { font: 600 calc(17 * var(--u))/1.25 var(--f-head); margin: 0 0 6px } .lp-sec p { margin: 0; color: var(--ink-2); font-size: calc(14.5 * var(--u)); line-height: 1.55 }
 .lp-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
 .lp-steps li { position: relative; padding: 22px; border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface) }
 .lp-steps svg { width: 22px; height: 22px; color: var(--hl); margin-bottom: 14px; display: block }
 
-.lp-n { position: absolute; top: 18px; right: 20px; font: 11px/1 var(--f-brand); color: var(--muted) }
+.lp-n { position: absolute; top: 18px; right: 20px; font: calc(11 * var(--u))/1 var(--f-brand); color: var(--muted) }
 .lp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 36px }
 .lp-feat svg { width: 20px; height: 20px; color: var(--hl); margin-bottom: 12px; display: block }
 .lp-where { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 44px }
 .lp-where > div { display: grid; grid-template-columns: 20px 1fr; gap: 2px 12px; padding: 16px 18px; border-radius: var(--r-m); background: var(--sunken, var(--surface)); border: 1px solid var(--hair-2, var(--hair)) }
-.lp-where svg { width: 18px; height: 18px; color: var(--muted); grid-row: span 2; margin-top: 2px } .lp-where b { font-weight: 600 } .lp-where span { font-size: 13.5px; color: var(--muted) }
+.lp-where svg { width: 18px; height: 18px; color: var(--muted); grid-row: span 2; margin-top: 2px } .lp-where b { font-weight: 600 } .lp-where span { font-size: calc(13.5 * var(--u)); color: var(--muted) }
 .lp-trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 40px }
 .lp-trust > div { display: flex; gap: 12px } .lp-trust svg { width: 18px; height: 18px; flex: none; margin-top: 3px; color: var(--muted) }
-.lp-trust b { display: block; font-weight: 600; margin-bottom: 2px } .lp-trust span { color: var(--ink-2); font-size: 14.5px; line-height: 1.5 }
-.lp-small { margin-top: 26px !important; font-size: 13.5px !important; color: var(--muted) !important }
+.lp-trust b { display: block; font-weight: 600; margin-bottom: 2px } .lp-trust span { color: var(--ink-2); font-size: calc(14.5 * var(--u)); line-height: 1.5 }
+.lp-small { margin-top: 26px !important; font-size: calc(13.5 * var(--u)) !important; color: var(--muted) !important }
 .lp-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 820px }
 .lp-plan { padding: 24px; border-radius: var(--r-l); border: 1px solid var(--hair); background: var(--surface) }
 .lp-plan.pro { border-color: color-mix(in srgb, var(--hl) 40%, var(--hair)) }
 :root[data-theme=light] .lp-plan.pro, .lp-light .lp-plan.pro { border-color: color-mix(in srgb, var(--forest) 45%, var(--hair)) }
-.lp-plan-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px } .lp-plan h3 { font-size: 22px; margin: 0 }
-.lp-plan ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; font-size: 14.5px }
+@media (prefers-color-scheme: light) { :root[data-theme=system] .lp-plan.pro { border-color: color-mix(in srgb, var(--forest) 45%, var(--hair)) } }
+.lp-plan-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px } .lp-plan h3 { font-size: calc(22 * var(--u)); margin: 0 }
+.lp-plan ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; font-size: calc(14.5 * var(--u)) }
 .lp-plan li { display: flex; gap: 10px; align-items: flex-start } .lp-plan li svg { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--hl) }
 @media (max-width: 860px) { .lp-steps, .lp-grid, .lp-where { grid-template-columns: 1fr } .lp-grid { gap: 26px } .lp-trust, .lp-plans { grid-template-columns: 1fr } }
 
 .lp-final { padding-block: clamp(56px, 9vw, 110px); border-top: 1px solid var(--hair-2, var(--hair)); text-align: center }
-.lp-final h2 { font: 600 clamp(30px, 4.6vw, 54px)/1.05 var(--f-head); margin: 0 }
+.lp-final h2 { font: 600 clamp(calc(30 * var(--u)), 4.6vw, calc(54 * var(--u)))/1.05 var(--f-head); margin: 0 }
 .lp-final .lp-cta { justify-content: center } .lp-final .lp-note { margin-inline: auto; text-align: center }
 .lp-foot { border-top: 1px solid var(--hair-2, var(--hair)); padding-block: 22px calc(22px + env(safe-area-inset-bottom)) }
 .lp-foot-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap }
-.lp-foot nav { display: flex; gap: 20px } .lp-foot a { color: var(--muted); text-decoration: none; font-size: 13.5px } .lp-foot a:hover { color: var(--ink) }
+.lp-foot nav { display: flex; gap: 20px } .lp-foot a { color: var(--muted); text-decoration: none; font-size: calc(13.5 * var(--u)) } .lp-foot a:hover { color: var(--ink) }
 .lp :is(section[id]) { scroll-margin-top: 72px }
 @media (prefers-reduced-motion: no-preference) { html:has(.lp) { scroll-behavior: smooth } }
 .lp-final .lp-cta { flex-direction: column }
 .lp-chat { display: grid; gap: 10px; min-width: 0 }
 .lp-bubbles { display: grid; gap: 6px; justify-items: end }
-.lp-bubbles span { max-width: 100%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--forest) 55%, var(--surface)); color: var(--ink); font-size: 13.5px; overflow-wrap: anywhere; border: 1px solid var(--hair) }
+.lp-bubbles span { max-width: 100%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--forest) 55%, var(--surface)); color: var(--ink); font-size: calc(13.5 * var(--u)); overflow-wrap: anywhere; border: 1px solid var(--hair) }
 :root[data-theme=light] .lp-bubbles span, .lp-light .lp-bubbles span { background: color-mix(in srgb, var(--forest) 14%, var(--surface)) }
-.lp-arrow { text-align: center; color: var(--muted); font-size: 18px; line-height: 1 }
+@media (prefers-color-scheme: light) { :root[data-theme=system] .lp-bubbles span { background: color-mix(in srgb, var(--forest) 14%, var(--surface)) } }
+.lp-arrow { text-align: center; color: var(--muted); font-size: calc(18 * var(--u)); line-height: 1 }
 .lp-trust svg { color: var(--hl) }
 #privacidade .lp-trust svg { color: var(--muted) }
 .lp-wait { margin-top: 28px; max-width: 560px }
 .lp-wait-row { display: flex; gap: 8px; padding: 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--hair-3, var(--hair)); transition: border-color .15s }
 .lp-wait-row:focus-within { border-color: var(--hl) }
-.lp-wait-in { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; padding: 0 16px; outline: none }
+.lp-wait-in { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: calc(16 * var(--u)); padding: 0 16px; outline: none }
 .lp-wait-in::placeholder { color: var(--muted) }
 .lp-wait .btn { flex: none; border-radius: 999px }
 .lp-wait-wa { margin: 10px 4px 0; display: grid; gap: 8px }
-.lp-wait-in2 { width: 100%; min-height: 44px; border: 1px solid var(--hair-3, var(--hair)); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; padding: 0 14px; outline: none; transition: border-color .15s }
+.lp-wait-in2 { width: 100%; min-height: 44px; border: 1px solid var(--hair-3, var(--hair)); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: calc(16 * var(--u)); padding: 0 14px; outline: none; transition: border-color .15s }
 .lp-wait-in2:focus { border-color: var(--hl) }
 .lp-wait-in2::placeholder { color: var(--muted) }
-.lp-wait-ck { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; color: var(--ink-2, var(--muted)); cursor: pointer }
+.lp-wait-ck { display: flex; gap: 10px; align-items: flex-start; font-size: calc(13.5 * var(--u)); line-height: 1.45; color: var(--ink-2, var(--muted)); cursor: pointer }
 .lp-wait-ck input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--hl) }
 .lp-wait .lp-note { margin: 12px 4px 0; max-width: none; display: block }
-.lp-err { margin: 10px 4px 0; color: var(--bad); font-size: 13.5px }
+.lp-err { margin: 10px 4px 0; color: var(--bad); font-size: calc(13.5 * var(--u)) }
 .lp-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0 }
 .lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .lp-done { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--r-m); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--hl) 35%, transparent) }
-.lp-done svg { width: 20px; height: 20px; color: var(--hl); flex: none; margin-top: 2px } .lp-done b { display: block } .lp-done span { color: var(--ink-2); font-size: 14.5px; overflow-wrap: anywhere }
+.lp-done svg { width: 20px; height: 20px; color: var(--hl); flex: none; margin-top: 2px } .lp-done b { display: block } .lp-done span { color: var(--ink-2); font-size: calc(14.5 * var(--u)); overflow-wrap: anywhere }
 .lp-final .lp-wait { margin-inline: auto; text-align: left } .lp-final .lp-wait .lp-note { text-align: center }
 @media (max-width: 560px) { .lp-wait-row { flex-direction: column; border-radius: var(--r-m); padding: 8px } .lp-wait-in { min-height: 46px } .lp-wait .btn { width: 100%; border-radius: 12px } }
 .lp-status { margin: 0; display: grid; gap: 8px; min-width: 0 }
 .lp-status > div { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--hair); box-shadow: var(--lift) }
 .lp-status > div .seal { flex: none }
-.lp-status b { font: 500 14.5px/1.3 var(--f-ui); overflow-wrap: anywhere }
-.lp-status figcaption { font: 10px/1 var(--f-brand); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 6px; text-align: right }
+.lp-status b { font: 500 calc(14.5 * var(--u))/1.3 var(--f-ui); overflow-wrap: anywhere }
+.lp-status figcaption { font: calc(11 * var(--u))/1 var(--f-brand); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 6px; text-align: right }
 .lp-light .lp-ghost { background: var(--surface-2); border-color: var(--hair) }
 
 /* Chips dentro das ilustrações são rótulos, não controles. */
@@ -126,7 +128,7 @@
 .lp-faq { display: grid; gap: 2px; max-width: 760px }
 .lp-faq details { border-top: 1px solid var(--hair-2) }
 .lp-faq details:last-of-type { border-bottom: 1px solid var(--hair-2) }
-.lp-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 2px; cursor: pointer; font: 500 16px/1.35 var(--f-head); list-style: none }
+.lp-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 2px; cursor: pointer; font: 500 calc(16 * var(--u))/1.35 var(--f-head); list-style: none }
 .lp-faq summary::-webkit-details-marker { display: none }
 .lp-faq summary:hover { color: var(--hl) }
 /* Marcador +/− desenhado em CSS: o traço vertical encolhe ao abrir. */
@@ -139,7 +141,7 @@
 /* Entrada de seção: sobrescrita mono, título e subtítulo. */
 .lp-head { margin-bottom: 32px }
 .lp-head h2 { margin: 10px 0 0 }
-.lp-sec .lp-eyebrow { margin: 0; font: 10px/1 var(--f-brand); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+.lp-sec .lp-eyebrow { margin: 0; font: calc(11 * var(--u))/1 var(--f-brand); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
 .lp-sec .lp-sub { margin: 14px 0 0; max-width: 56ch; color: var(--muted) }
 
 /* Demonstração interativa: abas, captura, biblioteca e busca. Conteúdo fixo, sem rede. */
@@ -150,17 +152,17 @@
 .dm-tabs [aria-selected=true] { font-weight: 600 }
 .dm-panel { display: grid; gap: 16px; min-width: 0; padding: clamp(16px, 2.4vw, 24px); border-radius: var(--r-l); border: 1px solid var(--hair); background: var(--sunken, var(--surface)) }
 .dm-panel:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px }
-.dm-lbl { display: block; font: 10px/1 var(--f-brand); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
-.dm .dm-foot { display: flex; gap: 10px; align-items: flex-start; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5 }
+.dm-lbl { display: block; font: calc(11 * var(--u))/1 var(--f-brand); letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.dm .dm-foot { display: flex; gap: 10px; align-items: flex-start; margin: 0; color: var(--muted); font-size: calc(13.5 * var(--u)); line-height: 1.5 }
 .dm .dm-foot svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--muted) }
 
 .dm-ext { border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface); overflow: hidden }
 .dm-ext-h { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--hair-2, var(--hair)) }
-.dm-ext-h b { margin-right: auto; font: 500 13.5px/1.2 var(--f-ui) }
+.dm-ext-h b { margin-right: auto; font: 500 calc(13.5 * var(--u))/1.2 var(--f-ui) }
 .dm-ext-b { display: grid; gap: 6px; padding: 16px 18px }
-.dm-ext-b b { font: 600 16px/1.3 var(--f-head) }
+.dm-ext-b b { font: 600 calc(16 * var(--u))/1.3 var(--f-head) }
 .dm-ext-b b + .dm-lbl { margin-top: 10px }
-.dm-ext-b blockquote { margin: 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--hl) 55%, transparent); color: var(--ink-2); font-size: 14px; line-height: 1.5 }
+.dm-ext-b blockquote { margin: 0; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--hl) 55%, transparent); color: var(--ink-2); font-size: calc(14 * var(--u)); line-height: 1.5 }
 .dm-ext-f { display: flex; align-items: center; gap: 6px; margin-top: 12px }
 .dm-ext-f .callno { margin-left: auto }
 
@@ -169,7 +171,7 @@
 .dm-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
 .dm-rows li { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface) }
 .dm-rows svg { width: 16px; height: 16px; flex: none; color: var(--muted) }
-.dm-rows b { margin-right: auto; font: 500 14px/1.35 var(--f-ui); overflow-wrap: anywhere }
+.dm-rows b { margin-right: auto; font: 500 calc(14 * var(--u))/1.35 var(--f-ui); overflow-wrap: anywhere }
 
 .dm-lib { grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 18px; align-items: start }
 .dm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
@@ -177,25 +179,25 @@
 .dm-list button:hover { border-color: var(--hair-3) }
 .dm-list button.on { border-color: color-mix(in srgb, var(--hl) 50%, transparent); background: var(--accent-soft) }
 .dm-list .seal { grid-column: 2; grid-row: 1 }
-.dm-list b { grid-column: 1 / -1; font: 500 14.5px/1.35 var(--f-ui); overflow-wrap: anywhere }
-.dm-list .dm-meta { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted) }
+.dm-list b { grid-column: 1 / -1; font: 500 calc(14.5 * var(--u))/1.35 var(--f-ui); overflow-wrap: anywhere }
+.dm-list .dm-meta { grid-column: 1 / -1; font-size: calc(12.5 * var(--u)); color: var(--muted) }
 .dm-lib .lp-ficha { box-shadow: none }
-.dm .dm-col { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 13px; color: var(--muted) }
+.dm .dm-col { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: calc(13 * var(--u)); color: var(--muted) }
 .dm .dm-col svg { width: 15px; height: 15px; flex: none }
 
 .dm-search { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--hair-3, var(--hair)); transition: border-color .15s }
 .dm-search:focus-within { border-color: var(--hl) }
 .dm-search > svg { width: 17px; height: 17px; flex: none; color: var(--muted) }
-.dm-search input { flex: 1; min-width: 0; padding: 10px 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; outline: none }
+.dm-search input { flex: 1; min-width: 0; padding: 10px 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: calc(16 * var(--u)); outline: none }
 .dm-search input::placeholder { color: var(--muted) }
 .dm-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
 .dm-res > li { padding: 14px 16px; border-radius: var(--r-m); border: 1px solid var(--hair); background: var(--surface) }
 .dm-res-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
 .dm-res-h svg { width: 16px; height: 16px; flex: none; color: var(--muted) }
-.dm-res-h b { margin-right: auto; font: 500 15px/1.3 var(--f-ui); overflow-wrap: anywhere }
-.dm .dm-res p { margin: 8px 0 0; font-size: 14px; color: var(--ink-2) }
-.dm .dm-why { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--hl) 28%, transparent); color: var(--ink-2); font-size: 13px; line-height: 1.5 }
+.dm-res-h b { margin-right: auto; font: 500 calc(15 * var(--u))/1.3 var(--f-ui); overflow-wrap: anywhere }
+.dm .dm-res p { margin: 8px 0 0; font-size: calc(14 * var(--u)); color: var(--ink-2) }
+.dm .dm-why { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--hl) 28%, transparent); color: var(--ink-2); font-size: calc(13 * var(--u)); line-height: 1.5 }
 .dm .dm-why .dm-lbl { margin-bottom: 5px; color: var(--hl) }
-.dm .dm-empty { margin: 0; padding: 18px; border-radius: var(--r-m); border: 1px dashed var(--hair-3, var(--hair)); color: var(--muted); font-size: 14px }
+.dm .dm-empty { margin: 0; padding: 18px; border-radius: var(--r-m); border: 1px dashed var(--hair-3, var(--hair)); color: var(--muted); font-size: calc(14 * var(--u)) }
 @media (max-width: 860px) { .dm-lib { grid-template-columns: 1fr } }
 .dm-lib .lp-ficha-h { flex-wrap: wrap; row-gap: 6px }

@@ -39,7 +39,7 @@ function Inner() {
     } catch { /* mantém o que já está na tela */ } finally { setMore(false); }
   };
   const sel = (k: keyof typeof f, entries: [string, string][], label: string) => (
-    <select className="select" style={{ width: "auto", minHeight: 32, fontSize: 13 }} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value || undefined })} aria-label={label}>
+    <select className="select" style={{ width: "auto", minHeight: 32, fontSize: "calc(13 * var(--u))" }} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value || undefined })} aria-label={label}>
       <option value="">{label}</option>{entries.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );
@@ -69,7 +69,7 @@ function Inner() {
             {res.results.map((i) => (
               <div key={i.id}>
                 <ItemRow item={i} showReasons />
-                {i.snippet ? <div className="muted" style={{ fontSize: 12.5, padding: "0 8px 10px 58px", marginTop: -6 }}>{String(i.snippet).replace(/«|»/g, "")}</div> : null}
+                {i.snippet ? <div className="muted" style={{ fontSize: "calc(12.5 * var(--u))", padding: "0 8px 10px 58px", marginTop: -6 }}>{String(i.snippet).replace(/«|»/g, "")}</div> : null}
               </div>
             ))}
           </div>

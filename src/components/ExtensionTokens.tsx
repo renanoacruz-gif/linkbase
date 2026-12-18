@@ -31,7 +31,7 @@ export function ExtensionTokens({ reloadKey = 0 }: { reloadKey?: number }) {
     }
   };
   if (!data) return null;
-  if (!data.tokens.length) return <p className="muted" style={{ fontSize: 13.5, margin: "8px 0 0" }}>Nenhum navegador conectado.</p>;
+  if (!data.tokens.length) return <p className="muted" style={{ fontSize: "calc(13.5 * var(--u))", margin: "8px 0 0" }}>Nenhum navegador conectado.</p>;
   return (
     <div>
       {data.tokens.map((t) => (
@@ -43,7 +43,7 @@ export function ExtensionTokens({ reloadKey = 0 }: { reloadKey?: number }) {
             {t.scopes.includes("analise") && <span className="seal good">gravar análises e imagens</span>}
             {t.scopes.filter((x) => x !== "captura" && x !== "analise").map((x) => <span key={x} className={`seal${x === "library:export" ? " bad" : ""}`}>{x}</span>)}
           </span>
-          <span className="muted num" style={{ fontSize: 12.5 }}>{t.last_used_at ? `usado ${fmtDate(t.last_used_at, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : `criado ${fmtDate(t.created_at, { day: "2-digit", month: "short" })}`}</span>
+          <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}>{t.last_used_at ? `usado ${fmtDate(t.last_used_at, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : `criado ${fmtDate(t.created_at, { day: "2-digit", month: "short" })}`}</span>
           <button className="btn sm ghost" onClick={() => toggleAnalysis(t)}>{t.scopes.includes("analise") ? "Retirar análises" : "Permitir análises"}</button>
           <button className="btn sm ghost" onClick={() => revoke(t)}>Desconectar</button>
         </div>

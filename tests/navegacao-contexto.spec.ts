@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { connect, dropUser, ensureUser, seedItems, SEED_PASSWORD, type Db } from "./helpers/biblioteca-seed";
 
-// Navegação com contexto (celular): aba acesa na Ficha, Voltar no cabeçalho, aba que lembra filtros, selo no ≡ e toque na aba ativa.
+// Navegação com contexto (celular): aba acesa na Ficha, Voltar no cabeçalho, aba que lembra filtros, Caixa de entrada com selo, Buscar no fim da barra e toque na aba ativa.
 // Conta própria com dados 100% sintéticos (criada e removida pelo teste). Requer DATABASE_URL do servidor sob teste e ALLOW_SIGNUP=false.
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 const EMAIL = "nav-contexto@exemplo.com";
@@ -59,8 +59,8 @@ test("celular: Ficha mantém a aba de origem acesa, Voltar no cabeçalho e aba l
   await expect(p).toHaveURL(/\/biblioteca\?cat=ia/);
 
   // sai para outra aba e volta: Biblioteca reabre com o filtro
-  await tab(p, "Projetos").click();
-  await expect(p).toHaveURL(/\/projetos/);
+  await tab(p, "Assistente").click();
+  await expect(p).toHaveURL(/\/assistente/);
   await expect(tab(p, "Biblioteca")).toHaveAttribute("href", /\/biblioteca\?cat=ia/);
   await tab(p, "Biblioteca").click();
   await expect(p).toHaveURL(/\/biblioteca\?cat=ia/);
@@ -84,13 +84,20 @@ test("celular: link direto para a Ficha cai na Biblioteca e acende a aba", async
   await ctx.close();
 });
 
-test("celular: selo da Caixa de entrada no ≡ e toque na aba ativa leva ao topo", async ({ browser }) => {
+test("celular: Caixa de entrada é aba com selo, Buscar fica no fim da barra e toque na aba ativa leva ao topo", async ({ browser }) => {
   const ctx = await abrir(browser, true);
   const p = await ctx.newPage();
   await p.goto("/biblioteca");
-  const menu = p.locator(".toolbar").getByRole("button", { name: /^Menu/ });
-  await expect(menu).toHaveAccessibleName("Menu, 3 na caixa de entrada");
-  await expect(menu.locator(".count")).toHaveText("3");
+  const entrada = tab(p, "Entrada");
+  await expect(entrada).toHaveAccessibleName("Entrada, 3 pendentes");
+  await expect(entrada.locator(".count")).toHaveText("3");
+  await expect(p.locator(".toolbar").getByRole("button", { name: "Menu" })).toHaveAccessibleName("Menu");
+
+  // HIG: busca separada, no fim (direita) da barra
+  const buscar = tab(p, "Buscar");
+  const bb = await buscar.boundingBox(), pill = await p.locator(".tabbar .pill").boundingBox();
+  expect(bb!.x).toBeGreaterThan(pill!.x + pill!.width);
+  expect(bb!.height, "alvo de toque ≥ 44px").toBeGreaterThanOrEqual(44);
 
   await p.evaluate(() => window.scrollTo(0, 900));
   await expect.poll(() => p.evaluate(() => window.scrollY)).toBeGreaterThan(300);

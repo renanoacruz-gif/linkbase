@@ -49,11 +49,11 @@ function Compare({ c }: { c: NonNullable<PlanInfo["catalog"]> }) {
   return (
     <div style={{ marginTop: 16 }}>
       <b style={{ display: "block", marginBottom: 8 }}>Grátis × Pro</b>
-      <table className="plan-cmp" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+      <table className="plan-cmp" style={{ width: "100%", borderCollapse: "collapse", fontSize: "calc(13.5 * var(--u))" }}>
         <thead><tr><th style={{ textAlign: "left" }} /><th>Grátis</th><th>Pro</th></tr></thead>
         <tbody>{rows.map(([k, a, b]) => <tr key={k}><td>{k}</td><td>{a}</td><td>{b}</td></tr>)}</tbody>
       </table>
-      <p className="muted" style={{ fontSize: 13, margin: "10px 0 0" }}>Em qualquer plano: busca, edição, importação, exportação completa e IA com a sua própria chave. Mudar de plano nunca apaga o que você salvou.</p>
+      <p className="muted" style={{ fontSize: "calc(13 * var(--u))", margin: "10px 0 0" }}>Em qualquer plano: busca, edição, importação, exportação completa e IA com a sua própria chave. Mudar de plano nunca apaga o que você salvou.</p>
     </div>
   );
 }

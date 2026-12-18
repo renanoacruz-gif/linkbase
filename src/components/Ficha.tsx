@@ -112,7 +112,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
       <div className="row-gap" style={{ margin: "14px 0 0" }}>
         {it.url ? <a className="btn sm primary" href={it.url as string} target="_blank" rel="noopener noreferrer"><Icon name="external" /> Abrir</a> : null}
         <button className="btn sm" onClick={() => patch({ favorite: !it.favorite })} aria-pressed={!!it.favorite}><Icon name="star" className={it.favorite ? "warn" : ""} /> {it.favorite ? "Favorito" : "Favoritar"}</button>
-        <select className="select" style={{ width: "auto", minHeight: 30, padding: "4px 30px 4px 10px", fontSize: 12.5 }} value={it.personal_status as string} onChange={(e) => patch({ personal_status: e.target.value })} aria-label="Minha relação com o conteúdo">
+        <select className="select" style={{ width: "auto", minHeight: 30, padding: "4px 30px 4px 10px", fontSize: "calc(12.5 * var(--u))" }} value={it.personal_status as string} onChange={(e) => patch({ personal_status: e.target.value })} aria-label="Minha relação com o conteúdo">
           {Object.entries(PERSONAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <button className="btn sm d-only" onClick={() => setPicker("collection")}><Icon name="collection" /> Coleção</button>
@@ -187,7 +187,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
             <dt>Última atualização</dt><dd className="num">{fmtDate(gh.pushedAt)} · manutenção <b className={gh.maintenance === "ativo" ? "good" : gh.maintenance === "baixo" || gh.maintenance === "arquivado" ? "warn" : ""}>{gh.maintenance as string}</b></dd>
             {gh.release ? <><dt>Versão</dt><dd>{(gh.release as Rec).tag as string} <span className="muted">· {fmtDate((gh.release as Rec).publishedAt)}</span></dd></> : null}
             {show(gh.requirements) && <><dt>Dependências</dt><dd>{(gh.requirements as string[]).join(", ")}</dd></>}
-            {show(gh.installHints) && <><dt>Instalação indicada</dt><dd><div className="stack" style={{ marginTop: 0 }}>{(gh.installHints as string[]).map((c) => <code key={c} style={{ display: "block", fontSize: 12.5 }}>{c}</code>)}</div><div className="muted" style={{ fontSize: 12.5, marginTop: 6 }}>O LinkBase nunca executa comandos. Revise a origem antes de rodar.</div></dd></>}
+            {show(gh.installHints) && <><dt>Instalação indicada</dt><dd><div className="stack" style={{ marginTop: 0 }}>{(gh.installHints as string[]).map((c) => <code key={c} style={{ display: "block", fontSize: "calc(12.5 * var(--u))" }}>{c}</code>)}</div><div className="muted" style={{ fontSize: "calc(12.5 * var(--u))", marginTop: 6 }}>O LinkBase nunca executa comandos. Revise a origem antes de rodar.</div></dd></>}
             {gh.homepage ? <><dt>Site</dt><dd><a className="link" href={gh.homepage as string} target="_blank" rel="noopener noreferrer">{gh.homepage as string}</a></dd></> : null}
           </dl>
         </section>
@@ -270,7 +270,7 @@ export function Ficha({ id, compact }: { id: string; compact?: boolean }) {
             return (
               <div key={h.id as string} className="mini" style={{ display: "block" }}>
                 <span className="seal">{String(h.reason).split(":")[0]}</span> <span className="muted num">{fmtDate(h.created_at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-                {s.summary ? <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{String(s.summary)}</div> : null}
+                {s.summary ? <div className="muted" style={{ fontSize: "calc(13 * var(--u))", marginTop: 4 }}>{String(s.summary)}</div> : null}
               </div>
             );
           })}
@@ -291,7 +291,7 @@ function Assistente({ a }: { a: Rec }) {
       <h2>Análise do assistente</h2>
       <div className="row-gap" style={{ gap: 8 }}>
         <span className={`seal ${complete ? "good" : "warn"}`}>{complete ? "Completa" : "Parcial"}</span>
-        <span className="muted" style={{ fontSize: 13 }}>Atualizada em <span className="num">{fmtDate(a.updated_at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span></span>
+        <span className="muted" style={{ fontSize: "calc(13 * var(--u))" }}>Atualizada em <span className="num">{fmtDate(a.updated_at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span></span>
       </div>
       {!complete && reasons.length > 0 && <div className="notice warn" style={{ marginTop: 10 }}><Icon name="warning" /><div><b>O que falta:</b>{reasons.map((r, i) => <div key={i}>{r}</div>)}</div></div>}
       {lims.length > 0 && <div style={{ marginTop: 12 }}><div className="label">Limitações</div><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{lims.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}
@@ -319,7 +319,7 @@ function Imagens({ images, itemId, reload }: { images: Rec[]; itemId: string; re
             <a href={im.view_url as string} target="_blank" rel="noopener noreferrer"><img src={im.view_url as string} alt={(im.caption as string) || `Imagem ${i + 1} desta referência`} loading="lazy" width={im.width as number} height={im.height as number} /></a>
             <figcaption>
               {im.caption ? <div>{im.caption as string}</div> : null}
-              <div className="muted" style={{ fontSize: 12.5 }}>{IMG_KIND[im.kind as string] || "imagem"} · {IMG_ORIGIN[im.origin as string] || String(im.origin)}{im.source_url ? <> · <a className="link" href={im.source_url as string} target="_blank" rel="noopener noreferrer">origem</a></> : null}
+              <div className="muted" style={{ fontSize: "calc(12.5 * var(--u))" }}>{IMG_KIND[im.kind as string] || "imagem"} · {IMG_ORIGIN[im.origin as string] || String(im.origin)}{im.source_url ? <> · <a className="link" href={im.source_url as string} target="_blank" rel="noopener noreferrer">origem</a></> : null}
                 <button className="btn sm ghost danger" style={{ marginLeft: 6 }} onClick={() => remove(im)} aria-label="Remover imagem"><Icon name="trash" size={13} /></button></div>
             </figcaption>
           </figure>
@@ -339,7 +339,7 @@ function Captura({ cap }: { cap: Rec }) {
   return (
     <section className="ficha-section">
       <h2>Captura do navegador</h2>
-      <div className="muted" style={{ fontSize: 13, marginBottom: 10 }}>Salvo pela extensão em <span className="num">{fmtDate(cap.at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>{cap.browser ? ` · ${cap.browser}` : ""}{cap.text_chars ? ` · ${Number(cap.text_chars).toLocaleString("pt-BR")} caracteres lidos` : ""}</div>
+      <div className="muted" style={{ fontSize: "calc(13 * var(--u))", marginBottom: 10 }}>Salvo pela extensão em <span className="num">{fmtDate(cap.at, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>{cap.browser ? ` · ${cap.browser}` : ""}{cap.text_chars ? ` · ${Number(cap.text_chars).toLocaleString("pt-BR")} caracteres lidos` : ""}</div>
       {shots.length > 0 && (
         <div className="cap-shots">
           {shots.map((s) => (
@@ -377,7 +377,7 @@ function Captura({ cap }: { cap: Rec }) {
       {code.length > 0 && (
         <details style={{ marginTop: 12 }}>
           <summary className="label" style={{ cursor: "pointer" }}>Blocos de código ({code.length})</summary>
-          <div className="muted" style={{ fontSize: 12.5, margin: "6px 0" }}>Guardados como texto. O LinkBase nunca executa comandos.</div>
+          <div className="muted" style={{ fontSize: "calc(12.5 * var(--u))", margin: "6px 0" }}>Guardados como texto. O LinkBase nunca executa comandos.</div>
           {code.map((c, i) => (
             <div key={i} className="cap-code">
               <pre>{c}</pre>
