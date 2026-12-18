@@ -242,10 +242,11 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="tabbar dock" aria-label="Navegação">
         <div className="pill">
           {TABS.map((t) => (
-            <Link key={t.href} href={tabHref(t.href)} aria-current={current(t.href)} onClick={(e) => onTab(e, t.href)}>
+            <Link key={t.href} href={tabHref(t.href)} aria-current={current(t.href)} onClick={(e) => onTab(e, t.href)}
+              aria-label={t.count && counts?.inbox ? `${t.label}, ${counts.inbox} pendentes` : undefined}>
               <Icon name={t.icon} />
               <span>{t.label}</span>
-              {t.count && counts?.inbox ? <><span className="count alert" aria-hidden="true">{counts.inbox > 99 ? "99+" : counts.inbox}</span><span className="sr">, {counts.inbox} pendentes</span></> : null}
+              {t.count && counts?.inbox ? <span className="count alert" aria-hidden="true">{counts.inbox > 99 ? "99+" : counts.inbox}</span> : null}
             </Link>
           ))}
         </div>
