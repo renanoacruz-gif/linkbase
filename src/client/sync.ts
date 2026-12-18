@@ -34,6 +34,7 @@ export async function limparLocal(opts: { soEspelho?: boolean } = {}) {
   await idb.meta.set("cursor", null);
   await idb.meta.set("collectionItems", []);
   await idb.meta.set("account", null);
+  try { localStorage.removeItem("lb.recent-searches"); } catch { /* sem armazenamento */ }
   bus.emit("outbox");
 }
 

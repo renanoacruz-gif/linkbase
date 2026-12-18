@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons";
 import { Dialog, Empty } from "@/components/ui";
 import { confirmDialog } from "@/components/Shell";
 import { COLLECTION_IDEAS } from "@/lib/taxonomy";
+import { compartilhar } from "@/client/share";
 
 type Col = { id: string; name: string; description: string | null; items: number; updated_at: string };
 
@@ -88,6 +89,7 @@ function Detail({ id }: { id: string }) {
       <div className="page-head">
         <div><h1>{col?.name || "Coleção"}</h1><p className="sub">{col?.description || ""}{data ? ` ${data.items.length < data.total ? `${data.items.length} de ${data.total}` : data.total} referência(s).` : ""}</p></div>
         <div className="actions">
+          <button className="btn" onClick={() => compartilhar({ title: col?.name || "Coleção", text: [col?.name, ...(data?.items || []).filter((i) => i.url).map((i) => `${i.title || i.url} — ${i.url}`)].filter(Boolean).join("\n") })} disabled={!data?.items.length}><Icon name="share" /> Compartilhar</button>
           <button className="btn" onClick={() => setEdit(true)}><Icon name="edit" /> Editar</button>
           <button className="btn danger" onClick={async () => { if (await confirmDialog("Excluir esta coleção?", { detail: "As referências continuam na biblioteca.", danger: true, confirm: "Excluir" })) { await api(`collections/${id}`, { method: "DELETE" }); changed(); router.push("/colecoes"); } }}><Icon name="trash" /></button>
         </div>

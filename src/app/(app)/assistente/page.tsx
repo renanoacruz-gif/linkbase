@@ -96,7 +96,7 @@ function Chat() {
       </div>
       <div className="composer">
         <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <textarea className="textarea" rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Pergunte sobre o que você salvou…" aria-label="Mensagem"
+          <textarea className="textarea" rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Pergunte sobre o que você salvou…" aria-label="Mensagem" enterKeyHint="send"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
           <button className="btn primary icon" style={{ width: 46, height: 46 }} disabled={busy || !text.trim()} aria-label="Enviar"><Icon name="send" /></button>
         </form>
