@@ -19,11 +19,12 @@ const NAV = [
   { href: "/assistente", label: "Assistente", icon: "assistant" },
   { href: "/mapa", label: "Mapa de conhecimento", icon: "map" },
 ];
+// Barra do celular no padrão do iOS (HIG › Tab bars): pílula flutuante só com navegação
+// e a busca separada no fim da barra (HIG › Search fields › Search as a tab).
 const TABS = [
   { href: "/", label: "Início", icon: "home" },
+  { href: "/entrada", label: "Entrada", icon: "inbox", count: "inbox" },
   { href: "/biblioteca", label: "Biblioteca", icon: "library" },
-  { href: "/buscar", label: "Buscar", icon: "search" },
-  { href: "/projetos", label: "Projetos", icon: "project" },
   { href: "/assistente", label: "Assistente", icon: "assistant" },
 ];
 const TITLES: Record<string, string> = { "/": "Início", "/entrada": "Caixa de entrada", "/biblioteca": "Biblioteca", "/colecoes": "Coleções", "/projetos": "Projetos", "/prompts": "Prompts", "/assistente": "Assistente", "/mapa": "Mapa de conhecimento", "/configuracoes": "Configurações", "/importar": "Importar", "/lixeira": "Lixeira", "/buscar": "Buscar", "/ficha": "Ficha", "/compartilhar": "Salvar no LinkBase", "/extensao": "Extensão do navegador", "/atalho": "Atalho do iPhone", "/uso": "Meu uso", "/comece": "Como usar" };
@@ -229,28 +230,35 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="searchpill d-only" onClick={() => setPalette("")} aria-keyshortcuts="Control+K Meta+K">
             <Icon name="search" size={16} /> <span className="txt">Pesquisar na biblioteca</span> <kbd>⌘K</kbd>
           </button>
-          <button className="btn ghost icon m-only menubtn" onClick={() => setMenu(true)} aria-label={counts?.inbox ? `Menu, ${counts.inbox} na caixa de entrada` : "Menu"} aria-haspopup="dialog">
+          <button className="btn ghost icon m-only" onClick={() => setAdd("")} aria-label="Adicionar link ou nota"><Icon name="plus" /></button>
+          <button className="btn ghost icon m-only menubtn" onClick={() => setMenu(true)} aria-label="Menu" aria-haspopup="dialog">
             <Icon name="menu" />
-            {counts?.inbox ? <span className="count alert" aria-hidden="true">{counts.inbox > 99 ? "99+" : counts.inbox}</span> : null}
           </button>
           <button className="btn primary d-only" onClick={() => setAdd("")}><Icon name="plus" /> Adicionar</button>
         </header>
         <main id="conteudo" tabIndex={-1}>{children}</main>
       </div>
 
-      <nav className="tabbar" aria-label="Navegação">
-        {TABS.map((t) => (
-          <Link key={t.href} href={tabHref(t.href)} aria-current={current(t.href)} onClick={(e) => onTab(e, t.href)}>
-            <Icon name={t.icon} />
-            <span>{t.label}</span>
-          </Link>
-        ))}
+      <nav className="tabbar dock" aria-label="Navegação">
+        <div className="pill">
+          {TABS.map((t) => (
+            <Link key={t.href} href={tabHref(t.href)} aria-current={current(t.href)} onClick={(e) => onTab(e, t.href)}
+              aria-label={t.count && counts?.inbox ? `${t.label}, ${counts.inbox} pendentes` : undefined}>
+              <Icon name={t.icon} />
+              <span>{t.label}</span>
+              {t.count && counts?.inbox ? <span className="count alert" aria-hidden="true">{counts.inbox > 99 ? "99+" : counts.inbox}</span> : null}
+            </Link>
+          ))}
+        </div>
+        <Link href="/buscar" className="search-tab" aria-current={current("/buscar")} onClick={(e) => onTab(e, "/buscar")}>
+          <Icon name="search" />
+          <span className="sr">Buscar</span>
+        </Link>
       </nav>
-      {(path === "/" || ["/biblioteca", "/buscar", "/entrada"].some((p) => path.startsWith(p))) && <button className="fab" onClick={() => setAdd("")} aria-label="Adicionar link ou nota"><Icon name="plus" /></button>}
 
       {palette !== null && <Palette initial={palette} onClose={() => setPalette(null)} />}
       {add !== null && <AddSheet preset={add} onClose={() => setAdd(null)} />}
-      {menu && <MenuSheet inbox={counts?.inbox || 0} onClose={() => setMenu(false)} />}
+      {menu && <MenuSheet onClose={() => setMenu(false)} />}
       {confirm && (
         <Dialog title={confirm.msg} onClose={() => { confirm.resolve(false); setConfirm(null); }}
           footer={<>
@@ -413,7 +421,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
 // ---------- Adicionar ----------
 // Menu do celular: todas as seções que não cabem na barra inferior.
 const MENU_MORE = [
-  { href: "/entrada", label: "Caixa de entrada", icon: "inbox" },
+  { href: "/projetos", label: "Projetos", icon: "project" },
   { href: "/colecoes", label: "Coleções", icon: "collection" },
   { href: "/prompts", label: "Prompts", icon: "prompt" },
   { href: "/mapa", label: "Mapa de conhecimento", icon: "map" },
@@ -425,13 +433,12 @@ const MENU_ACCOUNT = [
   { href: "/configuracoes", label: "Configurações", icon: "settings" },
   { href: "/comece", label: "Como usar", icon: "help" },
 ];
-function MenuSheet({ inbox, onClose }: { inbox: number; onClose: () => void }) {
+function MenuSheet({ onClose }: { onClose: () => void }) {
   const path = usePathname();
   const group = (items: typeof MENU_MORE) => items.map((n) => (
     <Link key={n.href} href={n.href} className="menurow" onClick={onClose} aria-current={path === n.href || path.startsWith(n.href + "/") ? "page" : undefined}>
       <Icon name={n.icon} />
       <span>{n.label}</span>
-      {n.href === "/entrada" && inbox > 0 ? <span className="count alert">{inbox}</span> : null}
       <Icon name="chevronRight" size={16} />
     </Link>
   ));

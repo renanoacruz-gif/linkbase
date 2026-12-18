@@ -15,14 +15,15 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#070708" }, { media: "(prefers-color-scheme: light)", color: "#070708" }],
+  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#070708" }, { media: "(prefers-color-scheme: light)", color: "#F4F6F4" }],
 };
 
-const themeInit = `try{var t=localStorage.getItem('lb.theme')||'dark';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='dark'}`;
+// Segue o claro/escuro do sistema por padrão (HIG › Dark Mode); a escolha manual em Configurações continua valendo.
+const themeInit = `try{var t=localStorage.getItem('lb.theme')||'system';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='system'}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
+    <html lang="pt-BR" data-theme="system" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -26,8 +26,8 @@ export function NaoAplicadas() {
       {lista.map((o) => (
         <div key={o.qid} className="mini" style={{ alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <b>{rotulo(o)}</b> <span className="muted" style={{ fontSize: 12.5 }}>— {o.rejected?.error}</span>
-            <div className="ellipsis muted" style={{ fontSize: 12.5, whiteSpace: "pre-line", maxHeight: 54, overflow: "hidden" }}>{resumo(o).slice(0, 240)}</div>
+            <b>{rotulo(o)}</b> <span className="muted" style={{ fontSize: "calc(12.5 * var(--u))" }}>— {o.rejected?.error}</span>
+            <div className="ellipsis muted" style={{ fontSize: "calc(12.5 * var(--u))", whiteSpace: "pre-line", maxHeight: 54, overflow: "hidden" }}>{resumo(o).slice(0, 240)}</div>
           </div>
           <button className="btn sm" onClick={() => reenviarNaoAplicada(o.qid!)}><Icon name="refresh" /> Tentar de novo</button>
           <button className="btn sm" onClick={async () => { await navigator.clipboard?.writeText(resumo(o)).catch(() => {}); toast("Conteúdo copiado."); }}>Copiar</button>

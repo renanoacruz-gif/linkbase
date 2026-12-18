@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 const USER = { email: "renan@exemplo.com", password: "senha-forte-123" };
 const APP = process.env.BASE_URL || "http://127.0.0.1:3000";
 
-test("celular: botão + só onde adicionar faz sentido; Configurações por seção; Ficha com menu Mais ações", async ({ browser }) => {
+test("celular: + no cabeçalho em todas as telas do app; Configurações por seção; Ficha com menu Mais ações", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const login = await ctx.request.post(`${APP}/api/auth/login`, { data: USER, headers: { origin: APP } });
   expect(login.ok()).toBeTruthy();
@@ -15,8 +15,9 @@ test("celular: botão + só onde adicionar faz sentido; Configurações por seç
 
   await p.goto("/biblioteca");
   await expect(fab).toBeVisible();
+  await expect(p.locator(".fab")).toHaveCount(0); // HIG: ação na barra superior, não botão flutuante
   await p.goto("/configuracoes");
-  await expect(fab).toHaveCount(0);
+  await expect(fab).toBeVisible();
   await expect(p.locator("details[data-sec][open]")).toHaveCount(1);
   await p.getByRole("link", { name: "Privacidade" }).click();
   await expect(p.locator("details#privacidade")).toHaveAttribute("open", "");
@@ -24,7 +25,7 @@ test("celular: botão + só onde adicionar faz sentido; Configurações por seç
   await expect(p.locator("details#plano")).toHaveAttribute("open", "");
 
   await p.goto(`/ficha?id=${first.id}`);
-  await expect(fab).toHaveCount(0);
+  await expect(fab).toBeVisible();
   await p.getByRole("button", { name: "Mais ações" }).click();
   await expect(p.getByRole("menuitem", { name: "Reanalisar" })).toBeVisible();
   await expect(p.getByRole("menuitem", { name: "Excluir" })).toBeVisible();
@@ -64,7 +65,7 @@ test("celular: Menu abre todas as seções fora da barra inferior; Biblioteca se
   await expect(p.getByRole("link", { name: "Como usar o LinkBase" })).toBeVisible();
   await p.getByRole("button", { name: "Menu" }).click();
   const dlg = p.getByRole("dialog", { name: "Menu" });
-  for (const n of ["Caixa de entrada", "Coleções", "Prompts", "Mapa de conhecimento", "Importar", "Meu uso", "Lixeira", "Configurações", "Como usar"]) {
+  for (const n of ["Projetos", "Coleções", "Prompts", "Mapa de conhecimento", "Importar", "Meu uso", "Lixeira", "Configurações", "Como usar"]) {
     await expect(dlg.getByRole("link", { name: n })).toBeVisible();
   }
   await dlg.getByRole("link", { name: "Coleções" }).click();
@@ -99,8 +100,12 @@ test("celular: um só botão principal por tela e código da Ficha neutro", asyn
   const first = (await (await ctx.request.get(`${APP}/api/items?limit=1`)).json()).items[0];
   const p = await ctx.newPage();
   const fab = p.getByRole("button", { name: "Adicionar link ou nota" });
-  for (const rota of ["/projetos", "/colecoes"]) { await p.goto(rota); await expect(fab).toHaveCount(0); }
-  await p.goto("/entrada"); await expect(fab).toBeVisible();
+  // + do cabeçalho é ícone neutro: o único botão principal (limão) continua sendo o da própria tela
+  for (const rota of ["/projetos", "/colecoes", "/entrada"]) {
+    await p.goto(rota);
+    await expect(fab).toBeVisible();
+    expect(await fab.evaluate((e) => e.classList.contains("primary"))).toBe(false);
+  }
   await p.goto(`/ficha?id=${first.id}`);
   const bg = await p.locator(".ficha .tab").evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(bg).not.toBe("rgb(198, 255, 0)");

@@ -199,7 +199,7 @@ export default function MapPage() {
       <button type="button" className="btn graph-fit" onClick={() => fitRef.current?.()}><Icon name="refresh" size={14} /> Centralizar</button>
       <div className={`graph-legend${legendOpen ? "" : " closed"}`}>
         <div className="row-gap" style={{ justifyContent: "space-between" }}>
-          <b style={{ fontFamily: "var(--f-head)", fontSize: 14 }}>Mapa de conhecimento</b>
+          <b style={{ fontFamily: "var(--f-head)", fontSize: "calc(14 * var(--u))" }}>Mapa de conhecimento</b>
           <button type="button" className="btn sm ghost m-only" aria-expanded={legendOpen} aria-controls="graph-legend-body" onClick={() => setLegendOpen((o) => !o)}><Icon name={legendOpen ? "chevronDown" : "filter"} size={14} /> {legendOpen ? "Recolher" : "Legenda e filtros"}</button>
         </div>
         <div id="graph-legend-body" className="legend-body" hidden={!legendOpen}>

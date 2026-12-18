@@ -63,7 +63,7 @@ function Chat() {
     <div className="chat">
       <div className="log" ref={logRef} aria-live="polite">
         <div className="row-gap">
-          <select className="select" style={{ width: "auto", maxWidth: "70%", minHeight: 32, fontSize: 13 }} value={conv || ""} onChange={(e) => (e.target.value ? open(e.target.value) : (setConv(null), setMsgs([])))} aria-label="Conversas anteriores">
+          <select className="select" style={{ width: "auto", maxWidth: "70%", minHeight: 32, fontSize: "calc(13 * var(--u))" }} value={conv || ""} onChange={(e) => (e.target.value ? open(e.target.value) : (setConv(null), setMsgs([])))} aria-label="Conversas anteriores">
             <option value="">Nova conversa</option>
             {convs?.conversations.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
@@ -71,8 +71,8 @@ function Chat() {
         </div>
         {!msgs.length && (
           <div style={{ paddingTop: "4vh" }}>
-            <h1 style={{ font: "600 30px/1.1 var(--f-head)", margin: 0 }}>Pergunte à sua biblioteca</h1>
-            <p className="emo" style={{ fontSize: 18, color: "var(--muted)", margin: "8px 0 20px" }}>Respostas baseadas no que você salvou, com cada fonte citada.</p>
+            <h1 style={{ font: "600 calc(30 * var(--u))/1.1 var(--f-head)", margin: 0 }}>Pergunte à sua biblioteca</h1>
+            <p className="emo" style={{ fontSize: "calc(18 * var(--u))", color: "var(--muted)", margin: "8px 0 20px" }}>Respostas baseadas no que você salvou, com cada fonte citada.</p>
             <div className="list">{IDEAS.map((i) => <button key={i} className="mini" style={{ width: "100%", textAlign: "left", background: "none", border: 0, borderBottom: "1px solid var(--hair-2)", cursor: "pointer", color: "inherit" }} onClick={() => send(i)}><Icon name="assistant" size={15} /> <span className="t">{i}</span></button>)}</div>
           </div>
         )}

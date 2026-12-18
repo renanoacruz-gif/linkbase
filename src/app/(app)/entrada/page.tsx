@@ -89,7 +89,7 @@ export default function InboxPage() {
                     <span className="why">{s.reason as string}</span>
                   </span>
                   <span className="row-gap" style={{ gap: 6 }}>
-                    <select className="select" style={{ width: "auto", minHeight: 30, fontSize: 12.5 }} defaultValue={(s.purpose as string) || ""} aria-label="Finalidade" id={`p-${s.project_id}-${s.id}`}>
+                    <select className="select" style={{ width: "auto", minHeight: 30, fontSize: "calc(12.5 * var(--u))" }} defaultValue={(s.purpose as string) || ""} aria-label="Finalidade" id={`p-${s.project_id}-${s.id}`}>
                       <option value="">Finalidade…</option>{Object.entries(PURPOSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                     <button className="btn sm" onClick={() => proj(s.project_id, s.id, "aceita", (document.getElementById(`p-${s.project_id}-${s.id}`) as HTMLSelectElement)?.value)}><Icon name="check" /> Aceitar</button>

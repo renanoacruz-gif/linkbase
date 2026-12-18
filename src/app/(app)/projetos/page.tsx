@@ -134,7 +134,7 @@ function Detail({ id }: { id: string }) {
                   <div key={i.id} style={{ display: "grid", gridTemplateColumns: "28px minmax(0,1fr) auto", alignItems: "center", gap: 4 }}>
                     <input type="checkbox" className="check" checked={sel.has(i.id)} onChange={() => toggle(i.id)} aria-label={`Selecionar ${i.title} para o prompt`} />
                     <ItemRow item={i} />
-                    <select className="select" style={{ width: "auto", minHeight: 30, fontSize: 12.5 }} value={i.purpose || ""} onChange={(e) => setLink(i.id, { purpose: e.target.value || null })} aria-label="Finalidade">
+                    <select className="select" style={{ width: "auto", minHeight: 30, fontSize: "calc(12.5 * var(--u))" }} value={i.purpose || ""} onChange={(e) => setLink(i.id, { purpose: e.target.value || null })} aria-label="Finalidade">
                       <option value="">Finalidade…</option>{Object.entries(PURPOSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                   </div>

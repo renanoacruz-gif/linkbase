@@ -113,7 +113,7 @@ export function ItemTable({ items, sort, onSort, checked, onCheck }: { items: It
             <tr key={i.id} onClick={() => router.push(`/ficha?id=${i.id}`)}>
               {onCheck && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" className="check" checked={checked?.has(i.id)} onChange={(e) => onCheck(i.id, e.target.checked)} aria-label={`Selecionar ${i.title}`} /></td>}
               <td><span className="callno" title="Código desta ficha na sua biblioteca">{callNo(i)}</span></td>
-              <td><b style={{ fontWeight: 500 }}>{titleOf(i)}</b><div className="muted ellipsis" style={{ fontSize: 12.5, maxWidth: 360 }}>{hostLabel(i.domain as string)}</div></td>
+              <td><b style={{ fontWeight: 500 }}>{titleOf(i)}</b><div className="muted ellipsis" style={{ fontSize: "calc(12.5 * var(--u))", maxWidth: 360 }}>{hostLabel(i.domain as string)}</div></td>
               <td>{CONTENT_TYPES[i.content_type as string] || "—"}</td>
               <td>{((i.categories as string[]) || []).map((c) => CATEGORY_BY_SLUG[c]?.label || c).join(", ") || "—"}</td>
               <td>{PRICING[i.pricing as string] || "—"}</td>

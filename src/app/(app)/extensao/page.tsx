@@ -122,7 +122,7 @@ export default function ExtensionPage() {
             <>
               <p className="muted">Instale pela Chrome Web Store: atualiza sozinha e dispensa o modo desenvolvedor. Depois, vá ao passo 3.</p>
               <a className="btn primary sm" href={EXT_STORE_URL} target="_blank" rel="noopener noreferrer"><Icon name="download" /> Instalar na Chrome Web Store</a>
-              <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>Prefere instalar manualmente? <a href={`${EXT_ZIP}?v=${EXT_VERSION}`} download>Baixar o arquivo {EXT_VERSION}</a> e siga o passo 2.</p>
+              <p className="muted" style={{ fontSize: "calc(13 * var(--u))", marginTop: 10 }}>Prefere instalar manualmente? <a href={`${EXT_ZIP}?v=${EXT_VERSION}`} download>Baixar o arquivo {EXT_VERSION}</a> e siga o passo 2.</p>
             </>
           ) : (
             <>
@@ -139,7 +139,7 @@ export default function ExtensionPage() {
             <li>Clique em <b>Carregar sem compactação</b> e escolha a pasta <code>linkbase-extensao</code> que tem o arquivo <code>manifest.json</code> dentro.</li>
             <li>Fixe o ícone do LinkBase na barra (ícone de quebra-cabeça → alfinete).</li>
           </ol>
-          <p className="muted" style={{ fontSize: 13 }}>Sem custo e sem loja: o navegador pode exibir um aviso sobre extensões em modo desenvolvedor. É esperado.</p>
+          <p className="muted" style={{ fontSize: "calc(13 * var(--u))" }}>Sem custo e sem loja: o navegador pode exibir um aviso sobre extensões em modo desenvolvedor. É esperado.</p>
         </li>
         <li className={installed && ping!.connected ? "done" : ""}>
           <div className="steps-h"><span className="steps-n">3</span><b>Conecte à sua conta</b></div>
@@ -152,7 +152,7 @@ export default function ExtensionPage() {
             <div className="code-box">
               <code>{code}</code>
               <button className="btn sm" onClick={() => copy(code, "Código copiado.")}><Icon name="copy" /> Copiar</button>
-              <p className="muted" style={{ fontSize: 12.5, margin: "6px 0 0", width: "100%" }}>Cole nas opções da extensão (ícone → engrenagem). Ele aparece só agora; guarde-o fora daqui.</p>
+              <p className="muted" style={{ fontSize: "calc(12.5 * var(--u))", margin: "6px 0 0", width: "100%" }}>Cole nas opções da extensão (ícone → engrenagem). Ele aparece só agora; guarde-o fora daqui.</p>
             </div>
           )}
         </li>

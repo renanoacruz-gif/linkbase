@@ -116,8 +116,8 @@ function Library() {
       )}
       {checked.size > 0 && (
         <div className="bulkbar" role="toolbar" aria-label="Ações em lote">
-          <b className="num" style={{ fontSize: 13 }}>{checked.size} selecionada(s)</b>
-          <select className="select" style={{ width: "auto", minHeight: 30, fontSize: 12.5 }} value="" onChange={(e) => e.target.value && bulkRun("update", { personal_status: e.target.value })} aria-label="Definir status">
+          <b className="num" style={{ fontSize: "calc(13 * var(--u))" }}>{checked.size} selecionada(s)</b>
+          <select className="select" style={{ width: "auto", minHeight: 30, fontSize: "calc(12.5 * var(--u))" }} value="" onChange={(e) => e.target.value && bulkRun("update", { personal_status: e.target.value })} aria-label="Definir status">
             <option value="">Definir status…</option>{Object.entries(PERSONAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <button className="btn sm" onClick={() => setBulk("edit")}><Icon name="edit" /> Tags e categorias</button>

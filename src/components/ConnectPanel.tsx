@@ -54,11 +54,11 @@ export function ConnectPanel({ onCreated }: { onCreated?: () => void }) {
             <Icon name={i.status === "disponivel" ? "check" : i.state === "ativa" ? "info" : "clock"} size={15} />
             <div style={{ flex: 1, minWidth: 180 }}>
               <b style={{ fontWeight: 500 }}>{i.name}</b>
-              <div className="muted" style={{ fontSize: 13 }}>{i.summary}</div>
+              <div className="muted" style={{ fontSize: "calc(13 * var(--u))" }}>{i.summary}</div>
               {i.limitations.length > 0 && (
                 <details style={{ marginTop: 4 }}>
-                  <summary className="muted" style={{ fontSize: 12.5, cursor: "pointer" }}>O que ainda não foi comprovado</summary>
-                  <ul className="muted" style={{ fontSize: 12.5, margin: "4px 0 0", paddingLeft: 18 }}>{i.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
+                  <summary className="muted" style={{ fontSize: "calc(12.5 * var(--u))", cursor: "pointer" }}>O que ainda não foi comprovado</summary>
+                  <ul className="muted" style={{ fontSize: "calc(12.5 * var(--u))", margin: "4px 0 0", paddingLeft: 18 }}>{i.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
                 </details>
               )}
             </div>
@@ -71,14 +71,14 @@ export function ConnectPanel({ onCreated }: { onCreated?: () => void }) {
       })}
 
       {!data.api_enabled ? (
-        <p className="muted" style={{ fontSize: 13.5, margin: "10px 0 0" }}>A API v1 está desativada neste servidor, então ainda não é possível gerar tokens de API. A extensão e o assistente acima continuam funcionando.</p>
+        <p className="muted" style={{ fontSize: "calc(13.5 * var(--u))", margin: "10px 0 0" }}>A API v1 está desativada neste servidor, então ainda não é possível gerar tokens de API. A extensão e o assistente acima continuam funcionando.</p>
       ) : (
         <div style={{ marginTop: 12 }}>
           <b style={{ fontWeight: 500 }}>Token de API para automações</b>
-          <p className="muted" style={{ fontSize: 13, margin: "2px 0 8px" }}>Escolha só o que a ferramenta precisa. O token nunca exclui nada. Recurso do plano Pro. <a href={data.openapi} target="_blank" rel="noreferrer">Documentação (OpenAPI)</a>.</p>
+          <p className="muted" style={{ fontSize: "calc(13 * var(--u))", margin: "2px 0 8px" }}>Escolha só o que a ferramenta precisa. O token nunca exclui nada. Recurso do plano Pro. <a href={data.openapi} target="_blank" rel="noreferrer">Documentação (OpenAPI)</a>.</p>
           <div style={{ display: "grid", gap: 6 }}>
             {data.scopes.map((s) => (
-              <label key={s.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13.5 }}>
+              <label key={s.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "calc(13.5 * var(--u))" }}>
                 <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} style={{ marginTop: 3 }} />
                 <span style={{ flex: 1 }}><code>{s.id}</code> <span className={`seal ${RISK[s.risk].cls}`}>{RISK[s.risk].label}</span><br /><span className="muted">{s.summary}</span></span>
               </label>

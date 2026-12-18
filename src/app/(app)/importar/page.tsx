@@ -89,7 +89,7 @@ function Inner() {
               <button key={b.id} className="mini" style={{ width: "100%", background: "none", border: 0, borderBottom: "1px solid var(--hair-2)", color: "inherit", textAlign: "left", cursor: "pointer" }} onClick={() => setResult({ batchId: b.id, report: b.report })}>
                 <span className="seal">{b.source.replace("_", " ")}</span>
                 <span className="t ellipsis" style={{ flex: 1 }}>{b.label}</span>
-                <span className="muted num" style={{ fontSize: 12.5 }}>{b.report?.created ?? 0} novas · {b.report?.duplicates ?? 0} dup. · {fmtDate(b.created_at)}</span>
+                <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}>{b.report?.created ?? 0} novas · {b.report?.duplicates ?? 0} dup. · {fmtDate(b.created_at)}</span>
               </button>
             ))}
           </div>

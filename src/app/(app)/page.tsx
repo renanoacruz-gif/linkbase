@@ -128,7 +128,7 @@ export default function HomePage() {
                   <Link key={p.id} href={`/projetos?id=${p.id}`} className="mini">
                     <Icon name="project" size={15} />
                     <span className="t" style={{ flex: 1 }}>{p.name}</span>
-                    <span className="muted num" style={{ fontSize: 12.5 }}>{p.items} ref.{p.suggested ? ` · ${p.suggested} sugest.` : ""}</span>
+                    <span className="muted num" style={{ fontSize: "calc(12.5 * var(--u))" }}>{p.items} ref.{p.suggested ? ` · ${p.suggested} sugest.` : ""}</span>
                   </Link>
                 ))}
               </section>

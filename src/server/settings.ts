@@ -19,7 +19,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  appearance: { theme: "dark", density: "comfortable", libraryView: "list" },
+  appearance: { theme: "system", density: "comfortable", libraryView: "list" },
   processing: { autoAnalyze: true, checkIntervalDays: 30, autoReanalyzeOnChange: false },
   ai: {
     enabled: false,
