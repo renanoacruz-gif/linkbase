@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { accessOf, Cta, Ficha, Foot, meta, Top, type SP } from "./shared";
 import { Demo } from "./Demo";
+import { BeforeAfter } from "./BeforeAfter";
 import "./landing.css";
 
 export const metadata = meta("LinkBase — Meu conhecimento, organizado.", "Guarde links, guias, repositórios e prompts em fichas claras e reencontre quando precisar. No computador, no celular e direto do navegador.", "/conheca");
@@ -66,6 +67,7 @@ export default async function LandingPage({ searchParams }: { searchParams: SP }
               <li key={t}><span className="lp-n">{i + 1}</span><Icon name={ic} /><h3>{t}</h3><p>{d}</p></li>
             ))}
           </ol>
+          <BeforeAfter />
         </section>
 
         <section className="lp-wrap lp-sec" id="demonstracao">
